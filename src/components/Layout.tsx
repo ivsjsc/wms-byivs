@@ -71,7 +71,7 @@ export default function Layout() {
       {/* Desktop Sidebar — 248px exact */}
       <aside className="sidebar sidebar-fixed hidden lg:flex flex-col fixed inset-y-0 left-0 border-r border-border bg-sidebar">
         <div className="h-14 px-4 flex items-center gap-2 border-b border-sidebar-border">
-          <div className="h-8 w-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-bold">IVS</div>
+          <img src="/icons/icon-48.png" alt="WMS by IVS" className="h-8 w-8 rounded-md object-contain" />
           <div className="leading-tight">
             <div className="text-[15px] font-semibold tracking-tight">WMS by IVS</div>
             <div className="text-[11px] text-muted-foreground">Quản lý kho thông minh</div>
@@ -129,7 +129,10 @@ export default function Layout() {
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72 bg-sidebar border-r border-border flex flex-col">
             <div className="h-14 px-4 flex items-center justify-between border-b border-sidebar-border">
-              <span className="font-semibold">WMS by IVS</span>
+              <span className="font-semibold inline-flex items-center gap-2">
+                <img src="/icons/icon-48.png" alt="" className="h-7 w-7 rounded-md object-contain" />
+                WMS by IVS
+              </span>
               <button onClick={() => setDrawerOpen(false)} className="text-muted-foreground"><X className="h-5 w-5" /></button>
             </div>
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">

@@ -1,8 +1,19 @@
 /* WMS by IVS — Service Worker (offline-ready, cache-first for static assets, network-first for API). */
-const VERSION = 'wms-v1';
+const VERSION = 'wms-v3';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
-const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/logo.png'];
+const PRECACHE = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/logo.png',
+  '/icons/icon-32.png',
+  '/icons/icon-48.png',
+  '/icons/icon-128.png',
+  '/icons/icon-180.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -40,7 +51,13 @@ self.addEventListener('fetch', (event) => {
         const copy = res.clone();
         caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy));
         return res;
-      }).catch(() => caches.match('/index.html').then((r) => r || caches.match('/')))
+      }).catch(async () => {
+        const shell = await caches.match('/index.html') || await caches.match('/');
+        return shell || new Response('Ứng dụng đang ngoại tuyến.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      })
     );
     return;
   }
@@ -55,7 +72,7 @@ self.addEventListener('fetch', (event) => {
             caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy));
           }
           return res;
-        }).catch(() => cached);
+        }).catch(() => cached || new Response('', { status: 504 }));
         return cached || network;
       })
     );

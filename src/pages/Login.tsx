@@ -48,7 +48,7 @@ export default function Login() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card rounded-xl border border-border shadow-sm p-6 md:p-8">
         <div className="flex flex-col items-center mb-6">
-          <div className="h-12 w-12 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold text-xl mb-3">IVS</div>
+          <img src="/icons/icon-128.png" alt="WMS by IVS" className="h-14 w-14 rounded-xl object-contain mb-3" />
           <h1 className="text-2xl font-bold">WMS by IVS</h1>
           <p className="text-sm text-muted-foreground mt-1">Hệ thống quản lý kho thông minh</p>
         </div>

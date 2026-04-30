@@ -19,12 +19,12 @@ import { getFunctions, httpsCallable, type Functions } from 'firebase/functions'
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyBoKNUzg2f-7VTPWATBOdH1eSPxEl7NHuc',
-  authDomain: 'wms-byivs.firebaseapp.com',
-  projectId: 'wms-byivs',
-  storageBucket: 'wms-byivs.firebasestorage.app',
-  messagingSenderId: '514946563927',
-  appId: '1:514946563927:web:3ab28e2b49db455f100812',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyBoKNUzg2f-7VTPWATBOdH1eSPxEl7NHuc',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'wms-byivs.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'wms-byivs',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'wms-byivs.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '514946563927',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '1:514946563927:web:3ab28e2b49db455f100812',
 };
 
 export const app: FirebaseApp = initializeApp(firebaseConfig);
@@ -33,7 +33,8 @@ export const db: Firestore = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 export const storage: FirebaseStorage = getStorage(app);
-export const functions: Functions = getFunctions(app, 'asia-southeast1');
+export const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION ?? 'asia-southeast1';
+export const functions: Functions = getFunctions(app, functionsRegion);
 export const googleProvider = new GoogleAuthProvider();
 
 googleProvider.setCustomParameters({ prompt: 'select_account' });
