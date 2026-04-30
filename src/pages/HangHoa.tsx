@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Plus, Filter, FileSpreadsheet, Tag, Package } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { useAuth } from '../contexts/AuthContext';
@@ -119,7 +119,7 @@ export default function HangHoa() {
   );
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>

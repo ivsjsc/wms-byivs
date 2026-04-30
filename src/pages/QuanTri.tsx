@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import type { Role } from '../lib/auth';
+import { createSubAccount, type Role } from '../lib/auth';
 import { Users, Plus, Building2, FileText, ShieldCheck } from 'lucide-react';
 import { formatDateVN } from '../lib/format';
 
@@ -47,18 +47,16 @@ export default function QuanTri() {
     if (!currentOrgId || !form.username || !form.password) return;
     setBusy(true);
     try {
-      // NOTE: passwordHash MUST be created by Cloud Function (bcrypt/argon2). Client only marks "pendingHash".
-      await setDoc(doc(db, 'organizations', currentOrgId, 'subAccounts', form.username), {
+      await createSubAccount({
+        orgId: currentOrgId,
         username: form.username,
+        password: form.password,
         role: form.role,
         warehouseAccess: form.warehouseAccess.split(',').map((s) => s.trim()).filter(Boolean),
-        passwordPending: true,
-        createdAt: serverTimestamp(),
       });
-      // Send password to Cloud Function `setSubAccountPassword` which hashes & stores `passwordHash`.
       setOpen(false);
       setForm({ username: '', password: '', role: 'thukho', warehouseAccess: '' });
-      alert('Đã tạo tài khoản. Chạy Cloud Function `setSubAccountPassword` để gán hash mật khẩu an toàn.');
+      alert('Đã tạo tài khoản nội bộ.');
     } catch (e) {
       console.error(e);
       alert('Tạo tài khoản thất bại.');
@@ -152,7 +150,7 @@ export default function QuanTri() {
             </label>
             <Field label="Kho được phép (CSV)" value={form.warehouseAccess} onChange={(v) => setForm({ ...form, warehouseAccess: v })} placeholder="vd: kho-hcm, kho-hn" />
             <div className="text-[11px] text-muted-foreground bg-muted/40 rounded p-2">
-              ⚠️ Mật khẩu sẽ được hash bởi Cloud Function (bcrypt/argon2). Client không lưu mật khẩu thô.
+              Mật khẩu được hash bởi Cloud Function. Client không lưu mật khẩu thô.
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setOpen(false)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>

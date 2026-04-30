@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Truck, Map, Box, FileText } from "lucide-react";
 
 export default function ExportLogistics() {
-  const plans: any[] = []; // Hook up to genuine Firestore in production
+  const plans: any[] = [];
   
   return (
     <div className="p-4 md:p-6 space-y-6">

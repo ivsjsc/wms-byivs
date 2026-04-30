@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn, KeyRound, ChevronRight, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -23,7 +23,6 @@ export default function Login() {
     setBusy(true);
     try {
       await loginWithGoogle();
-      nav('/dashboard', { replace: true });
     } catch (e: any) {
       setErr(e?.message ?? 'Đăng nhập Google thất bại.');
     } finally {
@@ -31,7 +30,7 @@ export default function Login() {
     }
   };
 
-  const onUsername = async (e: React.FormEvent) => {
+  const onUsername = async (e: FormEvent) => {
     e.preventDefault();
     setErr(null);
     setBusy(true);
@@ -141,7 +140,7 @@ export default function Login() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>

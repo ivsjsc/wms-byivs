@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function Notifications() {
-  const notifications: any[] = []; // Hook up to genuine Firestore in production
+  const notifications: any[] = [];
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto">

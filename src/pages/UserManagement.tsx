@@ -3,7 +3,7 @@ import { Users, UserPlus, Shield, MoreHorizontal, Database, Key } from 'lucide-r
 import { Button } from "@/components/ui/button";
 
 export default function UserManagement() {
-  const users: any[] = []; // Hook up to genuine Firestore in production
+  const users: any[] = [];
 
   return (
     <div className="p-4 md:p-6 space-y-6">

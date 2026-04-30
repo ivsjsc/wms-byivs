@@ -169,9 +169,6 @@
     box-shadow: none !important;
     border: none !important;
   }
-  .print-a4 @page {
-    size: A4;
-  }
 }
 
 /* Status tags (Styles.md §4) */

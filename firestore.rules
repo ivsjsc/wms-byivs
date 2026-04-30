@@ -1,36 +1,144 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 0. Global Safety Net
-    match /{document=**} { 
-      allow read, write: if false; 
-    }
-
-    // Primitive Helpers
     function isSignedIn() { return request.auth != null; }
-    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function uid() { return request.auth.uid; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
-    
-    // Core Organization Matching
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.@]+$');
+    }
+    function userPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
+    }
+    function hasUserDoc(orgId) {
+      return isSignedIn() && exists(userPath(orgId));
+    }
+    function tokenOrgMatches(orgId) {
+      return isSignedIn() && request.auth.token.orgId == orgId;
+    }
+    function isMember(orgId) {
+      return isValidId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
+    }
+    function memberRole(orgId) {
+      return tokenOrgMatches(orgId)
+        ? request.auth.token.role
+        : get(userPath(orgId)).data.role;
+    }
+    function isAdmin(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
+    }
+    function isOwner(orgId) {
+      return isMember(orgId) && memberRole(orgId) == 'owner';
+    }
+    function canWriteWarehouse(orgId, warehouseId) {
+      return isAdmin(orgId)
+        || !(request.auth.token.warehouseAccess is list)
+        || request.auth.token.warehouseAccess.hasAny([warehouseId]);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /userIndex/{userId} {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn()
+        && uid() == userId
+        && incoming().uid == uid()
+        && incoming().orgs is list;
+      allow delete: if false;
+    }
+
+    match /subAccountSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
     match /organizations/{orgId} {
-      allow read: if isSignedIn() && isValidId(orgId);
-      
-      match /users/{uid} {
-        allow read: if isSignedIn() && request.auth.uid == uid;
+      allow read: if isSignedIn() && isMember(orgId);
+      allow create: if isSignedIn()
+        && isValidId(orgId)
+        && incoming().orgId == orgId
+        && incoming().ownerUid == uid();
+      allow update, delete: if isOwner(orgId);
+
+      match /users/{userId} {
+        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow create: if isAdmin(orgId)
+          || (isSignedIn() && uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
+        allow update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
       }
-      
-      // Audit Logs are immutable
+
+      match /subAccounts/{username} {
+        allow read, create, update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
+      }
+
       match /auditLogs/{logId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn();
-        allow update, delete: if false; // Immutable invariant
+        allow read: if isMember(orgId);
+        allow create: if isMember(orgId)
+          && incoming().userId == uid()
+          && incoming().immutable == true
+          && incoming().orgId == orgId;
+        allow update, delete: if false;
       }
-      
-      // Sub-collections like transactions, products, etc.
-      match /{subCollection}/{document=**} {
-        allow read, write: if isSignedIn() &&
-          get(/databases/$(database)/documents/organizations/$(orgId)/users/$(request.auth.uid)).data.role in ['owner', 'admin'];
+
+      match /transactions/{txnId} {
+        allow read: if isMember(orgId);
+        allow create: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && incoming().orgId == orgId;
+        allow update: if isMember(orgId)
+          && existing().status != 'LOCKED'
+          && memberRole(orgId) in ['owner', 'admin', 'thukho']
+          && incoming().orgId == orgId;
+        allow delete: if false;
+      }
+
+      match /products/{sku} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /{childColl}/{childId} {
+          allow read: if isMember(orgId);
+          allow create, update: if isMember(orgId)
+            && memberRole(orgId) in ['owner', 'admin', 'thukho']
+            && (!('orgId' in incoming()) || incoming().orgId == orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      match /warehouses/{warehouseId} {
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId);
+      }
+
+      match /orders/{orderId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale']
+          && incoming().orgId == orgId;
+        allow delete: if isAdmin(orgId);
+      }
+
+      match /stocktakes/{stocktakeId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho']
+          && (!('warehouseId' in incoming()) || canWriteWarehouse(orgId, incoming().warehouseId));
+        allow delete: if isAdmin(orgId);
+      }
+
+      match /{coll}/{document=**} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
       }
     }
   }

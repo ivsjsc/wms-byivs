@@ -1,16 +1,16 @@
-import { Package, AlertTriangle, ArrowDownToLine, ArrowUpFromLine, TrendingUp, Clock } from 'lucide-react';
+import { Package, AlertTriangle, ArrowDownToLine, ArrowUpFromLine, TrendingUp, Clock, type LucideIcon } from 'lucide-react';
 import { formatNumberVN, formatVND } from '../lib/format';
 
 interface Kpi {
+  key?: string;
   label: string;
   value: string;
   trend?: string;
   tone?: 'primary' | 'success' | 'warning' | 'danger';
-  icon: any;
+  icon: LucideIcon;
 }
 
 export default function Dashboard() {
-  // Hook up to onSnapshot in production. No mock data.
   const kpis: Kpi[] = [
     { label: 'Giá trị tồn kho', value: formatVND(0), trend: '— so với hôm qua', tone: 'primary', icon: Package },
     { label: 'Phiếu nhập hôm nay', value: formatNumberVN(0), tone: 'success', icon: ArrowDownToLine },
@@ -28,7 +28,14 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {kpis.map((k) => (
-          <KpiCard key={k.label} {...k} />
+          <KpiCard
+            key={k.label}
+            label={k.label}
+            value={k.value}
+            trend={k.trend}
+            tone={k.tone}
+            icon={k.icon}
+          />
         ))}
       </div>
 

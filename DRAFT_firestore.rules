@@ -1,76 +1,144 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ---- Helpers ----
     function isSignedIn() { return request.auth != null; }
-    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
     function uid() { return request.auth.uid; }
-    function userDoc(orgId) { return get(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())); }
-    function isMember(orgId) { return exists(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())); }
-    function memberRole(orgId) { return userDoc(orgId).data.role; }
-    function isAdmin(orgId) { return isMember(orgId) && memberRole(orgId) in ['owner', 'admin']; }
-    function isOwner(orgId) { return isMember(orgId) && memberRole(orgId) == 'owner'; }
-    function tokenOrgMatches(orgId) { return request.auth.token.orgId == orgId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.@]+$');
+    }
+    function userPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
+    }
+    function hasUserDoc(orgId) {
+      return isSignedIn() && exists(userPath(orgId));
+    }
+    function tokenOrgMatches(orgId) {
+      return isSignedIn() && request.auth.token.orgId == orgId;
+    }
+    function isMember(orgId) {
+      return isValidId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
+    }
+    function memberRole(orgId) {
+      return tokenOrgMatches(orgId)
+        ? request.auth.token.role
+        : get(userPath(orgId)).data.role;
+    }
+    function isAdmin(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
+    }
+    function isOwner(orgId) {
+      return isMember(orgId) && memberRole(orgId) == 'owner';
+    }
+    function canWriteWarehouse(orgId, warehouseId) {
+      return isAdmin(orgId)
+        || !(request.auth.token.warehouseAccess is list)
+        || request.auth.token.warehouseAccess.hasAny([warehouseId]);
+    }
 
-    // ---- Default deny ----
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // ---- /userIndex/{uid} : owner-managed pointer to org list ----
     match /userIndex/{userId} {
       allow read: if isSignedIn() && uid() == userId;
-      allow write: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn()
+        && uid() == userId
+        && incoming().uid == uid()
+        && incoming().orgs is list;
+      allow delete: if false;
     }
 
-    // ---- /organizations/{orgId} ----
+    match /subAccountSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
     match /organizations/{orgId} {
-      allow read: if isSignedIn() && isValidId(orgId) && isMember(orgId);
-      allow create: if isSignedIn() && isValidId(orgId) && incoming().ownerUid == uid();
-      allow update: if isSignedIn() && isOwner(orgId);
-      allow delete: if isSignedIn() && isOwner(orgId);
+      allow read: if isSignedIn() && isMember(orgId);
+      allow create: if isSignedIn()
+        && isValidId(orgId)
+        && incoming().orgId == orgId
+        && incoming().ownerUid == uid();
+      allow update, delete: if isOwner(orgId);
 
-      // /users/{uid} — google-account members
       match /users/{userId} {
-        allow read: if isSignedIn() && (uid() == userId || isAdmin(orgId));
-        allow create, update: if isSignedIn() && isAdmin(orgId);
-        allow delete: if isSignedIn() && isOwner(orgId);
+        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow create: if isAdmin(orgId)
+          || (isSignedIn() && uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
+        allow update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
       }
 
-      // /subAccounts/{username} — internal username/password accounts
       match /subAccounts/{username} {
-        allow read: if isSignedIn() && isAdmin(orgId);
-        allow create, update: if isSignedIn() && isAdmin(orgId);
-        allow delete: if isSignedIn() && isOwner(orgId);
+        allow read, create, update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
       }
 
-      // /auditLogs/{logId} — immutable
       match /auditLogs/{logId} {
-        allow read: if isSignedIn() && isMember(orgId);
-        allow create: if isSignedIn() && isMember(orgId)
+        allow read: if isMember(orgId);
+        allow create: if isMember(orgId)
           && incoming().userId == uid()
-          && incoming().immutable == true;
+          && incoming().immutable == true
+          && incoming().orgId == orgId;
         allow update, delete: if false;
       }
 
-      // /transactions/{txnId} — once LOCKED, no edits
       match /transactions/{txnId} {
-        allow read: if isSignedIn() && isMember(orgId);
-        allow create: if isSignedIn() && isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
-        allow update: if isSignedIn() && isMember(orgId)
+        allow read: if isMember(orgId);
+        allow create: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && incoming().orgId == orgId;
+        allow update: if isMember(orgId)
           && existing().status != 'LOCKED'
-          && memberRole(orgId) in ['owner', 'admin', 'thukho'];
+          && memberRole(orgId) in ['owner', 'admin', 'thukho']
+          && incoming().orgId == orgId;
         allow delete: if false;
       }
 
-      // Generic catch-all for product/inventory/orders/transfers/stocktakes
+      match /products/{sku} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /{childColl}/{childId} {
+          allow read: if isMember(orgId);
+          allow create, update: if isMember(orgId)
+            && memberRole(orgId) in ['owner', 'admin', 'thukho']
+            && (!('orgId' in incoming()) || incoming().orgId == orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      match /warehouses/{warehouseId} {
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId);
+      }
+
+      match /orders/{orderId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale']
+          && incoming().orgId == orgId;
+        allow delete: if isAdmin(orgId);
+      }
+
+      match /stocktakes/{stocktakeId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho']
+          && (!('warehouseId' in incoming()) || canWriteWarehouse(orgId, incoming().warehouseId));
+        allow delete: if isAdmin(orgId);
+      }
+
       match /{coll}/{document=**} {
-        allow read: if isSignedIn() && isMember(orgId);
-        allow create, update: if isSignedIn() && isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
-        allow delete: if isSignedIn() && isAdmin(orgId);
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
       }
     }
   }

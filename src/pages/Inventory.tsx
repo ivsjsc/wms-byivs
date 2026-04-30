@@ -8,7 +8,7 @@ import { Search, Plus, SlidersHorizontal, FileText, ScanLine, Inbox } from "luci
 
 export default function Inventory() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [inventory, setInventory] = useState([]); // Hook up to genuine Firestore in production
+  const [inventory, setInventory] = useState([]);
 
   const filtered = inventory.filter((item: any) => 
     item.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 

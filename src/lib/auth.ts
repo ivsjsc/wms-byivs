@@ -12,8 +12,12 @@ import {
   auth,
   db,
   googleProvider,
+  functions,
+  httpsCallable,
   signInWithPopup,
+  signInWithCustomToken,
   signOut as fbSignOut,
+  type User,
 } from './firebase';
 
 export type Role = 'owner' | 'admin' | 'ketoankho' | 'thukho' | 'nhanviensale' | 'khach3pl';
@@ -40,10 +44,14 @@ export async function loginWithGoogle(): Promise<{ uid: string; email: string }>
   const u = cred.user;
   if (!u.email) throw new Error('Tài khoản Google không có email.');
 
-  // Look up existing memberships
+  await ensureOwnerOrganization(u);
+  return { uid: u.uid, email: u.email };
+}
+
+export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]> {
+  if (!u.email) return [];
   const memberships = await listMemberships(u.uid);
   if (memberships.length === 0) {
-    // Auto-provision org for new owner
     const orgId = `org-${u.uid.slice(0, 10)}`;
     await setDoc(doc(db, 'organizations', orgId), {
       orgId,
@@ -60,15 +68,25 @@ export async function loginWithGoogle(): Promise<{ uid: string; email: string }>
       orgs: [orgId],
       createdAt: serverTimestamp(),
     });
+    await setDoc(doc(db, 'userIndex', u.uid), {
+      uid: u.uid,
+      email: u.email,
+      orgs: [orgId],
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
     setLastOrgId(orgId);
+    return [{
+      orgId,
+      orgName: u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi',
+      role: 'owner',
+      permissions: ['*'],
+    }];
   } else {
-    // Restore last org if it still belongs to user, otherwise pick first
     const last = getLastOrgId();
     const target = memberships.find((m) => m.orgId === last) ?? memberships[0];
     setLastOrgId(target.orgId);
+    return memberships;
   }
-
-  return { uid: u.uid, email: u.email };
 }
 
 export async function listMemberships(uid: string): Promise<OrgMembership[]> {
@@ -98,19 +116,24 @@ export async function loginWithUsername(
   username: string,
   password: string
 ): Promise<void> {
-  // Sub-account flow: read /organizations/{orgId}/subAccounts/{username}, verify hash via Cloud Function.
-  // Temporary client check (must be replaced by Cloud Function calling admin.auth().createCustomToken):
-  const subRef = doc(db, 'organizations', orgId, 'subAccounts', username);
-  const snap = await getDoc(subRef);
-  if (!snap.exists()) throw new Error('Tài khoản nội bộ không tồn tại.');
-  const sub = snap.data();
-  // Hash check is done server-side. Client receives a custom token via callable function.
-  // For now, throw helpful error if Cloud Function endpoint isn't configured:
-  void password;
-  void sub;
-  throw new Error(
-    'Đăng nhập username yêu cầu Cloud Function `issueSubAccountToken`. Hãy triển khai functions trong /functions để cấp custom token an toàn.'
+  const issueToken = httpsCallable<{ orgId: string; username: string; password: string }, { token: string; orgId: string; role: Role }>(
+    functions,
+    'issueSubAccountToken',
   );
+  const result = await issueToken({ orgId, username, password });
+  await signInWithCustomToken(auth, result.data.token);
+  setLastOrgId(result.data.orgId);
+}
+
+export async function createSubAccount(input: {
+  orgId: string;
+  username: string;
+  password: string;
+  role: Role;
+  warehouseAccess: string[];
+}): Promise<void> {
+  const createAccount = httpsCallable<typeof input, { uid: string }>(functions, 'createSubAccount');
+  await createAccount(input);
 }
 
 export async function logout(): Promise<void> {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,6 +6,12 @@ import { Camera, Check, X, AlertTriangle, ScanLine, Keyboard } from 'lucide-reac
 import { formatNumberVN } from '../lib/format';
 
 interface Scan { code: string; ts: number; ok: boolean }
+
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext;
+  }
+}
 
 export default function KiemKe() {
   const { currentOrgId, user } = useAuth();
@@ -48,7 +54,8 @@ export default function KiemKe() {
 
   const beep = (ok: boolean) => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const WebAudioContext = window.AudioContext || window.webkitAudioContext;
+      const ctx = new WebAudioContext();
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.connect(g); g.connect(ctx.destination);
@@ -69,7 +76,7 @@ export default function KiemKe() {
     setManual('');
   };
 
-  const onManualSubmit = (e: React.FormEvent) => {
+  const onManualSubmit = (e: FormEvent) => {
     e.preventDefault();
     submitScan(manual);
   };
