@@ -1,0 +1,6 @@
+{
+  "name": "Logivolt WMS",
+  "description": "Warehouse Management System (WMS) chuyên ngành cơ khí máy móc, logistics, và xuất nhập khẩu. Hỗ trợ theo dõi serial number, tính thuế tờ khai tự động, tối ưu Yard và Packing List.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
