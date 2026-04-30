@@ -55,13 +55,14 @@ service cloud.firestore {
     }
 
     match /organizations/{orgId} {
-      allow read: if isSignedIn()
-        && (isMember(orgId) || resource.data.ownerUid == uid());
+      allow get: if isSignedIn();
+      allow list: if false;
       allow create: if isSignedIn()
         && isValidId(orgId)
         && incoming().orgId == orgId
         && incoming().ownerUid == uid();
-      allow update, delete: if isOwner(orgId);
+      allow update: if isOwner(orgId) || existing().ownerUid == uid();
+      allow delete: if isOwner(orgId);
 
       match /users/{userId} {
         allow read: if isSignedIn()

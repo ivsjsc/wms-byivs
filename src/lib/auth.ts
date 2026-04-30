@@ -7,6 +7,7 @@ import {
   query,
   where,
   getDocs,
+  arrayUnion,
 } from 'firebase/firestore';
 import {
   auth,
@@ -39,6 +40,10 @@ export function setLastOrgId(orgId: string) {
   localStorage.setItem(LAST_ORG_KEY, orgId);
 }
 
+function defaultOwnerOrgId(uid: string): string {
+  return `org-${uid.slice(0, 10)}`;
+}
+
 export async function loginWithGoogle(): Promise<{ uid: string; email: string }> {
   const cred = await signInWithPopup(auth, googleProvider);
   const u = cred.user;
@@ -50,46 +55,60 @@ export async function loginWithGoogle(): Promise<{ uid: string; email: string }>
 
 export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]> {
   if (!u.email) return [];
-  const memberships = await listMemberships(u.uid).catch((e) => {
-    console.warn('membership restore failed, provisioning owner org', e);
-    return [];
-  });
-  if (memberships.length === 0) {
-    const orgId = `org-${u.uid.slice(0, 10)}`;
-    await setDoc(doc(db, 'organizations', orgId), {
-      orgId,
-      name: u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi',
-      ownerUid: u.uid,
-      createdAt: serverTimestamp(),
-      featureFlags: { lot: true, serial: true, hsCode: false },
-    }, { merge: true });
-    await setDoc(doc(db, 'organizations', orgId, 'users', u.uid), {
+  const orgId = defaultOwnerOrgId(u.uid);
+  const orgRef = doc(db, 'organizations', orgId);
+  const userRef = doc(db, 'organizations', orgId, 'users', u.uid);
+  let ownerMembership: OrgMembership | null = null;
+
+  try {
+    const orgSnap = await getDoc(orgRef);
+    const orgName = u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi';
+    if (!orgSnap.exists()) {
+      await setDoc(orgRef, {
+        orgId,
+        name: orgName,
+        ownerUid: u.uid,
+        createdAt: serverTimestamp(),
+        featureFlags: { lot: true, serial: true, hsCode: false },
+      });
+    } else if (orgSnap.data().ownerUid !== u.uid) {
+      return await listMemberships(u.uid).catch(() => []);
+    }
+
+    await setDoc(userRef, {
       email: u.email,
       displayName: u.displayName ?? '',
       role: 'owner',
       permissions: ['*'],
       orgs: [orgId],
-      createdAt: serverTimestamp(),
-    });
+      repairedAt: serverTimestamp(),
+    }, { merge: true });
     await setDoc(doc(db, 'userIndex', u.uid), {
       uid: u.uid,
       email: u.email,
-      orgs: [orgId],
+      orgs: arrayUnion(orgId),
       updatedAt: serverTimestamp(),
     }, { merge: true });
-    setLastOrgId(orgId);
-    return [{
+
+    ownerMembership = {
       orgId,
-      orgName: u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi',
       role: 'owner',
       permissions: ['*'],
-    }];
-  } else {
-    const last = getLastOrgId();
-    const target = memberships.find((m) => m.orgId === last) ?? memberships[0];
-    setLastOrgId(target.orgId);
-    return memberships;
+      orgName: orgSnap.exists() ? (orgSnap.data().name ?? orgName) : orgName,
+    };
+    setLastOrgId(orgId);
+  } catch (e) {
+    console.warn('owner org repair failed, falling back to indexed memberships', e);
   }
+
+  const memberships = await listMemberships(u.uid).catch(() => []);
+  const merged = ownerMembership
+    ? [ownerMembership, ...memberships.filter((m) => m.orgId !== ownerMembership.orgId)]
+    : memberships;
+  const last = getLastOrgId();
+  const target = merged.find((m) => m.orgId === last) ?? merged[0];
+  if (target) setLastOrgId(target.orgId);
+  return merged;
 }
 
 export async function listMemberships(uid: string): Promise<OrgMembership[]> {

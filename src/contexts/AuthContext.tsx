@@ -11,7 +11,6 @@ import { auth } from '../lib/firebase';
 import {
   getLastOrgId,
   ensureOwnerOrganization,
-  listMemberships,
   setLastOrgId,
   type OrgMembership,
   type Role,
@@ -39,8 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(u);
       if (u) {
         try {
-          const initial = await listMemberships(u.uid);
-          const list = initial.length > 0 ? initial : await ensureOwnerOrganization(u);
+          const list = await ensureOwnerOrganization(u);
           setMemberships(list);
           const stored = getLastOrgId();
           const target = list.find((m) => m.orgId === stored) ?? list[0];
