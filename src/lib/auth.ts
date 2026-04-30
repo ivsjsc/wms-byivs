@@ -50,7 +50,10 @@ export async function loginWithGoogle(): Promise<{ uid: string; email: string }>
 
 export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]> {
   if (!u.email) return [];
-  const memberships = await listMemberships(u.uid);
+  const memberships = await listMemberships(u.uid).catch((e) => {
+    console.warn('membership restore failed, provisioning owner org', e);
+    return [];
+  });
   if (memberships.length === 0) {
     const orgId = `org-${u.uid.slice(0, 10)}`;
     await setDoc(doc(db, 'organizations', orgId), {
@@ -59,7 +62,7 @@ export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]>
       ownerUid: u.uid,
       createdAt: serverTimestamp(),
       featureFlags: { lot: true, serial: true, hsCode: false },
-    });
+    }, { merge: true });
     await setDoc(doc(db, 'organizations', orgId, 'users', u.uid), {
       email: u.email,
       displayName: u.displayName ?? '',
@@ -90,22 +93,49 @@ export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]>
 }
 
 export async function listMemberships(uid: string): Promise<OrgMembership[]> {
-  // Note: in production a callable function should index user→orgs. For now we read user's known orgs via /users root index.
   const idxRef = doc(db, 'userIndex', uid);
   const idx = await getDoc(idxRef);
   const orgIds: string[] = (idx.exists() && (idx.data().orgs as string[])) || [];
   const out: OrgMembership[] = [];
   for (const orgId of orgIds) {
-    const orgSnap = await getDoc(doc(db, 'organizations', orgId));
-    const userSnap = await getDoc(doc(db, 'organizations', orgId, 'users', uid));
-    if (orgSnap.exists() && userSnap.exists()) {
-      const u = userSnap.data();
-      out.push({
-        orgId,
-        orgName: orgSnap.data().name ?? orgId,
-        role: u.role,
-        permissions: u.permissions ?? [],
-      });
+    try {
+      const orgRef = doc(db, 'organizations', orgId);
+      const userRef = doc(db, 'organizations', orgId, 'users', uid);
+      const orgSnap = await getDoc(orgRef);
+      if (!orgSnap.exists()) continue;
+
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        const member = userSnap.data();
+        out.push({
+          orgId,
+          orgName: orgSnap.data().name ?? orgId,
+          role: member.role,
+          permissions: member.permissions ?? [],
+        });
+        continue;
+      }
+
+      const current = auth.currentUser;
+      if (orgSnap.data().ownerUid === uid && current?.email) {
+        await setDoc(userRef, {
+          email: current.email,
+          displayName: current.displayName ?? '',
+          role: 'owner',
+          permissions: ['*'],
+          orgs: [orgId],
+          createdAt: serverTimestamp(),
+          repairedAt: serverTimestamp(),
+        }, { merge: true });
+        out.push({
+          orgId,
+          orgName: orgSnap.data().name ?? orgId,
+          role: 'owner',
+          permissions: ['*'],
+        });
+      }
+    } catch (e) {
+      console.warn(`Skipping inaccessible org ${orgId}`, e);
     }
   }
   return out;

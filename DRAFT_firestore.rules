@@ -55,7 +55,8 @@ service cloud.firestore {
     }
 
     match /organizations/{orgId} {
-      allow read: if isSignedIn() && isMember(orgId);
+      allow read: if isSignedIn()
+        && (isMember(orgId) || resource.data.ownerUid == uid());
       allow create: if isSignedIn()
         && isValidId(orgId)
         && incoming().orgId == orgId
@@ -63,7 +64,11 @@ service cloud.firestore {
       allow update, delete: if isOwner(orgId);
 
       match /users/{userId} {
-        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow read: if isSignedIn()
+          && (
+            (isMember(orgId) && (uid() == userId || isAdmin(orgId)))
+            || (uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid())
+          );
         allow create: if isAdmin(orgId)
           || (isSignedIn() && uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
         allow update: if isAdmin(orgId);
