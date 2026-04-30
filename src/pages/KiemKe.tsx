@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { Camera, Check, X, AlertTriangle, ScanLine, Keyboard } from 'lucide-react';
+import { formatNumberVN } from '../lib/format';
+
+interface Scan { code: string; ts: number; ok: boolean }
+
+export default function KiemKe() {
+  const { currentOrgId, user } = useAuth();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [scans, setScans] = useState<Scan[]>([]);
+  const [manual, setManual] = useState('');
+  const [cameraReady, setCameraReady] = useState(false);
+  const [permError, setPermError] = useState<string | null>(null);
+  const [target, setTarget] = useState(50);
+  const [zone, setZone] = useState('A1');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraReady(true);
+      } catch (e: any) {
+        setPermError(e?.message ?? 'Không truy cập được camera. Hãy cấp quyền trong trình duyệt.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  const beep = (ok: boolean) => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = ok ? 880 : 220;
+      g.gain.value = 0.05;
+      o.start();
+      setTimeout(() => { o.stop(); ctx.close(); }, ok ? 120 : 220);
+    } catch {}
+    if (!ok && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    else if (ok && navigator.vibrate) navigator.vibrate(30);
+  };
+
+  const submitScan = (code: string) => {
+    if (!code) return;
+    const ok = !!code.trim();
+    setScans((arr) => [{ code: code.trim(), ts: Date.now(), ok }, ...arr]);
+    beep(ok);
+    setManual('');
+  };
+
+  const onManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitScan(manual);
+  };
+
+  const finish = async () => {
+    if (!currentOrgId) return;
+    try {
+      await addDoc(collection(db, 'organizations', currentOrgId, 'stocktakes'), {
+        zone,
+        target,
+        scans,
+        createdBy: user?.uid,
+        createdAt: serverTimestamp(),
+      });
+      alert('Đã lưu phiên kiểm kê.');
+      setScans([]);
+    } catch (e) {
+      console.error(e);
+      alert('Lưu phiên kiểm kê thất bại.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 lg:relative lg:min-h-screen lg:p-0 bg-black text-white flex flex-col">
+      {/* Camera 70% màn hình */}
+      <div className="relative flex-1 bg-black overflow-hidden">
+        <video ref={videoRef} playsInline muted className="absolute inset-0 w-full h-full object-cover" />
+        {/* Counter lớn ở trên */}
+        <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+          <div className="bg-black/60 backdrop-blur rounded-lg px-3 py-2">
+            <div className="text-[10px] text-white/70 uppercase">Khu vực</div>
+            <select value={zone} onChange={(e) => setZone(e.target.value)} className="bg-transparent text-white font-bold text-base outline-none">
+              {['A1', 'A2', 'B1', 'B2', 'C1'].map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+          </div>
+          <div className="bg-black/60 backdrop-blur rounded-lg px-3 py-2 text-right">
+            <div className="text-[10px] text-white/70 uppercase">Đã quét</div>
+            <div className="font-extrabold tabular text-2xl">
+              {formatNumberVN(scans.length)}<span className="text-white/50 text-sm font-medium"> / {formatNumberVN(target)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Overlay hướng dẫn */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="border-2 border-white/80 rounded-2xl w-64 h-40 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
+            <div className="absolute -top-6 left-0 right-0 text-center text-xs text-white/80 flex items-center justify-center gap-1">
+              <ScanLine className="h-3.5 w-3.5" /> Đưa mã QR/Barcode vào khung
+            </div>
+          </div>
+        </div>
+
+        {permError && (
+          <div className="absolute inset-x-4 top-20 bg-danger/90 text-white rounded-md px-3 py-2 text-sm flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 mt-0.5" /> {permError}
+          </div>
+        )}
+        {!cameraReady && !permError && (
+          <div className="absolute inset-x-4 top-20 bg-black/70 text-white rounded-md px-3 py-2 text-sm flex items-center gap-2">
+            <Camera className="h-4 w-4" /> Đang khởi tạo camera…
+          </div>
+        )}
+
+        {/* Last scan badge */}
+        {scans[0] && (
+          <div className="absolute bottom-4 left-4 right-4 flex items-center justify-center">
+            <div className={`px-4 py-2 rounded-full text-sm font-semibold ${scans[0].ok ? 'bg-success text-white' : 'bg-danger text-white'}`}>
+              {scans[0].ok ? '✅' : '❌'} <span className="mono">{scans[0].code}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Action area dưới (sticky) */}
+      <div className="bg-card text-foreground border-t border-border p-3 space-y-3">
+        <form onSubmit={onManualSubmit} className="flex gap-2">
+          <Keyboard className="h-5 w-5 text-muted-foreground self-center" />
+          <input
+            value={manual}
+            onChange={(e) => setManual(e.target.value)}
+            placeholder="Nhập tay mã hàng…"
+            className="flex-1 h-12 px-3 rounded-md border border-input bg-background text-base focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none btn-touch"
+          />
+          <button type="submit" className="h-12 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold btn-touch">
+            Xác nhận
+          </button>
+        </form>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => submitScan('SKIP')} className="h-12 rounded-md border border-input bg-card text-sm font-medium inline-flex items-center justify-center gap-2 btn-touch">
+            <X className="h-4 w-4" /> Bỏ qua
+          </button>
+          <button onClick={finish} className="h-12 rounded-md bg-success text-white text-sm font-semibold inline-flex items-center justify-center gap-2 btn-touch">
+            <Check className="h-4 w-4" /> Kết thúc & Lưu
+          </button>
+        </div>
+        <div className="text-[11px] text-muted-foreground text-center">Mục tiêu: <input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="w-16 mx-1 h-7 px-1 rounded border border-input bg-background tabular text-center" /> phiếu</div>
+      </div>
+    </div>
+  );
+}

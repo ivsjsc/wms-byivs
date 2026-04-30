@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { ArrowLeftRight, Plus } from 'lucide-react';
+import { formatDateTimeVN } from '../lib/format';
+import { VirtualTable, type VTColumn } from '../components/VirtualTable';
+
+interface Transfer {
+  id: string;
+  fromWarehouse?: string;
+  toWarehouse?: string;
+  status?: string;
+  date?: string;
+  items?: any[];
+}
+
+export default function DieuChuyen() {
+  const { currentOrgId, user } = useAuth();
+  const [rows, setRows] = useState<Transfer[]>([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ fromWarehouse: '', toWarehouse: '', note: '' });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!currentOrgId) return;
+    const q = query(collection(db, 'organizations', currentOrgId, 'transfers'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(q, (snap) => {
+      const list: Transfer[] = [];
+      snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
+      setRows(list);
+    });
+    return () => unsub();
+  }, [currentOrgId]);
+
+  const create = async () => {
+    if (!currentOrgId) return;
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'organizations', currentOrgId, 'transfers'), {
+        ...form,
+        status: 'IN_TRANSIT',
+        createdBy: user?.uid,
+        createdAt: serverTimestamp(),
+        date: new Date().toISOString(),
+      });
+      setOpen(false);
+      setForm({ fromWarehouse: '', toWarehouse: '', note: '' });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cols: VTColumn<Transfer>[] = [
+    { key: 'id', header: 'Mã', width: 130, render: (r) => <span className="mono">{r.id.slice(-8).toUpperCase()}</span> },
+    { key: 'from', header: 'Từ kho', render: (r) => r.fromWarehouse ?? '—' },
+    { key: 'arrow', header: '', width: 32, render: () => <ArrowLeftRight className="h-3.5 w-3.5 text-muted-foreground" /> },
+    { key: 'to', header: 'Đến kho', render: (r) => r.toWarehouse ?? '—' },
+    { key: 'date', header: 'Ngày', width: 160, render: (r) => formatDateTimeVN(r.date) },
+    {
+      key: 'status', header: 'Trạng thái', width: 140, render: (r) => (
+        <span className={`tag ${r.status === 'RECEIVED' ? 'tag-success' : 'tag-warning'}`}>
+          {r.status === 'RECEIVED' ? 'Đã nhận' : 'Đang chuyển'}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="p-4 md:p-6 space-y-4">
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Điều chuyển nội bộ</h1>
+          <p className="text-sm text-muted-foreground">Chuyển hàng giữa kho. Trạng thái: Đang chuyển → Đã nhận.</p>
+        </div>
+        <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
+          <Plus className="h-4 w-4" /> Tạo phiếu chuyển
+        </button>
+      </header>
+
+      <VirtualTable rows={rows} columns={cols} height="calc(100vh - 240px)" emptyText="Chưa có phiếu điều chuyển." />
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex">
+          <div className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
+          <aside className="w-full max-w-md bg-card border-l border-border p-5 space-y-3">
+            <h2 className="font-semibold">Tạo phiếu chuyển kho</h2>
+            <Field label="Từ kho" value={form.fromWarehouse} onChange={(v) => setForm({ ...form, fromWarehouse: v })} />
+            <Field label="Đến kho" value={form.toWarehouse} onChange={(v) => setForm({ ...form, toWarehouse: v })} />
+            <Field label="Ghi chú" value={form.note} onChange={(v) => setForm({ ...form, note: v })} />
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setOpen(false)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+              <button disabled={busy || !form.fromWarehouse || !form.toWarehouse} onClick={create} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+                {busy ? 'Đang tạo…' : 'Tạo'}
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+    </label>
+  );
+}

@@ -1,144 +1,192 @@
-import React from 'react';
-import { PackageSearch, QrCode, ClipboardList, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState } from 'react';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { Plus, Trash2, ScanLine, Printer, Check } from 'lucide-react';
+import { formatVND, formatNumberVN } from '../lib/format';
+import { ReceiptA5 } from '../components/ReceiptA5';
+
+interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; }
+
+const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function NhapKho() {
-  const [step, setStep] = React.useState(1);
-  const [items, setItems] = React.useState<any[]>([]); // Hook up to genuine Firestore in production
-  
-  return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-zinc-800 pb-4">
-        <div>
-           <h1 className="text-2xl font-semibold tracking-tight text-white flex items-center gap-2">
-             <PackageSearch className="w-6 h-6 text-orange-500" />
-             Nhập Khẩu & Hải Quan (Inbound)
-           </h1>
-           <p className="text-sm text-zinc-400 mt-1">Quét mã vạch và đối chiếu phiếu ASN từ Vendor</p>
+  const { currentOrgId, user } = useAuth();
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [info, setInfo] = useState({ supplier: '', warehouse: '', invoice: '', note: '' });
+  const [items, setItems] = useState<Item[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  const total = items.reduce((s, it) => s + it.qty * it.cost, 0);
+
+  const addItem = () => setItems((arr) => [...arr, { sku: '', name: '', qty: 1, cost: 0 }]);
+  const updateItem = (i: number, patch: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+  const removeItem = (i: number) => setItems((arr) => arr.filter((_, idx) => idx !== i));
+
+  const submit = async () => {
+    if (!currentOrgId) return;
+    setBusy(true);
+    try {
+      const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
+        type: 'IN',
+        ...info,
+        items,
+        total,
+        status: 'PENDING',
+        createdBy: user?.uid,
+        createdAt: serverTimestamp(),
+        date: new Date().toISOString(),
+      });
+      setSavedId(ref.id);
+    } catch (e) {
+      console.error(e);
+      alert('Lưu phiếu nhập thất bại. Kiểm tra mạng / quyền Firestore.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (savedId) {
+    return (
+      <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-4">
+        <div className="bg-success/10 border border-success/30 text-success rounded-lg p-4 flex items-center gap-3 no-print">
+          <Check className="h-5 w-5" /> Đã lưu phiếu nhập #{savedId.slice(-8).toUpperCase()}
         </div>
+        <div className="flex gap-2 no-print">
+          <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
+            <Printer className="h-4 w-4" /> In phiếu A5
+          </button>
+          <button onClick={() => { setSavedId(null); setItems([]); setInfo({ supplier: '', warehouse: '', invoice: '', note: '' }); setStep(0); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm">
+            Tạo phiếu mới
+          </button>
+        </div>
+        <ReceiptA5 title="PHIẾU NHẬP KHO" id={savedId} info={info} items={items} total={total} />
       </div>
+    );
+  }
 
-      {/* Progress Steps */}
-      <div className="flex items-center justify-between md:justify-start md:gap-12 relative my-8 px-4">
-        <div className="absolute top-1/2 left-4 right-4 h-0.5 bg-zinc-800 -z-10 -translate-y-1/2"></div>
-        {[
-          { num: 1, label: 'Xác thực ASN', icon: ClipboardList },
-          { num: 2, label: 'Scan & Tally', icon: QrCode },
-          { num: 3, label: 'Phê duyệt', icon: CheckCircle2 }
-        ].map((s) => {
-           const isActive = step >= s.num;
-           const Icon = s.icon;
-           return (
-             <div key={s.num} className="flex flex-col items-center bg-[#09090b] p-2 md:p-0">
-               <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm tracking-tight border-4 border-[#09090b] shadow-sm ${isActive ? 'bg-orange-500 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
-                 {isActive && step > s.num ? <CheckCircle2 className="w-5 h-5 text-white" /> : s.num}
-               </div>
-               <span className={`text-xs md:text-sm mt-3 font-semibold tracking-tight ${isActive ? 'text-white' : 'text-zinc-600'}`}>
-                 {s.label}
-               </span>
-             </div>
-           );
-        })}
-      </div>
+  return (
+    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight">Tạo phiếu nhập</h1>
+        <p className="text-sm text-muted-foreground">3 bước: thông tin → thêm hàng → xác nhận.</p>
+      </header>
 
-      {/* Step Content */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4 md:p-6 shadow-sm">
-        {step === 1 && (
-          <div className="space-y-4 max-w-xl mx-auto py-8">
-            <label className="block text-sm font-semibold text-zinc-300">Biên bản báo trước (ASN / PO)</label>
-            <div className="flex gap-3">
-              <input type="text" placeholder="Tìm hoặc quét mã Barcode ASN..." className="flex-1 h-12 px-4 rounded-lg bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 font-mono text-sm" />
-              <Button onClick={() => setStep(2)} className="h-12 px-6 bg-orange-600 hover:bg-orange-700 text-white tracking-widest font-bold text-xs uppercase">Tải Data</Button>
-            </div>
-            <p className="text-xs text-zinc-500 mt-2 font-medium">Đảm bảo máy quét đang ở mode Keyboard Wedge.</p>
+      <ol className="flex items-center gap-2 text-sm">
+        {steps.map((s, i) => (
+          <li key={s} className="flex items-center gap-2">
+            <span className={`h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold ${i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{i + 1}</span>
+            <span className={i <= step ? 'font-medium text-foreground' : 'text-muted-foreground'}>{s}</span>
+            {i < steps.length - 1 && <span className="w-6 h-px bg-border mx-1" />}
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Field label="Nhà cung cấp" value={info.supplier} onChange={(v) => setInfo({ ...info, supplier: v })} required />
+          <Field label="Kho nhận" value={info.warehouse} onChange={(v) => setInfo({ ...info, warehouse: v })} required />
+          <Field label="Số hoá đơn" value={info.invoice} onChange={(v) => setInfo({ ...info, invoice: v })} />
+          <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
+          <div className="md:col-span-2 flex justify-end">
+            <button disabled={!info.supplier || !info.warehouse} onClick={() => setStep(1)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch">Tiếp tục</button>
           </div>
-        )}
+        </div>
+      )}
 
-        {step === 2 && (
-          <div className="space-y-6">
-            <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-end">
-              <div className="flex-1 w-full max-w-md">
-                <label className="block text-sm font-semibold text-zinc-300 mb-2">Input Máy Quét (Barcode / RFID)</label>
-                <div className="relative shadow-sm rounded-lg">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                     <QrCode className="w-5 h-5 text-orange-500" />
-                  </div>
-                  <input autoFocus type="text" placeholder="Scanning..." className="w-full h-12 pl-10 px-4 rounded-lg bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-orange-500/50 font-mono" />
-                </div>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto rounded-lg border border-zinc-800 shadow-sm hidden md:block">
-              <table className="w-full text-left text-sm text-zinc-300">
-                <thead className="bg-zinc-900/80 text-zinc-400">
-                  <tr><th className="p-4 font-semibold">Cụm Mã SKU</th><th className="p-4 font-semibold">Tên hàng / Mô tả</th><th className="p-4 font-semibold text-right">Qty (+/-)</th><th className="p-4 font-semibold">Tracking Serial / Lot</th><th className="p-4 font-semibold text-right"></th></tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/60 bg-zinc-950">
-                  {items.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="p-16 text-center text-zinc-500 border-zinc-800 border-dashed rounded-lg bg-zinc-900/20 font-medium">
-                        Waiting for sensor input... Bíp để quét kiện hàng đầu tiên.
-                      </td>
-                    </tr>
-                  ) : (
-                    items.map((item, index) => (
-                      <tr key={index} className="hover:bg-zinc-900/50 transition-colors">
-                        <td className="p-4 font-mono text-white tracking-tight">{item.sku}</td><td className="p-4 font-medium">{item.name}</td><td className="p-4 tabular-nums text-right font-bold text-white tracking-widest">{item.qty}</td><td className="p-4 font-mono text-xs text-zinc-400">{item.serial}</td>
-                        <td className="p-4 text-right"><button className="text-red-500 hover:text-red-400 text-[10px] uppercase tracking-wider font-bold bg-red-500/10 hover:bg-red-500/20 px-2 py-1 rounded">Xóa</button></td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="md:hidden space-y-3">
-               {items.length === 0 ? (
-                  <div className="p-8 text-center text-zinc-500 border border-zinc-800 border-dashed rounded-lg bg-zinc-900/20 text-sm font-medium">
-                    Waiting for scanner...
-                  </div>
-               ) : items.map((item, index) => (
-                 <div key={index} className="p-4 border border-zinc-800 rounded-xl bg-zinc-900/40 flex flex-col gap-2 shadow-sm">
-                    <div className="flex justify-between items-start">
-                       <div>
-                         <div className="font-mono text-white font-semibold tracking-tight">{item.sku}</div>
-                         <div className="text-xs text-zinc-400 mt-1 font-medium">{item.name}</div>
-                       </div>
-                    </div>
-                    <div className="flex justify-between items-end mt-2 pt-2 border-t border-zinc-800/60">
-                       <div className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">SN: {item.serial || 'N/A'}</div>
-                       <div className="text-sm font-semibold">Qty: <span className="text-white text-base">{item.qty}</span></div>
-                    </div>
-                 </div>
-               ))}
-            </div>
-
-            <div className="flex flex-col sm:flex-row justify-between items-center bg-zinc-900 p-4 rounded-lg border border-zinc-800 gap-4 mt-6 shadow-sm">
-              <span className="text-zinc-400 text-sm font-medium">Actual Checked Count: <strong className="text-white text-xl tabular-nums tracking-widest">{items.length}</strong></span>
-              <div className="flex gap-3 w-full sm:w-auto">
-                <Button onClick={() => setStep(1)} variant="outline" className="flex-1 sm:flex-none bg-zinc-950 border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-white">Thoát</Button>
-                <Button onClick={() => setStep(3)} className="flex-1 sm:flex-none bg-orange-600 hover:bg-orange-700 text-white font-bold uppercase tracking-wider text-xs">Verify & Post</Button>
-              </div>
+      {step === 1 && (
+        <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Danh sách hàng nhập</h2>
+            <div className="flex gap-2">
+              <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
+                <ScanLine className="h-4 w-4" /> Quét barcode
+              </button>
+              <button onClick={addItem} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
+                <Plus className="h-4 w-4" /> Thêm dòng
+              </button>
             </div>
           </div>
-        )}
-
-        {step === 3 && (
-          <div className="py-16 flex flex-col items-center justify-center text-center space-y-5">
-            <div className="w-20 h-20 bg-green-500/10 rounded-full flex items-center justify-center border border-green-500/20 shadow-xl shadow-green-500/10">
-              <CheckCircle2 className="w-10 h-10 text-green-500" />
-            </div>
-            <div>
-              <h3 className="text-2xl font-bold text-white mb-2 tracking-tight">Tích hợp dữ liệu thành công!</h3>
-              <p className="text-zinc-400 text-sm font-medium">WMS Engine đã cập nhật Block-State cho Goods Receipt. <br/>Mã tham chiếu: <strong className="text-white font-mono bg-zinc-800 px-1 py-0.5 rounded">GRN-2408-091</strong></p>
-            </div>
-            <div className="pt-6 flex gap-4 w-full justify-center max-w-sm">
-               <Button onClick={() => setStep(1)} variant="outline" className="flex-1 border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-800">Print Tags</Button>
-               <Button onClick={() => setStep(1)} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-bold tracking-wide uppercase text-xs">New Batch</Button>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground border-b border-border">
+                  <th className="py-2 pr-2">SKU</th>
+                  <th className="py-2 pr-2">Tên hàng</th>
+                  <th className="py-2 pr-2 w-24 text-right">SL</th>
+                  <th className="py-2 pr-2 w-32 text-right">Giá vốn</th>
+                  <th className="py-2 pr-2 w-32 text-right">Thành tiền</th>
+                  <th className="py-2 w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.length === 0 && (
+                  <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
+                )}
+                {items.map((it, i) => (
+                  <tr key={i} className="border-b border-border">
+                    <td className="py-1 pr-2"><input className="cell" value={it.sku} onChange={(e) => updateItem(i, { sku: e.target.value })} /></td>
+                    <td className="py-1 pr-2"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
+                    <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
+                    <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
+                    <td className="py-1 pr-2 text-right tabular font-medium">{formatVND(it.qty * it.cost)}</td>
+                    <td className="py-1"><button className="text-danger hover:opacity-80" onClick={() => removeItem(i)}><Trash2 className="h-4 w-4" /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between border-t border-border pt-3">
+            <div className="text-sm text-muted-foreground">Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng</div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm">Tổng: <b className="text-primary tabular">{formatVND(total)}</b></span>
+              <button onClick={() => setStep(0)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+              <button disabled={items.length === 0} onClick={() => setStep(2)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Tiếp tục</button>
             </div>
           </div>
-        )}
-      </div>
+          <style>{`.cell{width:100%;height:32px;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);font-size:13px}.cell:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent)}`}</style>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+          <h2 className="font-semibold">Xác nhận</h2>
+          <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+            <Info label="Nhà cung cấp" value={info.supplier} />
+            <Info label="Kho nhận" value={info.warehouse} />
+            <Info label="Hoá đơn" value={info.invoice || '—'} />
+            <Info label="Ghi chú" value={info.note || '—'} />
+          </dl>
+          <div className="bg-muted/30 rounded-md p-3 text-sm">
+            <b>{items.length}</b> dòng — Tổng <b className="text-primary tabular">{formatVND(total)}</b>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+            <button onClick={submit} disabled={busy} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+              {busy ? 'Đang lưu…' : 'Lưu phiếu nhập'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}{required && <span className="text-danger"> *</span>}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+    </label>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
     </div>
   );
 }

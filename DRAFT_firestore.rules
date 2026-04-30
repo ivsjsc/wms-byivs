@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Helpers ----
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function uid() { return request.auth.uid; }
+    function userDoc(orgId) { return get(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())); }
+    function isMember(orgId) { return exists(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())); }
+    function memberRole(orgId) { return userDoc(orgId).data.role; }
+    function isAdmin(orgId) { return isMember(orgId) && memberRole(orgId) in ['owner', 'admin']; }
+    function isOwner(orgId) { return isMember(orgId) && memberRole(orgId) == 'owner'; }
+    function tokenOrgMatches(orgId) { return request.auth.token.orgId == orgId; }
+
+    // ---- Default deny ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- /userIndex/{uid} : owner-managed pointer to org list ----
+    match /userIndex/{userId} {
+      allow read: if isSignedIn() && uid() == userId;
+      allow write: if isSignedIn() && uid() == userId;
+    }
+
+    // ---- /organizations/{orgId} ----
+    match /organizations/{orgId} {
+      allow read: if isSignedIn() && isValidId(orgId) && isMember(orgId);
+      allow create: if isSignedIn() && isValidId(orgId) && incoming().ownerUid == uid();
+      allow update: if isSignedIn() && isOwner(orgId);
+      allow delete: if isSignedIn() && isOwner(orgId);
+
+      // /users/{uid} — google-account members
+      match /users/{userId} {
+        allow read: if isSignedIn() && (uid() == userId || isAdmin(orgId));
+        allow create, update: if isSignedIn() && isAdmin(orgId);
+        allow delete: if isSignedIn() && isOwner(orgId);
+      }
+
+      // /subAccounts/{username} — internal username/password accounts
+      match /subAccounts/{username} {
+        allow read: if isSignedIn() && isAdmin(orgId);
+        allow create, update: if isSignedIn() && isAdmin(orgId);
+        allow delete: if isSignedIn() && isOwner(orgId);
+      }
+
+      // /auditLogs/{logId} — immutable
+      match /auditLogs/{logId} {
+        allow read: if isSignedIn() && isMember(orgId);
+        allow create: if isSignedIn() && isMember(orgId)
+          && incoming().userId == uid()
+          && incoming().immutable == true;
+        allow update, delete: if false;
+      }
+
+      // /transactions/{txnId} — once LOCKED, no edits
+      match /transactions/{txnId} {
+        allow read: if isSignedIn() && isMember(orgId);
+        allow create: if isSignedIn() && isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
+        allow update: if isSignedIn() && isMember(orgId)
+          && existing().status != 'LOCKED'
+          && memberRole(orgId) in ['owner', 'admin', 'thukho'];
+        allow delete: if false;
+      }
+
+      // Generic catch-all for product/inventory/orders/transfers/stocktakes
+      match /{coll}/{document=**} {
+        allow read: if isSignedIn() && isMember(orgId);
+        allow create, update: if isSignedIn() && isMember(orgId)
+          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
+        allow delete: if isSignedIn() && isAdmin(orgId);
+      }
+    }
+  }
+}

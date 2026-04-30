@@ -1,131 +1,220 @@
-import { useState } from 'react';
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Package, 
-  Download, 
-  Upload, 
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Package,
+  Boxes,
+  Download,
+  Upload,
+  ArrowLeftRight,
+  ClipboardList,
+  ShoppingCart,
+  Truck,
+  BarChart3,
   Settings,
-  Menu,
   Bell,
   Search,
-  UserCircle,
-  ShieldAlert
+  LogOut,
+  Building2,
+  ScanLine,
+  Plus,
+  Menu,
+  X,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { logout } from '../lib/auth';
+import { useOnline } from '../lib/useOnline';
 
-const navItems = [
-  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { name: 'Hàng Hoá & Định Danh', path: '/inventory', icon: Package },
-  { name: 'Nhập Khẩu & Hải Quan', path: '/import', icon: Download },
-  { name: 'Xuất Khẩu & Logistics', path: '/export', icon: Upload },
-  { name: 'Phân quyền (RBAC)', path: '/rbac', icon: ShieldAlert },
+const navItems: { name: string; path: string; icon: any }[] = [
+  { name: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
+  { name: 'Hàng hoá', path: '/hang-hoa', icon: Package },
+  { name: 'Tồn kho', path: '/ton-kho', icon: Boxes },
+  { name: 'Nhập kho', path: '/nhap-kho', icon: Download },
+  { name: 'Xuất kho', path: '/xuat-kho', icon: Upload },
+  { name: 'Điều chuyển', path: '/dieu-chuyen', icon: ArrowLeftRight },
+  { name: 'Kiểm kê', path: '/kiem-ke', icon: ClipboardList },
+  { name: 'Đơn hàng', path: '/don-hang', icon: ShoppingCart },
+  { name: 'Logistic', path: '/logistic', icon: Truck },
+  { name: 'Báo cáo', path: '/bao-cao', icon: BarChart3 },
+  { name: 'Quản trị', path: '/quan-tri', icon: Settings },
 ];
 
 export default function Layout() {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const location = useLocation();
+  const nav = useNavigate();
+  const { user, memberships, currentOrgId, role, switchOrg } = useAuth();
+  const online = useOnline();
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const NavLinks = ({ onClick }: { onClick?: () => void }) => (
-    <div className="space-y-1">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = location.pathname.startsWith(item.path);
-        return (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            onClick={onClick}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-              isActive 
-                ? 'bg-zinc-800 text-white font-medium' 
-                : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-            {item.name}
-          </NavLink>
-        );
-      })}
-    </div>
-  );
+  // Ctrl+K focuses search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const onLogout = async () => {
+    await logout();
+    nav('/login', { replace: true });
+  };
+
+  const currentOrg = memberships.find((m) => m.orgId === currentOrgId);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50 font-sans flex text-sm">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 left-0 border-r border-zinc-800 bg-zinc-950">
-        <div className="p-4 border-b border-zinc-800 flex items-center gap-2">
-          <div className="h-8 w-8 bg-orange-600 rounded-md flex items-center justify-center font-bold text-white uppercase">IVS</div>
-          <span className="font-semibold tracking-tight text-lg text-white">WMS by IVS</span>
+    <div className="min-h-screen bg-background text-foreground flex">
+      {/* Desktop Sidebar — 248px exact */}
+      <aside className="sidebar sidebar-fixed hidden lg:flex flex-col fixed inset-y-0 left-0 border-r border-border bg-sidebar">
+        <div className="h-14 px-4 flex items-center gap-2 border-b border-sidebar-border">
+          <div className="h-8 w-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-bold">IVS</div>
+          <div className="leading-tight">
+            <div className="text-[15px] font-semibold tracking-tight">WMS by IVS</div>
+            <div className="text-[11px] text-muted-foreground">Quản lý kho thông minh</div>
+          </div>
         </div>
-        <nav className="flex-1 p-3 overflow-y-auto">
-          <NavLinks />
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+          {navItems.map(({ name, path, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
+                  isActive
+                    ? 'bg-primary/10 text-primary font-semibold'
+                    : 'text-foreground/80 hover:bg-muted'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span>{name}</span>
+            </NavLink>
+          ))}
         </nav>
-        <Link to="/account" className="p-4 border-t border-zinc-800 hover:bg-zinc-900 transition-colors block">
-          <div className="flex items-center gap-3 text-zinc-400">
-            <UserCircle className="h-8 w-8" />
-            <div className="flex flex-col">
-              <span className="text-zinc-200 font-medium text-xs leading-none">Admin User</span>
-              <span className="text-[10px]">admin@ivs.vn</span>
+        <div className="p-3 border-t border-sidebar-border space-y-2">
+          {memberships.length > 1 && (
+            <select
+              className="w-full text-xs rounded-md border border-input bg-background px-2 py-1.5"
+              value={currentOrgId ?? ''}
+              onChange={(e) => switchOrg(e.target.value)}
+            >
+              {memberships.map((m) => (
+                <option key={m.orgId} value={m.orgId}>{m.orgName}</option>
+              ))}
+            </select>
+          )}
+          <div className="flex items-center gap-2 text-xs">
+            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="flex-1 truncate">
+              <div className="font-medium truncate">{currentOrg?.orgName ?? 'Chưa có org'}</div>
+              <div className="text-muted-foreground">{role ?? '—'}</div>
             </div>
           </div>
-        </Link>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] text-muted-foreground truncate flex-1">{user?.email}</div>
+            <button onClick={onLogout} className="text-muted-foreground hover:text-danger" title="Đăng xuất">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col md:pl-64 h-screen overflow-hidden">
-        {/* Header */}
-        <header className="h-14 border-b border-zinc-800 flex items-center justify-between px-4 lg:px-6 bg-zinc-950 shrink-0">
-          <div className="flex items-center gap-2 md:hidden">
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger render={<Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white" />}>
-                <Menu className="h-5 w-5" />
-              </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0 bg-zinc-950 border-zinc-800">
-                <div className="p-4 border-b border-zinc-800 flex items-center gap-2">
-                  <div className="h-8 w-8 bg-orange-600 rounded-md flex items-center justify-center font-bold text-white uppercase">IVS</div>
-                  <span className="font-semibold text-lg text-white">WMS by IVS</span>
-                </div>
-                <nav className="p-3">
-                  <NavLinks onClick={() => setIsMobileMenuOpen(false)} />
-                </nav>
-              </SheetContent>
-            </Sheet>
-            <span className="font-bold text-white md:hidden">WMS by IVS</span>
-          </div>
-
-          <div className="flex-1 flex items-center justify-end md:justify-between px-4">
-            <div className="hidden md:flex items-center relative w-96 text-zinc-400">
-               <Search className="h-4 w-4 absolute left-3" />
-               <input 
-                 type="text" 
-                 placeholder="Tìm kiếm phiếu nhập, xuất, mã vận đơn... (Ctrl+F)"
-                 className="w-full bg-zinc-900 border border-zinc-800 rounded-md pl-9 pr-4 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-zinc-700"
-               />
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="lg:hidden fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 bg-sidebar border-r border-border flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-sidebar-border">
+              <span className="font-semibold">WMS by IVS</span>
+              <button onClick={() => setDrawerOpen(false)} className="text-muted-foreground"><X className="h-5 w-5" /></button>
             </div>
-            
-            <div className="flex items-center gap-2">
-              <Link to="/notifications">
-                <Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white relative">
-                  <Bell className="h-4 w-4" />
-                  <span className="absolute top-1 right-1.5 h-2 w-2 bg-orange-600 rounded-full"></span>
-                </Button>
-              </Link>
-              <Link to="/settings">
-                <Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white">
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </Link>
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+              {navItems.map(({ name, path, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  onClick={() => setDrawerOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-3 rounded-md text-sm ${
+                      isActive ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80'
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{name}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main */}
+      <main className="flex-1 flex flex-col lg:pl-[248px] min-h-screen">
+        {/* Topbar */}
+        <header className="topbar h-14 border-b border-border bg-card flex items-center px-4 gap-3 sticky top-0 z-40">
+          <button className="lg:hidden btn-touch px-2" onClick={() => setDrawerOpen(true)} aria-label="Mở menu">
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="flex-1 flex items-center max-w-2xl">
+            <div className="relative w-full">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                ref={searchRef}
+                type="search"
+                placeholder="Tìm hàng hoá, phiếu, đơn… (Ctrl+K)"
+                className="w-full bg-background border border-input rounded-md pl-9 pr-12 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
+              />
+              <kbd className="hidden md:inline absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border text-muted-foreground">Ctrl+K</kbd>
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <button className="p-2 rounded-md hover:bg-muted relative" aria-label="Thông báo">
+              <Bell className="h-4 w-4" />
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
+            </button>
+            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border">
+              <div className="text-right leading-tight">
+                <div className="text-xs font-medium truncate max-w-[160px]">{user?.displayName ?? user?.email ?? 'Khách'}</div>
+                <div className="text-[10px] text-muted-foreground">{role ?? '—'}</div>
+              </div>
             </div>
           </div>
         </header>
 
-        {/* Page Content */}
-        <div className="flex-1 overflow-auto bg-[#0a0a0a] text-zinc-300 relative">
+        {/* Offline banner */}
+        {!online && (
+          <div className="offline-banner bg-warning/10 text-warning border-b border-warning/30 px-4 py-2 text-xs font-medium flex items-center gap-2">
+            <span>📡 Chế độ ngoại tuyến – Dữ liệu sẽ đồng bộ khi có mạng.</span>
+          </div>
+        )}
+
+        {/* Content */}
+        <div className="flex-1 overflow-auto pb-20 lg:pb-0">
           <Outlet />
         </div>
+
+        {/* Mobile bottom bar (4 actions per Styles.md) */}
+        <nav className="bottombar lg:hidden fixed bottom-0 inset-x-0 bg-card border-t border-border z-40">
+          <div className="grid grid-cols-4">
+            <NavLink to="/kiem-ke" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
+              <ScanLine className="h-5 w-5" /><span>Quét</span>
+            </NavLink>
+            <NavLink to="/nhap-kho" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
+              <Download className="h-5 w-5" /><span>Nhập</span>
+            </NavLink>
+            <NavLink to="/xuat-kho" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
+              <Upload className="h-5 w-5" /><span>Xuất</span>
+            </NavLink>
+            <NavLink to="/hang-hoa" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
+              <Plus className="h-5 w-5" /><span>Thêm</span>
+            </NavLink>
+          </div>
+        </nav>
       </main>
     </div>
   );
