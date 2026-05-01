@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import {
   Package,
   AlertTriangle,
@@ -12,9 +13,12 @@ import {
   BarChart3,
   ShoppingCart,
   ArrowLeftRight,
+  Database,
+  Loader2,
   type LucideIcon,
 } from 'lucide-react';
 import { formatNumberVN, formatVND, formatDateVN } from '../lib/format';
+import { seedAllData } from '../lib/seedData';
 
 interface Txn {
   id: string;
@@ -41,10 +45,27 @@ interface OrderRow {
 }
 
 export default function Dashboard() {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const [txns, setTxns] = useState<Txn[]>([]);
   const [inventory, setInventory] = useState<InventoryRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [seeding, setSeeding] = useState(false);
+  const [seedMsg, setSeedMsg] = useState('');
+
+  const handleSeed = async () => {
+    if (!currentOrgId || !user?.uid) return;
+    if (!confirm('Tạo dữ liệu mẫu? Dữ liệu cũ sẽ không bị xoá.')) return;
+    setSeeding(true);
+    try {
+      await seedAllData(currentOrgId, user.uid, (msg) => setSeedMsg(msg));
+    } catch (e: any) {
+      alert(e?.message ?? 'Lỗi khi tạo dữ liệu mẫu');
+    } finally {
+      setSeeding(false);
+      setSeedMsg('');
+    }
+  };
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -129,50 +150,62 @@ export default function Dashboard() {
 
   const maxChart = Math.max(1, ...chartData.map((d) => Math.max(d.nhap, d.xuat)));
 
+  const isEmpty = txns.length === 0 && inventory.length === 0 && orders.length === 0;
+
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Tổng quan</h1>
-        <p className="text-sm text-muted-foreground">Trạng thái vận hành kho theo thời gian thực</p>
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{t('dash.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('dash.subtitle')}</p>
+        </div>
+        {/* Seed data button — visible when empty or always for testing */}
+        <button
+          onClick={handleSeed}
+          disabled={seeding}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-md border border-input bg-card hover:bg-muted text-sm font-medium disabled:opacity-50 shrink-0"
+        >
+          {seeding ? <><Loader2 className="h-4 w-4 animate-spin" /> {seedMsg || 'Đang tạo...'}</> : <><Database className="h-4 w-4" /> Tạo dữ liệu mẫu</>}
+        </button>
       </header>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <KpiCard
-          label="Tổng tồn kho"
+          label={t('dash.totalStock')}
           value={formatNumberVN(totalInventoryValue)}
-          trend={`${inventory.length} SKU đang theo dõi`}
+          trend={`${inventory.length} ${t('dash.skuTracking')}`}
           tone="primary"
           icon={Package}
         />
         <KpiCard
-          label="Phiếu nhập hôm nay"
+          label={t('dash.inboundToday')}
           value={formatNumberVN(todayIn.length)}
           trend={todayIn.length > 0 ? `${formatVND(todayIn.reduce((s, t) => s + (t.total ?? 0), 0))}` : undefined}
           tone="success"
           icon={ArrowDownToLine}
         />
         <KpiCard
-          label="Phiếu xuất hôm nay"
+          label={t('dash.outboundToday')}
           value={formatNumberVN(todayOut.length)}
           trend={todayOut.length > 0 ? `${formatVND(todayOut.reduce((s, t) => s + (t.total ?? 0), 0))}` : undefined}
           tone="warning"
           icon={ArrowUpFromLine}
         />
         <KpiCard
-          label="Cảnh báo"
+          label={t('dash.alerts')}
           value={formatNumberVN(alerts.length)}
           tone={alerts.length > 0 ? 'danger' : 'success'}
           icon={AlertTriangle}
-          trend={alerts.length === 0 ? 'Không có cảnh báo' : undefined}
+          trend={alerts.length === 0 ? t('dash.noAlerts') : undefined}
         />
       </div>
 
       {/* Row 2: Stats cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <MiniCard label="Tổng phiếu nhập" value={formatNumberVN(txns.filter((t) => t.type === 'IN').length)} icon={ArrowDownToLine} />
-        <MiniCard label="Tổng phiếu xuất" value={formatNumberVN(txns.filter((t) => t.type === 'OUT').length)} icon={ArrowUpFromLine} />
-        <MiniCard label="Đơn hàng" value={formatNumberVN(orders.length)} icon={ShoppingCart} />
-        <MiniCard label="Tổng giao dịch" value={formatNumberVN(txns.length)} icon={ArrowLeftRight} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <MiniCard label={t('dash.totalInbound')} value={formatNumberVN(txns.filter((t) => t.type === 'IN').length)} icon={ArrowDownToLine} />
+        <MiniCard label={t('dash.totalOutbound')} value={formatNumberVN(txns.filter((t) => t.type === 'OUT').length)} icon={ArrowUpFromLine} />
+        <MiniCard label={t('dash.totalOrders')} value={formatNumberVN(orders.length)} icon={ShoppingCart} />
+        <MiniCard label={t('dash.totalTxn')} value={formatNumberVN(txns.length)} icon={ArrowLeftRight} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -180,11 +213,11 @@ export default function Dashboard() {
         <div className="lg:col-span-2 bg-card border border-border rounded-lg p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" /> Nhập / Xuất 30 ngày
+              <TrendingUp className="h-4 w-4 text-primary" /> {t('dash.chart30d')}
             </h2>
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-success" /> Nhập</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-warning" /> Xuất</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-success" /> {t('common.inbound')}</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-warning" /> {t('common.outbound')}</span>
             </div>
           </div>
           {txns.length === 0 ? (
@@ -221,11 +254,11 @@ export default function Dashboard() {
         {/* Alerts panel */}
         <div className="bg-card border border-border rounded-lg p-5 lg:sticky lg:top-20 self-start">
           <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-warning" /> Cảnh báo Action
+            <AlertTriangle className="h-4 w-4 text-warning" /> {t('dash.alertAction')}
           </h2>
           {alerts.length === 0 ? (
             <div className="rounded-md bg-success/10 text-success border border-success/30 p-3 text-sm">
-              ✅ Trạng thái ổn định. Không có cảnh báo.
+              ✅ {t('dash.noAlerts')}
             </div>
           ) : (
             <ul className="space-y-2 max-h-[300px] overflow-y-auto">
@@ -249,7 +282,7 @@ export default function Dashboard() {
       {/* Recent transactions */}
       {txns.length > 0 && (
         <div className="bg-card border border-border rounded-lg p-5">
-          <h2 className="text-base font-semibold mb-3">Giao dịch gần đây</h2>
+          <h2 className="text-base font-semibold mb-3">{t('dash.recentTxn')}</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b border-border">

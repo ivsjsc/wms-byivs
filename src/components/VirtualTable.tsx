@@ -53,8 +53,10 @@ export function VirtualTable<T>({
 
   return (
     <div className={`bg-card border border-border rounded-lg overflow-hidden ${className ?? ''}`}>
+      {/* Scrollable wrapper for mobile */}
+      <div className="overflow-x-auto">
       {/* Header */}
-      <div className="flex bg-muted/50 border-b border-border text-xs font-semibold text-foreground/80 sticky top-0">
+      <div className="flex bg-muted/50 border-b border-border text-xs font-semibold text-foreground/80 sticky top-0 min-w-[600px]">
         {columns.map((c) => (
           <div
             key={c.key}
@@ -70,7 +72,7 @@ export function VirtualTable<T>({
         ref={containerRef}
         onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
         style={{ height }}
-        className="overflow-auto"
+        className="overflow-auto min-w-[600px]"
       >
         {total === 0 ? (
           <div className="h-full flex items-center justify-center text-sm text-muted-foreground p-6">
@@ -105,6 +107,7 @@ export function VirtualTable<T>({
           </div>
         )}
       </div>
+      </div>{/* end scrollable wrapper */}
     </div>
   );
 }

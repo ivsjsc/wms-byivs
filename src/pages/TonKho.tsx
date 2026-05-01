@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatNumberVN } from '../lib/format';
 import { Search, AlertTriangle } from 'lucide-react';
@@ -20,6 +21,7 @@ interface InventoryRow {
 
 export default function TonKho() {
   const { currentOrgId } = useAuth();
+  const { t } = useLang();
   const [rows, setRows] = useState<InventoryRow[]>([]);
   const [filter, setFilter] = useState('');
   const [warehouse, setWarehouse] = useState<string>('all');
@@ -64,11 +66,11 @@ export default function TonKho() {
       header: 'Cảnh báo',
       width: 160,
       render: (r) => {
-        if ((r.qty ?? 0) <= (r.reorderPoint ?? 0)) return <span className="tag tag-warning">Dưới định mức</span>;
+        if ((r.qty ?? 0) <= (r.reorderPoint ?? 0)) return <span className="tag tag-warning">{t('inventory.belowReorder')}</span>;
         if (r.expiry) {
           const d = new Date(r.expiry);
           const diff = (d.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-          if (diff < 30) return <span className="tag tag-danger">Cận date</span>;
+          if (diff < 30) return <span className="tag tag-danger">{t('inventory.nearExpiry')}</span>;
         }
         return <span className="tag tag-success">OK</span>;
       },
@@ -78,8 +80,8 @@ export default function TonKho() {
   return (
     <div className="p-4 md:p-6 space-y-4">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Tồn kho</h1>
-        <p className="text-sm text-muted-foreground">Tồn theo kho / vị trí / lot / serial. Tìm kiếm toàn cục bằng <kbd className="bg-muted px-1.5 py-0.5 rounded text-[10px]">Ctrl+K</kbd>.</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t('inventory.title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('inventory.subtitle')} <kbd className="hidden md:inline bg-muted px-1.5 py-0.5 rounded text-[10px]">Ctrl+K</kbd></p>
       </header>
 
       <div className="bg-card border border-border rounded-lg p-3 flex flex-col md:flex-row gap-2">
@@ -88,7 +90,7 @@ export default function TonKho() {
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Tìm SKU, tên, lot, serial…"
+            placeholder={t('inventory.searchPlaceholder')}
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
           />
         </div>
@@ -97,7 +99,7 @@ export default function TonKho() {
           onChange={(e) => setWarehouse(e.target.value)}
           className="h-9 px-2 rounded-md border border-input bg-background text-sm"
         >
-          {warehouses.map((w) => <option key={w} value={w}>{w === 'all' ? 'Tất cả kho' : w}</option>)}
+          {warehouses.map((w) => <option key={w} value={w}>{w === 'all' ? t('inventory.allWarehouses') : w}</option>)}
         </select>
       </div>
 
@@ -106,7 +108,7 @@ export default function TonKho() {
         columns={cols}
         height="calc(100vh - 280px)"
         getRowKey={(r, i) => `${r.sku}-${r.lot ?? r.serial ?? i}`}
-        emptyText="Chưa có dữ liệu tồn kho."
+        emptyText={t('inventory.noData')}
       />
 
       {filtered.length > 0 && (

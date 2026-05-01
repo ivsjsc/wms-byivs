@@ -159,6 +159,27 @@ const dict = {
   'login.backToOptions': { vi: '← Quay lại tuỳ chọn đăng nhập', en: '← Back to login options' },
   'login.ownerHint': { vi: 'Owner đăng nhập Google để tạo tổ chức. Nhân viên dùng tài khoản nội bộ do quản trị cấp.', en: 'Owner signs in with Google. Staff uses internal accounts created by admin.' },
 
+  // Logistics
+  'logistic.subtitle': { vi: 'Quản lý 3PL, container, bill, tờ khai hải quan.', en: 'Manage 3PL, containers, bills, customs declarations.' },
+  'logistic.containers': { vi: 'Container đang quản lý', en: 'Managed Containers' },
+  'logistic.bills': { vi: 'Bill / Vận đơn', en: 'Bills / Waybills' },
+  'logistic.freeTimeAlert': { vi: 'Cảnh báo quá hạn free time', en: 'Free time overdue alerts' },
+  'logistic.rateTitle': { vi: 'Đối soát cước', en: 'Rate Reconciliation' },
+  'logistic.rateDesc': { vi: 'Module cước & đối soát theo nhà vận chuyển sẽ kích hoạt sau khi cấu hình tích hợp GHN/GHTK/Viettel Post tại trang Quản trị.', en: 'Carrier rate reconciliation module will activate after configuring GHN/GHTK/Viettel Post integration in Admin.' },
+
+  // Inventory (TonKho)
+  'inventory.title': { vi: 'Tồn kho', en: 'Inventory' },
+  'inventory.subtitle': { vi: 'Tồn theo kho / vị trí / lot / serial.', en: 'Stock by warehouse / location / lot / serial.' },
+  'inventory.searchPlaceholder': { vi: 'Tìm SKU, tên, lot, serial…', en: 'Search SKU, name, lot, serial…' },
+  'inventory.allWarehouses': { vi: 'Tất cả kho', en: 'All warehouses' },
+  'inventory.belowReorder': { vi: 'Dưới định mức', en: 'Below reorder' },
+  'inventory.nearExpiry': { vi: 'Cận date', en: 'Near expiry' },
+  'inventory.noData': { vi: 'Chưa có dữ liệu tồn kho.', en: 'No inventory data yet.' },
+
+  // Seed data
+  'seed.button': { vi: 'Tạo dữ liệu mẫu', en: 'Load Sample Data' },
+  'seed.confirm': { vi: 'Tạo dữ liệu mẫu? Dữ liệu cũ sẽ không bị xoá.', en: 'Load sample data? Existing data will not be removed.' },
+
   // Roles
   'role.owner': { vi: 'Chủ sở hữu', en: 'Owner' },
   'role.admin': { vi: 'Quản trị viên', en: 'Administrator' },

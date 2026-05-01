@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus, X, Save, Loader2, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
@@ -27,6 +28,7 @@ const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED'
 
 export default function DonHang() {
   const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const [rows, setRows] = useState<Order[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [showCreate, setShowCreate] = useState(false);
@@ -70,15 +72,15 @@ export default function DonHang() {
     <div className="p-4 md:p-6 space-y-4">
       <header className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2"><ShoppingCart className="h-6 w-6 text-primary" /> Đơn hàng</h1>
+          <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2"><ShoppingCart className="h-6 w-6 text-primary" /> {t('order.title')}</h1>
           <p className="text-sm text-muted-foreground">{formatNumberVN(rows.length)} đơn — Quản lý, picking list, đóng gói & giao hàng.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
-            <FileSpreadsheet className="h-4 w-4" /> Xuất CSV
+            <FileSpreadsheet className="h-4 w-4" /> {t('product.exportCsv')}
           </button>
           <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-            <Plus className="h-4 w-4" /> Tạo đơn
+            <Plus className="h-4 w-4" /> {t('order.create')}
           </button>
         </div>
       </header>

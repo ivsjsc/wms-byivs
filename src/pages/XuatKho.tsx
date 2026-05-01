@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle, Upload } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
@@ -14,6 +15,7 @@ const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function XuatKho() {
   const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [info, setInfo] = useState({ customer: '', warehouse: '', reason: 'Bán hàng', strategy: 'FEFO', note: '' });
@@ -75,7 +77,7 @@ export default function XuatKho() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Tạo phiếu xuất</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('outbound.title')}</h1>
         <p className="text-sm text-muted-foreground">FIFO/FEFO hoặc chỉ định serial. Chặn xuất âm.</p>
       </header>
 

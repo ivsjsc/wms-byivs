@@ -166,12 +166,13 @@ export default function Layout() {
       {/* Main */}
       <main className="flex-1 flex flex-col lg:pl-[248px] min-h-screen">
         {/* Topbar */}
-        <header className="topbar h-14 border-b border-border bg-card flex items-center px-4 gap-3 sticky top-0 z-40">
-          <button className="lg:hidden btn-touch px-2" onClick={() => setDrawerOpen(true)} aria-label="Mở menu">
+        <header className="topbar h-14 border-b border-border bg-card flex items-center px-3 md:px-4 gap-2 md:gap-3 sticky top-0 z-40">
+          <button className="lg:hidden p-2 -ml-1 rounded-md hover:bg-muted" onClick={() => setDrawerOpen(true)} aria-label="Menu">
             <Menu className="h-5 w-5" />
           </button>
+          {/* Search — full on desktop, compact on mobile */}
           <div className="flex-1 flex items-center max-w-2xl">
-            <div className="relative w-full">
+            <div className="relative w-full hidden md:block">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={searchRef}
@@ -179,10 +180,16 @@ export default function Layout() {
                 placeholder={`${t('nav.search')} (Ctrl+K)`}
                 className="w-full bg-background border border-input rounded-md pl-9 pr-12 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
               />
-              <kbd className="hidden md:inline absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border text-muted-foreground">Ctrl+K</kbd>
+              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border text-muted-foreground">Ctrl+K</kbd>
             </div>
+            {/* Mobile: just the logo text */}
+            <span className="md:hidden text-sm font-semibold text-foreground">WMS by IVS</span>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 md:gap-2">
+            {/* Mobile search button */}
+            <button className="md:hidden p-2 rounded-md hover:bg-muted" onClick={() => searchRef.current?.focus()} aria-label="Search">
+              <Search className="h-4 w-4" />
+            </button>
             <button
               className="p-2 rounded-md hover:bg-muted text-xs font-semibold"
               aria-label={t('topbar.lang')}
@@ -198,7 +205,7 @@ export default function Layout() {
             >
               {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <button className="p-2 rounded-md hover:bg-muted relative" aria-label="Thông báo">
+            <button className="p-2 rounded-md hover:bg-muted relative" aria-label={t('topbar.notifications')}>
               <Bell className="h-4 w-4" />
               <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
             </button>
@@ -226,17 +233,17 @@ export default function Layout() {
         {/* Mobile bottom bar (4 actions per Styles.md) */}
         <nav className="bottombar lg:hidden fixed bottom-0 inset-x-0 bg-card border-t border-border z-40">
           <div className="grid grid-cols-4">
-            <NavLink to="/kiem-ke" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
-              <ScanLine className="h-5 w-5" /><span>Quét</span>
+            <NavLink to="/kiem-ke" className={({ isActive }) => `flex flex-col items-center justify-center py-2.5 text-[11px] btn-touch transition-colors ${isActive ? 'text-primary font-semibold' : 'text-foreground/70'}`}>
+              <ScanLine className="h-5 w-5 mb-0.5" /><span>{t('nav.stocktake')}</span>
             </NavLink>
-            <NavLink to="/nhap-kho" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
-              <Download className="h-5 w-5" /><span>Nhập</span>
+            <NavLink to="/nhap-kho" className={({ isActive }) => `flex flex-col items-center justify-center py-2.5 text-[11px] btn-touch transition-colors ${isActive ? 'text-primary font-semibold' : 'text-foreground/70'}`}>
+              <Download className="h-5 w-5 mb-0.5" /><span>{t('common.inbound')}</span>
             </NavLink>
-            <NavLink to="/xuat-kho" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
-              <Upload className="h-5 w-5" /><span>Xuất</span>
+            <NavLink to="/xuat-kho" className={({ isActive }) => `flex flex-col items-center justify-center py-2.5 text-[11px] btn-touch transition-colors ${isActive ? 'text-primary font-semibold' : 'text-foreground/70'}`}>
+              <Upload className="h-5 w-5 mb-0.5" /><span>{t('common.outbound')}</span>
             </NavLink>
-            <NavLink to="/hang-hoa" className="flex flex-col items-center justify-center py-2 text-[11px] btn-touch text-foreground">
-              <Plus className="h-5 w-5" /><span>Thêm</span>
+            <NavLink to="/hang-hoa" className={({ isActive }) => `flex flex-col items-center justify-center py-2.5 text-[11px] btn-touch transition-colors ${isActive ? 'text-primary font-semibold' : 'text-foreground/70'}`}>
+              <Plus className="h-5 w-5 mb-0.5" /><span>{t('common.create')}</span>
             </NavLink>
           </div>
         </nav>

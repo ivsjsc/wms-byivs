@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { BarChart3, FileSpreadsheet, Calendar, Mail, Download, Loader2, CheckCircle2 } from 'lucide-react';
 import { formatDateVN, formatNumberVN, formatVND } from '../lib/format';
 
@@ -40,6 +41,7 @@ function downloadCSV(filename: string, headers: string[], rows: string[][]) {
 
 export default function BaoCao() {
   const { currentOrgId } = useAuth();
+  const { t } = useLang();
   const [from, setFrom] = useState<string>(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   const [to, setTo] = useState<string>(new Date().toISOString().slice(0, 10));
   const [txns, setTxns] = useState<Txn[]>([]);
@@ -215,10 +217,10 @@ export default function BaoCao() {
     <div className="p-4 md:p-6 space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
-          <BarChart3 className="h-6 w-6 text-primary" /> Báo cáo
+          <BarChart3 className="h-6 w-6 text-primary" /> {t('report.title')}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Xuất CSV chuẩn kế toán Việt Nam. Mở bằng Excel / Google Sheets.
+          CSV — Excel / Google Sheets
         </p>
       </header>
 
@@ -227,14 +229,14 @@ export default function BaoCao() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="text-xs font-medium text-foreground/80 mb-1 block inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" /> Từ ngày
+              <Calendar className="h-3.5 w-3.5" /> {t('report.from')}
             </label>
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
             <p className="text-[10px] text-muted-foreground mt-1">{formatDateVN(from)}</p>
           </div>
           <div>
             <label className="text-xs font-medium text-foreground/80 mb-1 block inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" /> Đến ngày
+              <Calendar className="h-3.5 w-3.5" /> {t('report.to')}
             </label>
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
             <p className="text-[10px] text-muted-foreground mt-1">{formatDateVN(to)}</p>

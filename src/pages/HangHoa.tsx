@@ -3,6 +3,7 @@ import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload }
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { ImportDialog } from '../components/ImportDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
@@ -29,6 +30,7 @@ const defaultProduct: Omit<Product, 'sku'> = {
 
 export default function HangHoa() {
   const { currentOrgId } = useAuth();
+  const { t } = useLang();
   const [rows, setRows] = useState<Product[]>([]);
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
@@ -81,34 +83,34 @@ export default function HangHoa() {
     <div className="p-4 md:p-6 space-y-4">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Hàng hoá</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('product.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            {formatNumberVN(rows.length)} SKU — CRUD, nhóm, đơn vị quy đổi, lot/serial
+            {formatNumberVN(rows.length)} SKU
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
-            <Upload className="h-4 w-4" /> Import CSV
+            <Upload className="h-4 w-4" /> <span className="hidden sm:inline">{t('product.importCsv')}</span><span className="sm:hidden">CSV</span>
           </button>
           <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
-            <FileSpreadsheet className="h-4 w-4" /> Xuất CSV
+            <FileSpreadsheet className="h-4 w-4" /> <span className="hidden sm:inline">{t('product.exportCsv')}</span>
           </button>
           <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground hover:opacity-90 text-sm font-medium">
-            <Plus className="h-4 w-4" /> Thêm SKU
+            <Plus className="h-4 w-4" /> {t('product.addSku')}
           </button>
         </div>
       </header>
 
       <div className="flex flex-col md:flex-row gap-2 md:items-center bg-card border border-border rounded-lg p-3">
         <div className="flex-1">
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Tìm SKU, tên, barcode…" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('product.search')} className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
         </div>
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
-          {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'Tất cả nhóm' : c}</option>)}
+          {categories.map((c) => <option key={c} value={c}>{c === 'all' ? t('product.allGroups') : c}</option>)}
         </select>
       </div>
 
-      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 260px)" getRowKey={(r) => r.sku} onRowClick={(r) => setSelected(r)} emptyText="Chưa có hàng hoá. Nhấn 'Thêm SKU' để bắt đầu." />
+      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 260px)" getRowKey={(r) => r.sku} onRowClick={(r) => setSelected(r)} emptyText={t('product.empty')} />
 
       {/* Create Drawer */}
       {showCreate && (

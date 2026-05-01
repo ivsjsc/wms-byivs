@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { ArrowLeftRight, Plus, X } from 'lucide-react';
 import { formatDateTimeVN } from '../lib/format';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
@@ -18,6 +19,7 @@ interface Transfer {
 
 export default function DieuChuyen() {
   const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
   const [rows, setRows] = useState<Transfer[]>([]);
   const [open, setOpen] = useState(false);
@@ -65,7 +67,7 @@ export default function DieuChuyen() {
     {
       key: 'status', header: 'Trạng thái', width: 140, render: (r) => (
         <span className={`tag ${r.status === 'RECEIVED' ? 'tag-success' : 'tag-warning'}`}>
-          {r.status === 'RECEIVED' ? 'Đã nhận' : 'Đang chuyển'}
+          {r.status === 'RECEIVED' ? t('transfer.received') : t('transfer.inTransit')}
         </span>
       ),
     },
@@ -75,11 +77,11 @@ export default function DieuChuyen() {
     <div className="p-4 md:p-6 space-y-4">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Điều chuyển nội bộ</h1>
-          <p className="text-sm text-muted-foreground">Chuyển hàng giữa kho. Trạng thái: Đang chuyển → Đã nhận.</p>
+          <h1 className="text-2xl font-bold tracking-tight">{t('transfer.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('transfer.inTransit')} → {t('transfer.received')}</p>
         </div>
         <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-          <Plus className="h-4 w-4" /> Tạo phiếu chuyển
+          <Plus className="h-4 w-4" /> {t('transfer.create')}
         </button>
       </header>
 
