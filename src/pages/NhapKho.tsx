@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { Plus, Trash2, ScanLine, Printer, Check } from 'lucide-react';
+import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
+import { useWarehouses } from '../lib/useWarehouses';
+import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 
 interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; }
 
@@ -12,11 +14,27 @@ const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function NhapKho() {
   const { currentOrgId, user } = useAuth();
+  const warehouses = useWarehouses(currentOrgId);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [info, setInfo] = useState({ supplier: '', warehouse: '', invoice: '', note: '' });
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+
+  const importCSV = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const rows = await readFileAsCSV(file);
+      const imported: Item[] = rows.map((row) => {
+        const m = normalizeHeaders(row, ITEM_ALIASES);
+        return { sku: m.sku ?? '', name: m.name ?? '', qty: Number(m.qty) || 1, cost: Number(m.cost) || 0, lot: m.lot };
+      }).filter((it) => it.sku);
+      setItems((prev) => [...prev, ...imported]);
+    } catch { alert('Không đọc được file CSV.'); }
+    e.target.value = '';
+  };
 
   const total = items.reduce((s, it) => s + it.qty * it.cost, 0);
 
@@ -87,7 +105,17 @@ export default function NhapKho() {
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Nhà cung cấp" value={info.supplier} onChange={(v) => setInfo({ ...info, supplier: v })} required />
-          <Field label="Kho nhận" value={info.warehouse} onChange={(v) => setInfo({ ...info, warehouse: v })} required />
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho nhận <span className="text-danger">*</span></span>
+            {warehouses.length > 0 ? (
+              <select value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                <option value="">— Chọn kho —</option>
+                {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+              </select>
+            ) : (
+              <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho (hoặc tạo kho ở Quản trị)" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+            )}
+          </label>
           <Field label="Số hoá đơn" value={info.invoice} onChange={(v) => setInfo({ ...info, invoice: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
           <div className="md:col-span-2 flex justify-end">
@@ -101,9 +129,10 @@ export default function NhapKho() {
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Danh sách hàng nhập</h2>
             <div className="flex gap-2">
-              <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
-                <ScanLine className="h-4 w-4" /> Quét barcode
+              <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
+                <Upload className="h-4 w-4" /> Import CSV
               </button>
+              <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={importCSV} />
               <button onClick={addItem} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
                 <Plus className="h-4 w-4" /> Thêm dòng
               </button>

@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -6,6 +6,8 @@ import {
   signOut,
   onAuthStateChanged,
   signInWithCustomToken,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -18,7 +20,7 @@ import {
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyBoKNUzg2f-7VTPWATBOdH1eSPxEl7NHuc',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'wms-byivs.firebaseapp.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'wms-byivs',
@@ -40,10 +42,15 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export {
+  initializeApp,
+  deleteApp,
+  getAuth,
   signInWithPopup,
   signOut,
   onAuthStateChanged,
   signInWithCustomToken,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   httpsCallable,
   type User,
 };

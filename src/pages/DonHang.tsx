@@ -1,42 +1,36 @@
-import { useEffect, useState } from 'react';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { useEffect, useState, type FormEvent } from 'react';
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus } from 'lucide-react';
+import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus, X, Save, Loader2, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
-import { formatDateTimeVN, formatVND } from '../lib/format';
+import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
+
+interface OrderItem { sku: string; name: string; qty: number; price: number }
 
 interface Order {
   id: string;
   source?: string;
   customer?: string;
+  phone?: string;
+  address?: string;
   total?: number;
   status?: string;
   date?: string;
+  items?: OrderItem[];
+  notes?: string;
 }
 
-const statusTone: Record<string, string> = {
-  NEW: 'tag-info',
-  PICKING: 'tag-warning',
-  PACKING: 'tag-warning',
-  SHIPPED: 'tag-success',
-  DONE: 'tag-success',
-  CANCELLED: 'tag-danger',
-};
-
-const statusLabel: Record<string, string> = {
-  NEW: 'Mới',
-  PICKING: 'Đang nhặt',
-  PACKING: 'Đóng gói',
-  SHIPPED: 'Đã giao',
-  DONE: 'Hoàn tất',
-  CANCELLED: 'Đã huỷ',
-};
+const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger' };
+const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ' };
+const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED'];
 
 export default function DonHang() {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
   const [rows, setRows] = useState<Order[]>([]);
   const [filter, setFilter] = useState<string>('all');
+  const [showCreate, setShowCreate] = useState(false);
+  const [detail, setDetail] = useState<Order | null>(null);
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -51,13 +45,25 @@ export default function DonHang() {
 
   const filtered = rows.filter((r) => filter === 'all' || r.status === filter);
 
+  const exportCSV = () => {
+    const BOM = '﻿';
+    const headers = ['Mã đơn', 'Nguồn', 'Khách hàng', 'SĐT', 'Tổng tiền', 'Ngày', 'Trạng thái'];
+    const csvRows = rows.map((r) => [r.id.slice(-8).toUpperCase(), r.source ?? 'POS', r.customer ?? '', r.phone ?? '', String(r.total ?? 0), r.date ?? '', statusLabel[r.status ?? ''] ?? ''].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+    const blob = new Blob([BOM + headers.join(',') + '\n' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `don-hang_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
   const cols: VTColumn<Order>[] = [
     { key: 'id', header: 'Mã đơn', width: 120, render: (r) => <span className="mono">#{r.id.slice(-8).toUpperCase()}</span> },
-    { key: 'src', header: 'Nguồn', width: 110, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
+    { key: 'src', header: 'Nguồn', width: 100, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
     { key: 'cust', header: 'Khách hàng', render: (r) => r.customer ?? '—' },
+    { key: 'items', header: 'SP', width: 60, align: 'right', render: (r) => <span className="tabular">{r.items?.length ?? 0}</span> },
     { key: 'total', header: 'Tổng tiền', width: 130, align: 'right', render: (r) => <span className="tabular font-medium">{formatVND(r.total ?? 0)}</span> },
-    { key: 'date', header: 'Ngày', width: 160, render: (r) => formatDateTimeVN(r.date) },
-    { key: 'status', header: 'Trạng thái', width: 130, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
+    { key: 'date', header: 'Ngày', width: 140, render: (r) => formatDateTimeVN(r.date) },
+    { key: 'status', header: 'Trạng thái', width: 120, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
   ];
 
   return (
@@ -65,13 +71,13 @@ export default function DonHang() {
       <header className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2"><ShoppingCart className="h-6 w-6 text-primary" /> Đơn hàng</h1>
-          <p className="text-sm text-muted-foreground">Đồng bộ Shopee/Lazada/TikTok/WooCommerce — gom đơn, picking list.</p>
+          <p className="text-sm text-muted-foreground">{formatNumberVN(rows.length)} đơn — Quản lý, picking list, đóng gói & giao hàng.</p>
         </div>
         <div className="flex gap-2">
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
-            <RefreshCw className="h-4 w-4" /> Đồng bộ sàn
+          <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
+            <FileSpreadsheet className="h-4 w-4" /> Xuất CSV
           </button>
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
+          <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
             <Plus className="h-4 w-4" /> Tạo đơn
           </button>
         </div>
@@ -85,11 +91,7 @@ export default function DonHang() {
           { k: 'PACKING', label: 'Đóng gói', icon: Box },
           { k: 'SHIPPED', label: 'Đã giao', icon: Truck },
         ].map(({ k, label, icon: Icon }) => (
-          <button
-            key={k}
-            onClick={() => setFilter(k)}
-            className={`p-3 rounded-lg border text-sm flex items-center gap-2 ${filter === k ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border bg-card hover:bg-muted'}`}
-          >
+          <button key={k} onClick={() => setFilter(k)} className={`p-3 rounded-lg border text-sm flex items-center gap-2 ${filter === k ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border bg-card hover:bg-muted'}`}>
             <Icon className="h-4 w-4" />
             <span className="flex-1 text-left">{label}</span>
             <span className="tabular text-xs text-muted-foreground">{k === 'all' ? rows.length : rows.filter((r) => r.status === k).length}</span>
@@ -97,7 +99,190 @@ export default function DonHang() {
         ))}
       </div>
 
-      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 320px)" emptyText="Chưa có đơn hàng." />
+      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 320px)" onRowClick={(r) => setDetail(r)} emptyText="Chưa có đơn hàng." />
+
+      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} onClose={() => setShowCreate(false)} />}
+      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} onClose={() => setDetail(null)} />}
     </div>
+  );
+}
+
+/* ---- Create drawer ---- */
+function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; userId?: string; onClose: () => void }) {
+  const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', notes: '' });
+  const [items, setItems] = useState<OrderItem[]>([{ sku: '', name: '', qty: 1, price: 0 }]);
+  const [busy, setBusy] = useState(false);
+
+  const total = items.reduce((s, it) => s + it.qty * it.price, 0);
+
+  const save = async () => {
+    if (!orgId || !form.customer) return;
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'organizations', orgId, 'orders'), {
+        orgId,
+        ...form,
+        items: items.filter((it) => it.sku),
+        total,
+        status: 'NEW',
+        createdBy: userId,
+        createdAt: serverTimestamp(),
+        date: new Date().toISOString(),
+      });
+      onClose();
+    } catch (e) {
+      console.error(e);
+      alert('Tạo đơn thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <aside className="w-full max-w-lg bg-card border-l border-border flex flex-col">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">Tạo đơn hàng</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <Field label="Khách hàng *" value={form.customer} onChange={(v) => setForm({ ...form, customer: v })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="SĐT" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">Nguồn</span>
+              <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                {['POS', 'Shopee', 'Lazada', 'TikTok', 'Website', 'Khác'].map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+          </div>
+          <Field label="Địa chỉ giao" value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
+          <Field label="Ghi chú" value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} />
+
+          <div className="pt-2 border-t border-border">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-muted-foreground uppercase">Sản phẩm</span>
+              <button onClick={() => setItems([...items, { sku: '', name: '', qty: 1, price: 0 }])} className="text-xs text-primary font-medium inline-flex items-center gap-1"><Plus className="h-3 w-3" /> Thêm</button>
+            </div>
+            {items.map((it, i) => (
+              <div key={i} className="grid grid-cols-12 gap-2 mb-2">
+                <input className="col-span-3 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder="SKU" value={it.sku} onChange={(e) => { const n = [...items]; n[i] = { ...it, sku: e.target.value }; setItems(n); }} />
+                <input className="col-span-4 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder="Tên" value={it.name} onChange={(e) => { const n = [...items]; n[i] = { ...it, name: e.target.value }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="SL" value={it.qty} onChange={(e) => { const n = [...items]; n[i] = { ...it, qty: Number(e.target.value) }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="Giá" value={it.price} onChange={(e) => { const n = [...items]; n[i] = { ...it, price: Number(e.target.value) }; setItems(n); }} />
+                <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="col-span-1 h-9 text-danger hover:text-danger/80 flex items-center justify-center"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+            <div className="text-right text-sm font-semibold mt-1">Tổng: <span className="text-primary tabular">{formatVND(total)}</span></div>
+          </div>
+        </div>
+        <div className="p-4 border-t border-border flex justify-end gap-2">
+          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+          <button onClick={save} disabled={busy || !form.customer} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang tạo…</> : 'Tạo đơn'}
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/* ---- Detail drawer ---- */
+function OrderDetailDrawer({ order, orgId, onClose }: { order: Order; orgId: string | null; onClose: () => void }) {
+  const [status, setStatus] = useState(order.status ?? 'NEW');
+  const [busy, setBusy] = useState(false);
+
+  const updateStatus = async (newStatus: string) => {
+    if (!orgId) return;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { status: newStatus, updatedAt: serverTimestamp() });
+      setStatus(newStatus);
+    } catch (e) {
+      console.error(e);
+      alert('Cập nhật trạng thái thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <aside className="w-full max-w-md bg-card border-l border-border flex flex-col">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <div>
+            <div className="text-xs text-muted-foreground">Đơn hàng</div>
+            <div className="font-semibold mono">#{order.id.slice(-8).toUpperCase()}</div>
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+          <div className="grid grid-cols-2 gap-3">
+            <Info label="Khách hàng" value={order.customer ?? '—'} />
+            <Info label="SĐT" value={order.phone ?? '—'} />
+            <Info label="Nguồn" value={order.source ?? 'POS'} />
+            <Info label="Ngày tạo" value={formatDateTimeVN(order.date)} />
+          </div>
+          {order.address && <Info label="Địa chỉ giao" value={order.address} />}
+          {order.notes && <Info label="Ghi chú" value={order.notes} />}
+
+          <div className="border-t border-border pt-3">
+            <div className="text-xs font-semibold text-muted-foreground uppercase mb-2">Sản phẩm ({order.items?.length ?? 0})</div>
+            {(order.items ?? []).map((it, i) => (
+              <div key={i} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
+                <div>
+                  <div className="font-medium">{it.name || it.sku}</div>
+                  <div className="text-xs text-muted-foreground mono">{it.sku}</div>
+                </div>
+                <div className="text-right">
+                  <div className="tabular">{it.qty} × {formatVND(it.price)}</div>
+                  <div className="text-xs font-medium tabular">{formatVND(it.qty * it.price)}</div>
+                </div>
+              </div>
+            ))}
+            <div className="flex justify-between pt-2 font-semibold">
+              <span>Tổng cộng</span>
+              <span className="tabular text-primary">{formatVND(order.total ?? 0)}</span>
+            </div>
+          </div>
+
+          <div className="border-t border-border pt-3">
+            <div className="text-xs font-semibold text-muted-foreground uppercase mb-2">Cập nhật trạng thái</div>
+            <div className="flex flex-wrap gap-2">
+              {allStatuses.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => updateStatus(s)}
+                  disabled={busy || status === s}
+                  className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'border border-input bg-card hover:bg-muted disabled:opacity-50'}`}
+                >
+                  {statusLabel[s]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>
+      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+    </label>
   );
 }

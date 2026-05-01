@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { ArrowLeftRight, Plus } from 'lucide-react';
+import { ArrowLeftRight, Plus, X } from 'lucide-react';
 import { formatDateTimeVN } from '../lib/format';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
+import { useWarehouses } from '../lib/useWarehouses';
 
 interface Transfer {
   id: string;
@@ -17,6 +18,7 @@ interface Transfer {
 
 export default function DieuChuyen() {
   const { currentOrgId, user } = useAuth();
+  const warehouses = useWarehouses(currentOrgId);
   const [rows, setRows] = useState<Transfer[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ fromWarehouse: '', toWarehouse: '', note: '' });
@@ -87,9 +89,33 @@ export default function DieuChuyen() {
         <div className="fixed inset-0 z-50 flex">
           <div className="flex-1 bg-black/30" onClick={() => setOpen(false)} />
           <aside className="w-full max-w-md bg-card border-l border-border p-5 space-y-3">
-            <h2 className="font-semibold">Tạo phiếu chuyển kho</h2>
-            <Field label="Từ kho" value={form.fromWarehouse} onChange={(v) => setForm({ ...form, fromWarehouse: v })} />
-            <Field label="Đến kho" value={form.toWarehouse} onChange={(v) => setForm({ ...form, toWarehouse: v })} />
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">Tạo phiếu chuyển kho</h2>
+              <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+            </div>
+            {warehouses.length > 0 ? (
+              <>
+                <label className="block">
+                  <span className="text-xs font-medium text-foreground/80 mb-1 block">Từ kho</span>
+                  <select value={form.fromWarehouse} onChange={(e) => setForm({ ...form, fromWarehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                    <option value="">— Chọn kho nguồn —</option>
+                    {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-foreground/80 mb-1 block">Đến kho</span>
+                  <select value={form.toWarehouse} onChange={(e) => setForm({ ...form, toWarehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                    <option value="">— Chọn kho đích —</option>
+                    {warehouses.filter((w) => w.active && w.code !== form.fromWarehouse).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <Field label="Từ kho" value={form.fromWarehouse} onChange={(v) => setForm({ ...form, fromWarehouse: v })} />
+                <Field label="Đến kho" value={form.toWarehouse} onChange={(v) => setForm({ ...form, toWarehouse: v })} />
+              </>
+            )}
             <Field label="Ghi chú" value={form.note} onChange={(v) => setForm({ ...form, note: v })} />
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setOpen(false)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>

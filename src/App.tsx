@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { LangProvider } from './contexts/LangContext';
 import { Protected } from './components/Protected';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -30,6 +31,7 @@ function PageLoader() {
 export default function App() {
   return (
     <ThemeProvider>
+    <LangProvider>
     <BrowserRouter>
       <AuthProvider>
         <Suspense fallback={<PageLoader />}>
@@ -69,6 +71,7 @@ export default function App() {
         </Suspense>
       </AuthProvider>
     </BrowserRouter>
+    </LangProvider>
     </ThemeProvider>
   );
 }

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle, Upload } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
+import { useWarehouses } from '../lib/useWarehouses';
+import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport';
 
 interface Item { sku: string; name: string; qty: number; price: number; serial?: string; }
 
@@ -12,6 +14,7 @@ const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function XuatKho() {
   const { currentOrgId, user } = useAuth();
+  const warehouses = useWarehouses(currentOrgId);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [info, setInfo] = useState({ customer: '', warehouse: '', reason: 'Bán hàng', strategy: 'FEFO', note: '' });
   const [items, setItems] = useState<Item[]>([]);
@@ -89,7 +92,17 @@ export default function XuatKho() {
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Khách hàng" value={info.customer} onChange={(v) => setInfo({ ...info, customer: v })} required />
-          <Field label="Kho xuất" value={info.warehouse} onChange={(v) => setInfo({ ...info, warehouse: v })} required />
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho xuất <span className="text-danger">*</span></span>
+            {warehouses.length > 0 ? (
+              <select value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                <option value="">— Chọn kho —</option>
+                {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+              </select>
+            ) : (
+              <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+            )}
+          </label>
           <Select label="Lý do xuất" value={info.reason} options={['Bán hàng', 'Trả NCC', 'Tiêu hao', 'Điều chuyển']} onChange={(v) => setInfo({ ...info, reason: v })} />
           <Select label="Chiến lược chọn lô" value={info.strategy} options={['FEFO', 'FIFO', 'Manual']} onChange={(v) => setInfo({ ...info, strategy: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
@@ -133,18 +146,34 @@ export default function XuatKho() {
 }
 
 function ItemEditor({ items, setItems, onBack, onNext, total }: { items: Item[]; setItems: (fn: (arr: Item[]) => Item[]) => void; onBack: () => void; onNext: () => void; total: number }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const add = () => setItems((arr) => [...arr, { sku: '', name: '', qty: 1, price: 0 }]);
   const update = (i: number, p: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...p } : it)));
   const remove = (i: number) => setItems((arr) => arr.filter((_, idx) => idx !== i));
+
+  const importCSV = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const rows = await readFileAsCSV(file);
+      const imported: Item[] = rows.map((row) => {
+        const m = normalizeHeaders(row, ITEM_ALIASES);
+        return { sku: m.sku ?? '', name: m.name ?? '', qty: Number(m.qty) || 1, price: Number(m.cost) || 0 };
+      }).filter((it) => it.sku);
+      setItems((prev) => [...prev, ...imported]);
+    } catch { alert('Không đọc được file CSV.'); }
+    e.target.value = '';
+  };
 
   return (
     <div className="bg-card border border-border rounded-lg p-5 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Danh sách hàng xuất</h2>
         <div className="flex gap-2">
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
-            <ScanLine className="h-4 w-4" /> Quét serial
+          <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
+            <Upload className="h-4 w-4" /> Import CSV
           </button>
+          <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={importCSV} />
           <button onClick={add} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
             <Plus className="h-4 w-4" /> Thêm dòng
           </button>

@@ -25,27 +25,30 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useLang } from '../contexts/LangContext';
 import { logout } from '../lib/auth';
 import { useOnline } from '../lib/useOnline';
+import type { TranslationKey } from '../lib/i18n';
 
-const navItems: { name: string; path: string; icon: any }[] = [
-  { name: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
-  { name: 'Hàng hoá', path: '/hang-hoa', icon: Package },
-  { name: 'Tồn kho', path: '/ton-kho', icon: Boxes },
-  { name: 'Nhập kho', path: '/nhap-kho', icon: Download },
-  { name: 'Xuất kho', path: '/xuat-kho', icon: Upload },
-  { name: 'Điều chuyển', path: '/dieu-chuyen', icon: ArrowLeftRight },
-  { name: 'Kiểm kê', path: '/kiem-ke', icon: ClipboardList },
-  { name: 'Đơn hàng', path: '/don-hang', icon: ShoppingCart },
-  { name: 'Logistic', path: '/logistic', icon: Truck },
-  { name: 'Báo cáo', path: '/bao-cao', icon: BarChart3 },
-  { name: 'Quản trị', path: '/quan-tri', icon: Settings },
+const navItems: { key: TranslationKey; path: string; icon: any }[] = [
+  { key: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { key: 'nav.products', path: '/hang-hoa', icon: Package },
+  { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
+  { key: 'nav.inbound', path: '/nhap-kho', icon: Download },
+  { key: 'nav.outbound', path: '/xuat-kho', icon: Upload },
+  { key: 'nav.transfer', path: '/dieu-chuyen', icon: ArrowLeftRight },
+  { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList },
+  { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
+  { key: 'nav.logistics', path: '/logistic', icon: Truck },
+  { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
+  { key: 'nav.admin', path: '/quan-tri', icon: Settings },
 ];
 
 export default function Layout() {
   const nav = useNavigate();
   const { user, memberships, currentOrgId, role, switchOrg } = useAuth();
   const { resolved, setTheme } = useTheme();
+  const { lang, setLang, t } = useLang();
   const online = useOnline();
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -78,11 +81,11 @@ export default function Layout() {
           <img src="/icons/icon-48.png" alt="WMS by IVS" className="h-8 w-8 rounded-md object-contain" />
           <div className="leading-tight">
             <div className="text-[15px] font-semibold tracking-tight">WMS by IVS</div>
-            <div className="text-[11px] text-muted-foreground">Quản lý kho thông minh</div>
+            <div className="text-[11px] text-muted-foreground">{t('sidebar.subtitle')}</div>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {navItems.map(({ name, path, icon: Icon }) => (
+          {navItems.map(({ key, path, icon: Icon }) => (
             <NavLink
               key={path}
               to={path}
@@ -95,7 +98,7 @@ export default function Layout() {
               }
             >
               <Icon className="h-4 w-4" />
-              <span>{name}</span>
+              <span>{t(key)}</span>
             </NavLink>
           ))}
         </nav>
@@ -114,13 +117,13 @@ export default function Layout() {
           <div className="flex items-center gap-2 text-xs">
             <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="flex-1 truncate">
-              <div className="font-medium truncate">{currentOrg?.orgName ?? 'Chưa có org'}</div>
+              <div className="font-medium truncate">{currentOrg?.orgName ?? t('topbar.noOrg')}</div>
               <div className="text-muted-foreground">{role ?? '—'}</div>
             </div>
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] text-muted-foreground truncate flex-1">{user?.email}</div>
-            <button onClick={onLogout} className="text-muted-foreground hover:text-danger" title="Đăng xuất">
+            <button onClick={onLogout} className="text-muted-foreground hover:text-danger" title={t('topbar.logout')}>
               <LogOut className="h-4 w-4" />
             </button>
           </div>
@@ -140,7 +143,7 @@ export default function Layout() {
               <button onClick={() => setDrawerOpen(false)} className="text-muted-foreground"><X className="h-5 w-5" /></button>
             </div>
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {navItems.map(({ name, path, icon: Icon }) => (
+              {navItems.map(({ key, path, icon: Icon }) => (
                 <NavLink
                   key={path}
                   to={path}
@@ -152,7 +155,7 @@ export default function Layout() {
                   }
                 >
                   <Icon className="h-4 w-4" />
-                  <span>{name}</span>
+                  <span>{t(key)}</span>
                 </NavLink>
               ))}
             </nav>
@@ -173,7 +176,7 @@ export default function Layout() {
               <input
                 ref={searchRef}
                 type="search"
-                placeholder="Tìm hàng hoá, phiếu, đơn… (Ctrl+K)"
+                placeholder={`${t('nav.search')} (Ctrl+K)`}
                 className="w-full bg-background border border-input rounded-md pl-9 pr-12 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
               />
               <kbd className="hidden md:inline absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border text-muted-foreground">Ctrl+K</kbd>
@@ -181,8 +184,16 @@ export default function Layout() {
           </div>
           <div className="ml-auto flex items-center gap-2">
             <button
+              className="p-2 rounded-md hover:bg-muted text-xs font-semibold"
+              aria-label={t('topbar.lang')}
+              onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+              title={t('topbar.lang')}
+            >
+              {lang === 'vi' ? 'EN' : 'VI'}
+            </button>
+            <button
               className="p-2 rounded-md hover:bg-muted"
-              aria-label="Chuyển chủ đề"
+              aria-label={t('topbar.theme')}
               onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
             >
               {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -203,7 +214,7 @@ export default function Layout() {
         {/* Offline banner */}
         {!online && (
           <div className="offline-banner bg-warning/10 text-warning border-b border-warning/30 px-4 py-2 text-xs font-medium flex items-center gap-2">
-            <span>📡 Chế độ ngoại tuyến – Dữ liệu sẽ đồng bộ khi có mạng.</span>
+            <span>{t('offline.banner')}</span>
           </div>
         )}
 

@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Plus, Filter, FileSpreadsheet, Tag, Package } from 'lucide-react';
+import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
+import { ImportDialog } from '../components/ImportDialog';
 import { useAuth } from '../contexts/AuthContext';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
+import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
 
 interface Product {
   sku: string;
@@ -13,14 +15,26 @@ interface Product {
   unit?: string;
   category?: string;
   qty?: number;
+  cost?: number;
+  price?: number;
   status?: string;
+  lot?: boolean;
+  serial?: boolean;
+  notes?: string;
 }
+
+const defaultProduct: Omit<Product, 'sku'> = {
+  name: '', barcode: '', unit: 'Cái', category: '', qty: 0, cost: 0, price: 0, status: 'active', notes: '',
+};
 
 export default function HangHoa() {
   const { currentOrgId } = useAuth();
   const [rows, setRows] = useState<Product[]>([]);
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [catFilter, setCatFilter] = useState('all');
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -33,12 +47,13 @@ export default function HangHoa() {
     return () => unsub();
   }, [currentOrgId]);
 
-  const filtered = filter
-    ? rows.filter((r) =>
-        r.sku.toLowerCase().includes(filter.toLowerCase()) ||
-        (r.name?.toLowerCase().includes(filter.toLowerCase())) ||
-        (r.barcode?.toLowerCase().includes(filter.toLowerCase())))
-    : rows;
+  const categories = ['all', ...new Set(rows.map((r) => r.category).filter(Boolean) as string[])];
+
+  const filtered = rows.filter((r) => {
+    const fOk = !filter || r.sku.toLowerCase().includes(filter.toLowerCase()) || r.name?.toLowerCase().includes(filter.toLowerCase()) || r.barcode?.toLowerCase().includes(filter.toLowerCase());
+    const cOk = catFilter === 'all' || r.category === catFilter;
+    return fOk && cOk;
+  });
 
   const cols: VTColumn<Product>[] = [
     { key: 'img', header: '', width: 56, render: () => <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground"><Package className="h-4 w-4" /></div> },
@@ -46,25 +61,39 @@ export default function HangHoa() {
     { key: 'name', header: 'Tên hàng', render: (r) => <span className="font-medium truncate">{r.name ?? '—'}</span> },
     { key: 'barcode', header: 'Barcode', width: 160, render: (r) => <span className="mono text-muted-foreground">{r.barcode ?? '—'}</span> },
     { key: 'unit', header: 'Đơn vị', width: 90, render: (r) => r.unit ?? '—' },
-    { key: 'qty', header: 'Tồn', width: 110, align: 'right', render: (r) => <span className="tabular font-medium">{formatNumberVN(r.qty ?? 0)}</span> },
-    { key: 'status', header: 'Trạng thái', width: 120, render: (r) => <span className={`tag ${r.status === 'inactive' ? 'tag-muted' : 'tag-success'}`}>{r.status === 'inactive' ? 'Ngưng' : 'Đang bán'}</span> },
+    { key: 'category', header: 'Nhóm', width: 110, render: (r) => r.category ? <span className="tag tag-muted">{r.category}</span> : <span className="text-muted-foreground">—</span> },
+    { key: 'qty', header: 'Tồn', width: 100, align: 'right', render: (r) => <span className="tabular font-medium">{formatNumberVN(r.qty ?? 0)}</span> },
+    { key: 'status', header: 'Trạng thái', width: 110, render: (r) => <span className={`tag ${r.status === 'inactive' ? 'tag-muted' : 'tag-success'}`}>{r.status === 'inactive' ? 'Ngưng' : 'Đang bán'}</span> },
   ];
+
+  const exportCSV = () => {
+    const BOM = '﻿';
+    const headers = ['SKU', 'Tên', 'Barcode', 'Đơn vị', 'Nhóm', 'Tồn kho', 'Giá vốn', 'Giá bán', 'Trạng thái'];
+    const csvRows = filtered.map((r) => [r.sku, r.name, r.barcode ?? '', r.unit ?? '', r.category ?? '', String(r.qty ?? 0), String(r.cost ?? 0), String(r.price ?? 0), r.status ?? 'active'].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+    const blob = new Blob([BOM + headers.join(',') + '\n' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hang-hoa_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
 
   return (
     <div className="p-4 md:p-6 space-y-4">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Hàng hoá</h1>
-          <p className="text-sm text-muted-foreground">CRUD SKU, nhóm, đơn vị quy đổi, lot/serial/HS</p>
+          <p className="text-sm text-muted-foreground">
+            {formatNumberVN(rows.length)} SKU — CRUD, nhóm, đơn vị quy đổi, lot/serial
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
-            <FileSpreadsheet className="h-4 w-4" /> Import Excel
+          <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
+            <Upload className="h-4 w-4" /> Import CSV
           </button>
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
-            <Tag className="h-4 w-4" /> In tem
+          <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
+            <FileSpreadsheet className="h-4 w-4" /> Xuất CSV
           </button>
-          <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground hover:opacity-90 text-sm font-medium">
+          <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground hover:opacity-90 text-sm font-medium">
             <Plus className="h-4 w-4" /> Thêm SKU
           </button>
         </div>
@@ -72,50 +101,198 @@ export default function HangHoa() {
 
       <div className="flex flex-col md:flex-row gap-2 md:items-center bg-card border border-border rounded-lg p-3">
         <div className="flex-1">
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Tìm SKU, tên, barcode…"
-            className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
-          />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Tìm SKU, tên, barcode…" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
         </div>
-        <button className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
-          <Filter className="h-4 w-4" /> Lọc
-        </button>
+        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+          {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'Tất cả nhóm' : c}</option>)}
+        </select>
       </div>
 
-      <VirtualTable
-        rows={filtered}
-        columns={cols}
-        height="calc(100vh - 260px)"
-        getRowKey={(r) => r.sku}
-        onRowClick={(r) => setSelected(r)}
-        emptyText="Chưa có hàng hoá. Hãy thêm SKU đầu tiên."
-      />
+      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 260px)" getRowKey={(r) => r.sku} onRowClick={(r) => setSelected(r)} emptyText="Chưa có hàng hoá. Nhấn 'Thêm SKU' để bắt đầu." />
 
-      {/* Drawer chi tiết */}
+      {/* Create Drawer */}
+      {showCreate && (
+        <ProductDrawer orgId={currentOrgId} onClose={() => setShowCreate(false)} />
+      )}
+
+      {/* Detail Drawer */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex">
-          <div className="flex-1 bg-black/30" onClick={() => setSelected(null)} />
-          <aside className="w-full max-w-md bg-card border-l border-border flex flex-col">
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <div>
-                <div className="text-xs text-muted-foreground">SKU</div>
-                <div className="font-semibold">{selected.sku}</div>
-              </div>
-              <button onClick={() => setSelected(null)} className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
-            <div className="p-4 overflow-auto space-y-3 text-sm">
-              <Row label="Tên" value={selected.name ?? '—'} />
-              <Row label="Barcode" value={<span className="mono">{selected.barcode ?? '—'}</span>} />
-              <Row label="Đơn vị" value={selected.unit ?? '—'} />
-              <Row label="Nhóm" value={selected.category ?? '—'} />
-              <Row label="Tồn" value={<span className="tabular">{formatNumberVN(selected.qty ?? 0)}</span>} />
-            </div>
-          </aside>
-        </div>
+        <ProductDrawer orgId={currentOrgId} product={selected} onClose={() => setSelected(null)} />
+      )}
+
+      {/* Import Dialog */}
+      {showImport && (
+        <ImportDialog
+          title="Import hàng hoá từ CSV"
+          description="File CSV cần có ít nhất cột SKU và Tên hàng. Các cột khác sẽ tự nhận diện."
+          expectedColumns={['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán']}
+          onDownloadTemplate={() => downloadTemplate('mau-hang-hoa.csv', ['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán'], [['SP-001', 'Sản phẩm mẫu', '8901234567890', 'Cái', 'Điện tử', '100000', '150000']])}
+          onImport={async (rows) => {
+            if (!currentOrgId) throw new Error('Chưa chọn tổ chức.');
+            let count = 0;
+            for (const row of rows) {
+              const mapped = normalizeHeaders(row, PRODUCT_ALIASES);
+              if (!mapped.sku) continue;
+              await setDoc(doc(db, 'organizations', currentOrgId, 'products', mapped.sku), {
+                name: mapped.name ?? '',
+                barcode: mapped.barcode ?? '',
+                unit: mapped.unit ?? 'Cái',
+                category: mapped.category ?? '',
+                cost: Number(mapped.cost) || 0,
+                price: Number(mapped.price) || 0,
+                qty: Number(mapped.qty) || 0,
+                status: 'active',
+                updatedAt: serverTimestamp(),
+              }, { merge: true });
+              count++;
+            }
+            return count;
+          }}
+          onClose={() => setShowImport(false)}
+        />
       )}
     </div>
+  );
+}
+
+function ProductDrawer({ orgId, product, onClose }: { orgId: string | null; product?: Product; onClose: () => void }) {
+  const isEdit = !!product;
+  const [form, setForm] = useState({
+    sku: product?.sku ?? '',
+    name: product?.name ?? '',
+    barcode: product?.barcode ?? '',
+    unit: product?.unit ?? 'Cái',
+    category: product?.category ?? '',
+    cost: product?.cost ?? 0,
+    price: product?.price ?? 0,
+    notes: product?.notes ?? '',
+    status: product?.status ?? 'active',
+    lot: product?.lot ?? false,
+    serial: product?.serial ?? false,
+  });
+  const [busy, setBusy] = useState(false);
+
+  const up = (key: string, val: any) => setForm((p) => ({ ...p, [key]: val }));
+
+  const save = async () => {
+    if (!orgId || !form.sku || !form.name) return;
+    setBusy(true);
+    try {
+      const data = {
+        name: form.name,
+        barcode: form.barcode,
+        unit: form.unit,
+        category: form.category,
+        cost: form.cost,
+        price: form.price,
+        notes: form.notes,
+        status: form.status,
+        lot: form.lot,
+        serial: form.serial,
+        updatedAt: serverTimestamp(),
+      };
+      if (isEdit) {
+        await updateDoc(doc(db, 'organizations', orgId, 'products', form.sku), data);
+      } else {
+        await setDoc(doc(db, 'organizations', orgId, 'products', form.sku), {
+          ...data,
+          qty: 0,
+          createdAt: serverTimestamp(),
+        });
+      }
+      onClose();
+    } catch (e) {
+      console.error(e);
+      alert('Lưu thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!orgId || !product) return;
+    if (!confirm(`Xoá SKU "${product.sku}"?`)) return;
+    try {
+      await deleteDoc(doc(db, 'organizations', orgId, 'products', product.sku));
+      onClose();
+    } catch (e) {
+      console.error(e);
+      alert('Xoá thất bại.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <aside className="w-full max-w-md bg-card border-l border-border flex flex-col">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">{isEdit ? `SKU: ${product.sku}` : 'Thêm SKU mới'}</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <Field label="Mã SKU *" value={form.sku} onChange={(v) => up('sku', v)} disabled={isEdit} placeholder="vd: SP-001" />
+          <Field label="Tên hàng *" value={form.name} onChange={(v) => up('name', v)} placeholder="Tên sản phẩm" />
+          <Field label="Barcode" value={form.barcode} onChange={(v) => up('barcode', v)} placeholder="EAN-13, Code128…" />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Đơn vị tính" value={form.unit} onChange={(v) => up('unit', v)} placeholder="Cái, Hộp, Kg…" />
+            <Field label="Nhóm hàng" value={form.category} onChange={(v) => up('category', v)} placeholder="Điện tử, Thực phẩm…" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Giá vốn (₫)" value={String(form.cost)} onChange={(v) => up('cost', Number(v) || 0)} type="number" />
+            <Field label="Giá bán (₫)" value={String(form.price)} onChange={(v) => up('price', Number(v) || 0)} type="number" />
+          </div>
+          <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Mô tả thêm…" />
+
+          <div className="flex items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.lot} onChange={(e) => up('lot', e.target.checked)} className="rounded border-input" />
+              Quản lý Lot
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.serial} onChange={(e) => up('serial', e.target.checked)} className="rounded border-input" />
+              Quản lý Serial
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Trạng thái</span>
+            <select value={form.status} onChange={(e) => up('status', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+              <option value="active">Đang bán</option>
+              <option value="inactive">Ngừng bán</option>
+            </select>
+          </label>
+
+          {isEdit && product && (
+            <div className="bg-muted/40 rounded-lg p-3 text-sm space-y-1">
+              <Row label="Tồn kho" value={<span className="tabular font-bold">{formatNumberVN(product.qty ?? 0)}</span>} />
+              <Row label="Barcode" value={<span className="mono">{product.barcode || '—'}</span>} />
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 border-t border-border flex items-center gap-2">
+          {isEdit && (
+            <button onClick={remove} className="h-10 px-3 rounded-md border border-danger/40 text-danger text-sm hover:bg-danger/10">
+              Xoá
+            </button>
+          )}
+          <div className="flex-1" />
+          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+          <button onClick={save} disabled={busy || !form.sku || !form.name} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang lưu…</> : <><Save className="h-4 w-4 inline mr-1" /> {isEdit ? 'Cập nhật' : 'Tạo'}</>}
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, type = 'text', placeholder, disabled }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string; disabled?: boolean }) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>
+      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} disabled={disabled} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none disabled:opacity-50 disabled:cursor-not-allowed" />
+    </label>
   );
 }
 

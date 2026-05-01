@@ -13,11 +13,14 @@ import {
   auth,
   db,
   googleProvider,
-  functions,
-  httpsCallable,
+  firebaseConfig,
+  initializeApp,
+  deleteApp,
+  getAuth,
   signInWithPopup,
-  signInWithCustomToken,
   signOut as fbSignOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   type User,
 } from './firebase';
 
@@ -32,6 +35,30 @@ export interface OrgMembership {
 
 const LAST_ORG_KEY = 'wms.lastOrgId';
 
+// --------------- Synthetic email helpers ---------------
+const SUB_EMAIL_DOMAIN = 'sub.wms-byivs.app';
+const SUB_EMAIL_SEP = '--';
+
+function syntheticEmail(username: string, orgId: string): string {
+  return `${username.toLowerCase()}${SUB_EMAIL_SEP}${orgId}@${SUB_EMAIL_DOMAIN}`;
+}
+
+function isSubAccountEmail(email: string): boolean {
+  return email.endsWith(`@${SUB_EMAIL_DOMAIN}`);
+}
+
+function parseSubAccountEmail(email: string): { username: string; orgId: string } | null {
+  if (!isSubAccountEmail(email)) return null;
+  const local = email.replace(`@${SUB_EMAIL_DOMAIN}`, '');
+  const sepIdx = local.indexOf(SUB_EMAIL_SEP);
+  if (sepIdx < 0) return null;
+  return {
+    username: local.substring(0, sepIdx),
+    orgId: local.substring(sepIdx + SUB_EMAIL_SEP.length),
+  };
+}
+
+// --------------- Persistence helpers ---------------
 export function getLastOrgId(): string | null {
   return localStorage.getItem(LAST_ORG_KEY);
 }
@@ -44,6 +71,7 @@ function defaultOwnerOrgId(uid: string): string {
   return `org-${uid.slice(0, 10)}`;
 }
 
+// --------------- Google login ---------------
 export async function loginWithGoogle(): Promise<{ uid: string; email: string }> {
   const cred = await signInWithPopup(auth, googleProvider);
   const u = cred.user;
@@ -53,8 +81,56 @@ export async function loginWithGoogle(): Promise<{ uid: string; email: string }>
   return { uid: u.uid, email: u.email };
 }
 
+// --------------- Sub-account membership loader ---------------
+async function loadSubAccountMemberships(u: User): Promise<OrgMembership[]> {
+  const parsed = parseSubAccountEmail(u.email!);
+  if (!parsed) return [];
+  const { orgId } = parsed;
+
+  try {
+    const orgRef = doc(db, 'organizations', orgId);
+    const userRef = doc(db, 'organizations', orgId, 'users', u.uid);
+    const [orgSnap, userSnap] = await Promise.all([getDoc(orgRef), getDoc(userRef)]);
+
+    if (!orgSnap.exists() || !userSnap.exists()) return [];
+
+    const userData = userSnap.data();
+    const membership: OrgMembership = {
+      orgId,
+      orgName: orgSnap.data().name ?? orgId,
+      role: userData.role as Role,
+      permissions: userData.permissions ?? [],
+    };
+
+    // Sub-account user writes their own userIndex (rules: uid() == userId)
+    try {
+      await setDoc(doc(db, 'userIndex', u.uid), {
+        uid: u.uid,
+        email: u.email,
+        orgs: arrayUnion(orgId),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    } catch (e) {
+      console.warn('userIndex write failed for sub-account (non-critical)', e);
+    }
+
+    setLastOrgId(orgId);
+    return [membership];
+  } catch (e) {
+    console.error('loadSubAccountMemberships failed', e);
+    return [];
+  }
+}
+
+// --------------- Ensure owner org ---------------
 export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]> {
   if (!u.email) return [];
+
+  // Sub-account users: load membership directly, don't create owner org
+  if (isSubAccountEmail(u.email)) {
+    return await loadSubAccountMemberships(u);
+  }
+
   const orgId = defaultOwnerOrgId(u.uid);
   const orgRef = doc(db, 'organizations', orgId);
   const userRef = doc(db, 'organizations', orgId, 'users', u.uid);
@@ -103,7 +179,7 @@ export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]>
 
   const memberships = await listMemberships(u.uid).catch(() => []);
   const merged = ownerMembership
-    ? [ownerMembership, ...memberships.filter((m) => m.orgId !== ownerMembership.orgId)]
+    ? [ownerMembership, ...memberships.filter((m) => m.orgId !== ownerMembership!.orgId)]
     : memberships;
   const last = getLastOrgId();
   const target = merged.find((m) => m.orgId === last) ?? merged[0];
@@ -111,6 +187,7 @@ export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]>
   return merged;
 }
 
+// --------------- List memberships ---------------
 export async function listMemberships(uid: string): Promise<OrgMembership[]> {
   const idxRef = doc(db, 'userIndex', uid);
   const idx = await getDoc(idxRef);
@@ -160,20 +237,26 @@ export async function listMemberships(uid: string): Promise<OrgMembership[]> {
   return out;
 }
 
+// --------------- Sub-account login (client-side) ---------------
 export async function loginWithUsername(
   orgId: string,
   username: string,
   password: string
 ): Promise<void> {
-  const issueToken = httpsCallable<{ orgId: string; username: string; password: string }, { token: string; orgId: string; role: Role }>(
-    functions,
-    'issueSubAccountToken',
-  );
-  const result = await issueToken({ orgId, username, password });
-  await signInWithCustomToken(auth, result.data.token);
-  setLastOrgId(result.data.orgId);
+  const email = syntheticEmail(username, orgId);
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (e: any) {
+    // Translate Firebase error codes to Vietnamese
+    if (e?.code === 'auth/user-not-found' || e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential') {
+      throw new Error('Tên đăng nhập hoặc mật khẩu không đúng.');
+    }
+    throw e;
+  }
+  setLastOrgId(orgId);
 }
 
+// --------------- Sub-account creation (client-side via secondary app) ---------------
 export async function createSubAccount(input: {
   orgId: string;
   username: string;
@@ -181,14 +264,66 @@ export async function createSubAccount(input: {
   role: Role;
   warehouseAccess: string[];
 }): Promise<void> {
-  const createAccount = httpsCallable<typeof input, { uid: string }>(functions, 'createSubAccount');
-  await createAccount(input);
+  const { orgId, username, password, role, warehouseAccess } = input;
+
+  if (password.length < 6) {
+    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
+  }
+
+  const email = syntheticEmail(username, orgId);
+
+  // Use a secondary Firebase App so the admin stays logged in
+  const secondaryApp = initializeApp(firebaseConfig, `temp-create-${Date.now()}`);
+  const secondaryAuth = getAuth(secondaryApp);
+
+  try {
+    // Create the Firebase Auth user on the secondary app
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+    const newUid = cred.user.uid;
+
+    // Sign out from secondary immediately (admin stays logged in on primary)
+    await fbSignOut(secondaryAuth);
+
+    // Write Firestore docs using the admin's primary auth connection
+    // Admin has isAdmin(orgId) access for these writes
+    await setDoc(doc(db, 'organizations', orgId, 'subAccounts', username.toLowerCase()), {
+      username: username.toLowerCase(),
+      uid: newUid,
+      email,
+      role,
+      warehouseAccess,
+      active: true,
+      createdBy: auth.currentUser?.uid,
+      createdAt: serverTimestamp(),
+    });
+
+    await setDoc(doc(db, 'organizations', orgId, 'users', newUid), {
+      email,
+      displayName: username,
+      role,
+      permissions: role === 'owner' ? ['*'] : [],
+      warehouseAccess,
+      accountType: 'subAccount',
+      orgs: [orgId],
+      createdBy: auth.currentUser?.uid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (e: any) {
+    if (e?.code === 'auth/email-already-in-use') {
+      throw new Error(`Tài khoản "${username}" đã tồn tại trong tổ chức này.`);
+    }
+    throw e;
+  } finally {
+    await deleteApp(secondaryApp).catch(() => {});
+  }
 }
 
+// --------------- Logout ---------------
 export async function logout(): Promise<void> {
   await fbSignOut(auth);
 }
 
+// --------------- Utility ---------------
 export async function getOrgRole(orgId: string, uid: string): Promise<Role | null> {
   const snap = await getDoc(doc(db, 'organizations', orgId, 'users', uid));
   if (!snap.exists()) return null;
