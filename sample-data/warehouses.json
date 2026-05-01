@@ -1,0 +1,44 @@
+[
+  {
+    "id": "wh_kho_hanoi",
+    "name": "Kho Hà Nội",
+    "code": "KHO-HN",
+    "address": "123 Nguyễn Trãi, Thanh Xuân, Hà Nội",
+    "phone": "02412345678",
+    "email": "kho.hanoi@wms-byivs.com",
+    "manager": "Nguyễn Văn A",
+    "capacity": 10000,
+    "status": "active",
+    "description": "Kho chính phục vụ khu vực miền Bắc",
+    "createdAt": "2025-01-01T00:00:00Z",
+    "updatedAt": "2025-01-01T00:00:00Z"
+  },
+  {
+    "id": "wh_kho_hcm",
+    "name": "Kho TP.HCM",
+    "code": "KHO-HCM",
+    "address": "456 Nguyễn Văn Linh, Bình Chánh, TP.HCM",
+    "phone": "02887654321",
+    "email": "kho.hcm@wms-byivs.com",
+    "manager": "Trần Thị B",
+    "capacity": 15000,
+    "status": "active",
+    "description": "Kho chính phục vụ khu vực miền Nam",
+    "createdAt": "2025-01-01T00:00:00Z",
+    "updatedAt": "2025-01-01T00:00:00Z"
+  },
+  {
+    "id": "wh_kho_da",
+    "name": "Kho Đà Nẵng",
+    "code": "KHO-DN",
+    "address": "789 Lê Duẩn, Hải Châu, Đà Nẵng",
+    "phone": "023698765432",
+    "email": "kho.dn@wms-byivs.com",
+    "manager": "Lê Văn C",
+    "capacity": 8000,
+    "status": "active",
+    "description": "Kho phục vụ khu vực miền Trung",
+    "createdAt": "2025-01-01T00:00:00Z",
+    "updatedAt": "2025-01-01T00:00:00Z"
+  }
+]

@@ -1,0 +1,158 @@
+[
+  {
+    "id": "order_001",
+    "code": "DH-2025-001",
+    "customer": "Công ty Cổ phần XYZ Solutions",
+    "customerCode": "CUS-001",
+    "customerAddress": "123 Võ Văn Kiệt, Quận 1, TP.HCM",
+    "customerPhone": "02812345678",
+    "customerEmail": "contact@xyzsolutions.com",
+    "orderDate": "2025-01-18T10:00:00Z",
+    "deliveryDate": "2025-01-20T17:00:00Z",
+    "deliveryAddress": "123 Võ Văn Kiệt, Quận 1, TP.HCM",
+    "status": "completed",
+    "priority": "normal",
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "quantity": 10,
+        "unitPrice": 15990000,
+        "discount": 5,
+        "totalPrice": 159900000,
+        "finalPrice": 151905000
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "quantity": 20,
+        "unitPrice": 3290000,
+        "discount": 10,
+        "totalPrice": 65800000,
+        "finalPrice": 59220000
+      }
+    ],
+    "subtotal": 225700000,
+    "tax": 22570000,
+    "shippingFee": 500000,
+    "totalAmount": 248770000,
+    "paymentMethod": "bank_transfer",
+    "paymentStatus": "paid",
+    "paymentDueDate": "2025-01-25T00:00:00Z",
+    "notes": "Yêu cầu giao hàng trước 17:00 ngày 20/01/2025",
+    "salesRep": "Nguyễn Văn D",
+    "createdBy": "nhanviensale",
+    "createdAt": "2025-01-18T10:00:00Z",
+    "updatedAt": "2025-01-20T17:00:00Z"
+  },
+  {
+    "id": "order_002",
+    "code": "DH-2025-002",
+    "customer": "Trường Đại học Công nghệ",
+    "customerCode": "CUS-002",
+    "customerAddress": "456 Lê Thanh Nghị, Hai Bà Trưng, Hà Nội",
+    "customerPhone": "02498765432",
+    "customerEmail": "procurement@techuniversity.edu.vn",
+    "orderDate": "2025-02-01T09:00:00Z",
+    "deliveryDate": "2025-02-05T14:00:00Z",
+    "deliveryAddress": "456 Lê Thanh Nghị, Hai Bà Trưng, Hà Nội",
+    "status": "completed",
+    "priority": "high",
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "quantity": 15,
+        "unitPrice": 15990000,
+        "discount": 8,
+        "totalPrice": 239850000,
+        "finalPrice": 220662000
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "quantity": 30,
+        "unitPrice": 3290000,
+        "discount": 12,
+        "totalPrice": 98700000,
+        "finalPrice": 86856000
+      },
+      {
+        "sku": "KEY-LOG-001",
+        "name": "Bàn phím Logitech K120",
+        "quantity": 45,
+        "unitPrice": 250000,
+        "discount": 15,
+        "totalPrice": 11250000,
+        "finalPrice": 9562500
+      }
+    ],
+    "subtotal": 349800000,
+    "tax": 34980000,
+    "shippingFee": 1000000,
+    "totalAmount": 385780000,
+    "paymentMethod": "credit",
+    "paymentStatus": "pending",
+    "paymentDueDate": "2025-02-15T00:00:00Z",
+    "notes": "Gói thầu trang thiết bị phòng máy tính",
+    "salesRep": "Trần Thị E",
+    "createdBy": "nhanviensale",
+    "createdAt": "2025-02-01T09:00:00Z",
+    "updatedAt": "2025-02-05T14:00:00Z"
+  },
+  {
+    "id": "order_003",
+    "code": "DH-2025-003",
+    "customer": "Cửa hàng Computer Mart",
+    "customerCode": "CUS-003",
+    "customerAddress": "789 Trần Hưng Đạo, Quận 5, TP.HCM",
+    "customerPhone": "02811223344",
+    "customerEmail": "orders@computermart.vn",
+    "orderDate": "2025-02-10T14:30:00Z",
+    "deliveryDate": "2025-02-15T16:00:00Z",
+    "deliveryAddress": "789 Trần Hưng Đạo, Quận 5, TP.HCM",
+    "status": "processing",
+    "priority": "normal",
+    "items": [
+      {
+        "sku": "CPU-INT-001",
+        "name": "CPU Intel Core i5-12400F",
+        "quantity": 25,
+        "unitPrice": 4290000,
+        "discount": 5,
+        "totalPrice": 107250000,
+        "finalPrice": 101875000
+      },
+      {
+        "sku": "RAM-KIN-001",
+        "name": "RAM Kingston 8GB DDR4",
+        "quantity": 50,
+        "unitPrice": 850000,
+        "discount": 8,
+        "totalPrice": 42500000,
+        "finalPrice": 39100000
+      },
+      {
+        "sku": "SSD-SAM-001",
+        "name": "SSD Samsung 970 EVO 500GB",
+        "quantity": 30,
+        "unitPrice": 2290000,
+        "discount": 10,
+        "totalPrice": 68700000,
+        "finalPrice": 61830000
+      }
+    ],
+    "subtotal": 218500000,
+    "tax": 21850000,
+    "shippingFee": 750000,
+    "totalAmount": 241100000,
+    "paymentMethod": "bank_transfer",
+    "paymentStatus": "unpaid",
+    "paymentDueDate": "2025-02-20T00:00:00Z",
+    "notes": "Đơn hàng thường tháng 2/2025",
+    "salesRep": "Phạm Văn F",
+    "createdBy": "nhanviensale",
+    "createdAt": "2025-02-10T14:30:00Z",
+    "updatedAt": "2025-02-10T14:30:00Z"
+  }
+]

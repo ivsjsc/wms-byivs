@@ -1,0 +1,17 @@
+{
+  "name": "wms-sample-data",
+  "version": "1.0.0",
+  "description": "Sample data importer for WMS by IVS",
+  "main": "import-data.js",
+  "scripts": {
+    "import": "node import-data.js import",
+    "clear": "node import-data.js clear"
+  },
+  "dependencies": {
+    "firebase-admin": "^11.0.0"
+  },
+  "devDependencies": {},
+  "keywords": ["wms", "firebase", "sample-data"],
+  "author": "IVS Team",
+  "license": "MIT"
+}
