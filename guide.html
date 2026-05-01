@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kiến trúc & Phân quyền Hệ thống WMS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+    background-color: #F8FAFC;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #0F172A;
+}
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    height: 40vh;
+    max-height: 400px;
+}
+@media (min-width: 768px) {
+    .chart-container {
+        height: 350px;
+    }
+}
+.glass-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+}
+</style>
+</head>
+<body class="antialiased">
+
+<!-- 
+Chosen Palette: Vibrant Tech (Blue #2563EB, Teal #0D9488, Amber #D97706, Rose #E11D48, Emerald #10B981)
+Confirmation: NEITHER Mermaid JS NOR SVG were used anywhere in the output.
+Plan Summary: 
+1. Intro: WMS architecture overview.
+2. Tech Stack: Doughnut chart showing ecosystem layers (Inform/Organize).
+3. Auth Flow: HTML/CSS flexbox diagram representing the login/multi-org process (Organize).
+4. RBAC Model: Bar chart quantifying conceptual access levels across roles (Compare).
+5. Integrations & Offline: Highlight cards for core WMS capabilities.
+Chart Choices:
+- Tech Stack -> Organize -> Chart.js Doughnut -> Good for showing components of a whole. (NO SVG)
+- Auth Flow -> Process -> HTML/CSS Diagram -> Best for custom flows. (NO SVG, NO Mermaid)
+- RBAC -> Compare -> Chart.js Bar Chart -> Best for comparing hierarchical roles. (NO SVG)
+-->
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    
+    <header class="text-center mb-16">
+        <div class="inline-block p-4 bg-blue-100 rounded-full mb-4 text-4xl">🏢</div>
+        <h1 class="text-4xl md:text-5xl font-extrabold text-blue-900 tracking-tight mb-4">Kiến trúc & Phân quyền WMS</h1>
+        <p class="text-lg text-slate-600 max-w-3xl mx-auto">Hệ thống Quản lý Kho (WMS) Cloud-native ưu tiên tốc độ, khả năng mở rộng và trải nghiệm liền mạch. Tài liệu trình bày các thành phần công nghệ cốt lõi và mô hình kiểm soát truy cập.</p>
+    </header>
+
+    <section class="mb-20">
+        <div class="mb-8 text-center">
+            <h2 class="text-3xl font-bold text-slate-800 mb-2">Hệ sinh thái Công nghệ</h2>
+            <p class="text-slate-600">Kiến trúc đa tầng đảm bảo tính ổn định và khả năng hoạt động ngoại tuyến (Offline-first).</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <div class="chart-container bg-white p-4 rounded-xl shadow-lg border border-slate-100">
+                <canvas id="techChart"></canvas>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="glass-card p-5 rounded-xl shadow-sm hover:shadow-md transition">
+                    <div class="flex items-center space-x-3 mb-2">
+                        <span class="text-2xl">💻</span>
+                        <h3 class="text-xl font-bold text-teal-700">Frontend & UI</h3>
+                    </div>
+                    <p class="text-sm text-slate-600"><strong>React 18, TypeScript, Vite:</strong> Tối ưu hiệu năng, Type-safe. <strong>TailwindCSS, Headless UI:</strong> Responsive tuyệt đối, tùy biến linh hoạt.</p>
+                </div>
+                <div class="glass-card p-5 rounded-xl shadow-sm hover:shadow-md transition">
+                    <div class="flex items-center space-x-3 mb-2">
+                        <span class="text-2xl">⚙️</span>
+                        <h3 class="text-xl font-bold text-blue-700">Backend & Dữ liệu</h3>
+                    </div>
+                    <p class="text-sm text-slate-600"><strong>Firebase Cloud Functions (Gen 2):</strong> Tự động scale. <strong>Cloud Firestore:</strong> NoSQL Realtime. <strong>React Query/Router:</strong> Cache dữ liệu SPA.</p>
+                </div>
+                <div class="glass-card p-5 rounded-xl shadow-sm hover:shadow-md transition">
+                    <div class="flex items-center space-x-3 mb-2">
+                        <span class="text-2xl">☁️</span>
+                        <h3 class="text-xl font-bold text-amber-700">Hạ tầng & Ngoại tuyến</h3>
+                    </div>
+                    <p class="text-sm text-slate-600"><strong>Firebase Hosting & Storage:</strong> CDN toàn cầu, lưu trữ chứng từ. <strong>IndexedDB + Workbox PWA:</strong> Cơ chế Sync Queue tự động đồng bộ khi có mạng.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-20 bg-blue-900 rounded-3xl p-8 shadow-2xl text-white">
+        <div class="text-center mb-10">
+            <h2 class="text-3xl font-bold mb-4">Luồng Xác thực Đa Tổ chức (Multi-tenancy)</h2>
+            <p class="text-blue-200">Một nền tảng, quản lý nhiều doanh nghiệp cùng lúc với quy trình bảo mật nghiêm ngặt.</p>
+        </div>
+
+        <div class="flex flex-col md:flex-row items-center justify-center space-y-6 md:space-y-0 md:space-x-6">
+            
+            <div class="bg-blue-800 border-2 border-blue-500 rounded-2xl p-6 w-full md:w-64 text-center relative">
+                <div class="text-4xl mb-3">👤</div>
+                <h4 class="font-bold text-lg text-amber-400">Bước 1: Owner</h4>
+                <p class="text-sm text-blue-100 mt-2">Đăng nhập qua <strong>Google Auth</strong> lần đầu. Tự động khởi tạo Tổ chức & cấp quyền tối cao.</p>
+            </div>
+
+            <div class="text-blue-400 font-bold text-3xl rotate-90 md:rotate-0">➔</div>
+
+            <div class="bg-blue-800 border-2 border-teal-500 rounded-2xl p-6 w-full md:w-64 text-center relative">
+                <div class="text-4xl mb-3">🔑</div>
+                <h4 class="font-bold text-lg text-teal-400">Bước 2: Cấp quyền</h4>
+                <p class="text-sm text-blue-100 mt-2">Owner/Admin tạo tài khoản nội bộ. Gán <code class="bg-blue-900 px-1 rounded">orgId</code>, <code class="bg-blue-900 px-1 rounded">role</code> và kho hàng.</p>
+            </div>
+
+            <div class="text-blue-400 font-bold text-3xl rotate-90 md:rotate-0">➔</div>
+
+            <div class="bg-blue-800 border-2 border-rose-500 rounded-2xl p-6 w-full md:w-64 text-center relative">
+                <div class="text-4xl mb-3">🏢</div>
+                <h4 class="font-bold text-lg text-rose-400">Bước 3: Chọn Tổ chức</h4>
+                <p class="text-sm text-blue-100 mt-2">Một tài khoản Google liên kết nhiều <code class="bg-blue-900 px-1 rounded">orgId</code>. Chọn tổ chức làm việc sau đăng nhập.</p>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="mb-20">
+        <div class="mb-8 text-center">
+            <h2 class="text-3xl font-bold text-slate-800 mb-2">Mô hình Phân quyền (RBAC)</h2>
+            <p class="text-slate-600">Quyền hạn được phân tách rạch ròi nhằm đảm bảo tính bảo mật và chuyên môn hóa trong vận hành kho.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-7 chart-container bg-white p-4 rounded-xl shadow-lg border border-slate-100">
+                <canvas id="rbacChart"></canvas>
+            </div>
+
+            <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                <div class="bg-white p-4 border-l-4 border-rose-600 rounded shadow-sm">
+                    <h4 class="font-bold text-rose-800">Owner</h4>
+                    <p class="text-xs text-slate-500 mt-1">Toàn quyền hệ thống, quản lý thanh toán, xóa tổ chức.</p>
+                </div>
+                <div class="bg-white p-4 border-l-4 border-amber-500 rounded shadow-sm">
+                    <h4 class="font-bold text-amber-700">Admin</h4>
+                    <p class="text-xs text-slate-500 mt-1">Quản lý người dùng, cấu hình danh mục kho, in ấn, cấu hình API.</p>
+                </div>
+                <div class="bg-white p-4 border-l-4 border-blue-500 rounded shadow-sm">
+                    <h4 class="font-bold text-blue-700">Kế toán kho</h4>
+                    <p class="text-xs text-slate-500 mt-1">Xem giá vốn, báo cáo thuế, đối soát công nợ/ngân hàng.</p>
+                </div>
+                <div class="bg-white p-4 border-l-4 border-teal-500 rounded shadow-sm">
+                    <h4 class="font-bold text-teal-700">Thủ kho</h4>
+                    <p class="text-xs text-slate-500 mt-1">Quản lý nhập/xuất/chuyển kho, kiểm kê định kỳ, điều phối sơ đồ.</p>
+                </div>
+                <div class="bg-white p-4 border-l-4 border-emerald-500 rounded shadow-sm">
+                    <h4 class="font-bold text-emerald-700">Nhân viên Sale</h4>
+                    <p class="text-xs text-slate-500 mt-1">Tạo lệnh xuất, theo dõi tồn kho Realtime, tracking đơn hàng.</p>
+                </div>
+                <div class="bg-white p-4 border-l-4 border-slate-400 rounded shadow-sm">
+                    <h4 class="font-bold text-slate-700">Khách hàng 3PL</h4>
+                    <p class="text-xs text-slate-500 mt-1">Chỉ xem tồn kho và lịch sử xuất/nhập của đúng ID được gán.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+        <div class="bg-gradient-to-br from-emerald-50 to-teal-50 p-8 rounded-2xl border border-teal-100 shadow-md">
+            <div class="text-3xl mb-4">🔄</div>
+            <h3 class="text-2xl font-bold text-teal-900 mb-4">Khả năng Tích hợp</h3>
+            <ul class="space-y-3 text-teal-800">
+                <li class="flex items-start">
+                    <span class="mr-2">📦</span>
+                    <span><strong>Vận chuyển:</strong> API GHN, GHTK, Viettel Post để đẩy đơn & lấy mã vận đơn.</span>
+                </li>
+                <li class="flex items-start">
+                    <span class="mr-2">🛒</span>
+                    <span><strong>TMĐT:</strong> Webhook nhận đơn từ Shopee, Lazada, TikTok Shop.</span>
+                </li>
+                <li class="flex items-start">
+                    <span class="mr-2">⚖️</span>
+                    <span><strong>Hải quan & Thuế:</strong> Import VNACCS/VCIS, E-invoice MISA/Viettel.</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="bg-gradient-to-br from-amber-50 to-rose-50 p-8 rounded-2xl border border-amber-100 shadow-md">
+            <div class="text-3xl mb-4">⚡</div>
+            <h3 class="text-2xl font-bold text-amber-900 mb-4">Xử lý Xung đột & Offline</h3>
+            <p class="text-amber-800 mb-4">Hệ thống hỗ trợ PWA và cơ chế Sync Queue. Khi nhiều người cùng sửa một bản ghi khi mất mạng:</p>
+            <ul class="space-y-3 text-amber-800">
+                <li class="flex items-start">
+                    <span class="mr-2">⏱️</span>
+                    <span><strong>Last-write-wins:</strong> Ưu tiên dữ liệu của người cập nhật sau cùng.</span>
+                </li>
+                <li class="flex items-start">
+                    <span class="mr-2">📋</span>
+                    <span><strong>Audit Log:</strong> Lưu vết toàn bộ lịch sử thay đổi (Ai sửa, lúc nào, giá trị cũ/mới) để tra soát.</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+</div>
+
+<script>
+const maxLabelChars = 16;
+const wrapLabel = (label) => {
+    if (label.length <= maxLabelChars) return label;
+    const words = label.split(' ');
+    const lines = [];
+    let currentLine = '';
+    words.forEach(word => {
+        if ((currentLine + word).length > maxLabelChars) {
+            if (currentLine) lines.push(currentLine.trim());
+            currentLine = word + ' ';
+        } else {
+            currentLine += word + ' ';
+        }
+    });
+    if (currentLine) lines.push(currentLine.trim());
+    return lines;
+};
+
+const commonTooltipPlugin = {
+    callbacks: {
+        title: function(tooltipItems) {
+            const item = tooltipItems[0];
+            let label = item.chart.data.labels[item.dataIndex];
+            if (Array.isArray(label)) {
+                return label.join(' ');
+            }
+            return label;
+        }
+    }
+};
+
+const rawTechLabels = [
+    'Frontend (React, Vite)', 
+    'Giao diện (Tailwind)', 
+    'Dữ liệu (React Query)', 
+    'Backend (Cloud Functions)', 
+    'Database (Firestore)', 
+    'Lưu trữ (Cloud Storage)', 
+    'Hosting (Firebase)', 
+    'Offline (IndexedDB)'
+];
+const techLabels = rawTechLabels.map(wrapLabel);
+
+const ctxTech = document.getElementById('techChart').getContext('2d');
+new Chart(ctxTech, {
+    type: 'doughnut',
+    data: {
+        labels: techLabels,
+        datasets: [{
+            data: [1, 1, 1, 1, 1, 1, 1, 1],
+            backgroundColor: [
+                '#3B82F6', '#0EA5E9', '#06B6D4', '#14B8A6', 
+                '#10B981', '#84CC16', '#F59E0B', '#F97316'
+            ],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'right', labels: { font: { size: 11 } } },
+            tooltip: commonTooltipPlugin
+        },
+        cutout: '60%'
+    }
+});
+
+const rawRbacLabels = ['Owner', 'Admin', 'Kế toán kho', 'Thủ kho', 'Nhân viên Sale', 'Khách hàng 3PL'];
+const rbacLabels = rawRbacLabels.map(wrapLabel);
+
+const ctxRbac = document.getElementById('rbacChart').getContext('2d');
+new Chart(ctxRbac, {
+    type: 'bar',
+    data: {
+        labels: rbacLabels,
+        datasets: [{
+            label: 'Mức độ Phân quyền (Tương đối)',
+            data: [100, 85, 65, 65, 45, 20],
+            backgroundColor: [
+                '#E11D48', 
+                '#F59E0B', 
+                '#3B82F6', 
+                '#14B8A6', 
+                '#10B981', 
+                '#94A3B8'  
+            ],
+            borderRadius: 6
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                max: 110,
+                ticks: { display: false },
+                grid: { drawBorder: false, color: '#F1F5F9' }
+            },
+            x: {
+                grid: { display: false }
+            }
+        },
+        plugins: {
+            legend: { display: false },
+            tooltip: commonTooltipPlugin
+        }
+    }
+});
+</script>
+</body>
+</html>
