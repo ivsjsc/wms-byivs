@@ -29,6 +29,7 @@ export default function NhapKho() {
     setBusy(true);
     try {
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
+        orgId: currentOrgId,
         type: 'IN',
         ...info,
         items,

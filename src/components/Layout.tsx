@@ -20,8 +20,11 @@ import {
   Plus,
   Menu,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { logout } from '../lib/auth';
 import { useOnline } from '../lib/useOnline';
 
@@ -42,6 +45,7 @@ const navItems: { name: string; path: string; icon: any }[] = [
 export default function Layout() {
   const nav = useNavigate();
   const { user, memberships, currentOrgId, role, switchOrg } = useAuth();
+  const { resolved, setTheme } = useTheme();
   const online = useOnline();
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -176,6 +180,13 @@ export default function Layout() {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <button
+              className="p-2 rounded-md hover:bg-muted"
+              aria-label="Chuyển chủ đề"
+              onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
+            >
+              {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <button className="p-2 rounded-md hover:bg-muted relative" aria-label="Thông báo">
               <Bell className="h-4 w-4" />
               <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warning" />

@@ -85,6 +85,7 @@ export default function KiemKe() {
     if (!currentOrgId) return;
     try {
       await addDoc(collection(db, 'organizations', currentOrgId, 'stocktakes'), {
+        orgId: currentOrgId,
         zone,
         target,
         scans,

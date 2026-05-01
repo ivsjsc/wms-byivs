@@ -38,6 +38,7 @@ export default function DieuChuyen() {
     setBusy(true);
     try {
       await addDoc(collection(db, 'organizations', currentOrgId, 'transfers'), {
+        orgId: currentOrgId,
         ...form,
         status: 'IN_TRANSIT',
         createdBy: user?.uid,

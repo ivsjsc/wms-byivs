@@ -25,6 +25,7 @@ export default function XuatKho() {
     setBusy(true);
     try {
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
+        orgId: currentOrgId,
         type: 'OUT',
         ...info,
         items,
