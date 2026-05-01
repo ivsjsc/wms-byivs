@@ -203,6 +203,49 @@
 /* 48px touch targets on mobile */
 @media (max-width: 767px) {
   .btn-touch { min-height: 48px; }
+
+  /* Tighter spacing on mobile */
+  .p-4 { padding: 12px; }
+  .md\:p-6 { padding: 12px; }
+
+  /* Smoother scrolling on iOS */
+  .overflow-auto, .overflow-y-auto, .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Prevent text scaling on rotation */
+  html { -webkit-text-size-adjust: 100%; }
+}
+
+/* Safe area for bottom bar (notch devices) */
+.bottombar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Pull-to-refresh prevention on PWA */
+body {
+  overscroll-behavior-y: contain;
+}
+
+/* Smooth focus rings */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Dark mode tags */
+.dark .tag-success { background: #166534; color: #DCFCE7; }
+.dark .tag-warning { background: #9A3412; color: #FFEDD5; }
+.dark .tag-danger  { background: #991B1B; color: #FEE2E2; }
+.dark .tag-info    { background: #1E40AF; color: #DBEAFE; }
+.dark .tag-muted   { background: #374151; color: #D1D5DB; }
+
+/* Mobile drawer improvements */
+@media (max-width: 767px) {
+  .fixed aside {
+    max-width: 100vw !important;
+  }
 }
 
 /* Skeleton loader */

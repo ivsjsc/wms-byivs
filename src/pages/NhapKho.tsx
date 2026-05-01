@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
@@ -14,6 +15,7 @@ const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function NhapKho() {
   const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<0 | 1 | 2>(0);
@@ -88,8 +90,8 @@ export default function NhapKho() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Tạo phiếu nhập</h1>
-        <p className="text-sm text-muted-foreground">3 bước: thông tin → thêm hàng → xác nhận.</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t('inbound.title')}</h1>
+        <p className="text-sm text-muted-foreground">3 steps: info → items → confirm</p>
       </header>
 
       <ol className="flex items-center gap-2 text-sm">
@@ -104,9 +106,9 @@ export default function NhapKho() {
 
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Nhà cung cấp" value={info.supplier} onChange={(v) => setInfo({ ...info, supplier: v })} required />
+          <Field label={t('inbound.supplier')} value={info.supplier} onChange={(v) => setInfo({ ...info, supplier: v })} required />
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho nhận <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.warehouse')} <span className="text-danger">*</span></span>
             {warehouses.length > 0 ? (
               <select value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
                 <option value="">— Chọn kho —</option>

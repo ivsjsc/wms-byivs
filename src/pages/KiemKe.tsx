@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { Camera, Check, X, AlertTriangle, ScanLine, Keyboard } from 'lucide-react';
 import { formatNumberVN } from '../lib/format';
 
@@ -15,6 +16,7 @@ declare global {
 
 export default function KiemKe() {
   const { currentOrgId, user } = useAuth();
+  const { t } = useLang();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [scans, setScans] = useState<Scan[]>([]);
@@ -108,13 +110,13 @@ export default function KiemKe() {
         {/* Counter lớn ở trên */}
         <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
           <div className="bg-black/60 backdrop-blur rounded-lg px-3 py-2">
-            <div className="text-[10px] text-white/70 uppercase">Khu vực</div>
+            <div className="text-[10px] text-white/70 uppercase">{t('stocktake.zone')}</div>
             <select value={zone} onChange={(e) => setZone(e.target.value)} className="bg-transparent text-white font-bold text-base outline-none">
               {['A1', 'A2', 'B1', 'B2', 'C1'].map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
           </div>
           <div className="bg-black/60 backdrop-blur rounded-lg px-3 py-2 text-right">
-            <div className="text-[10px] text-white/70 uppercase">Đã quét</div>
+            <div className="text-[10px] text-white/70 uppercase">{t('stocktake.scanned')}</div>
             <div className="font-extrabold tabular text-2xl">
               {formatNumberVN(scans.length)}<span className="text-white/50 text-sm font-medium"> / {formatNumberVN(target)}</span>
             </div>
@@ -158,19 +160,19 @@ export default function KiemKe() {
           <input
             value={manual}
             onChange={(e) => setManual(e.target.value)}
-            placeholder="Nhập tay mã hàng…"
+            placeholder={t('stocktake.manual')}
             className="flex-1 h-12 px-3 rounded-md border border-input bg-background text-base focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none btn-touch"
           />
           <button type="submit" className="h-12 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold btn-touch">
-            Xác nhận
+            {t('stocktake.confirm')}
           </button>
         </form>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => submitScan('SKIP')} className="h-12 rounded-md border border-input bg-card text-sm font-medium inline-flex items-center justify-center gap-2 btn-touch">
-            <X className="h-4 w-4" /> Bỏ qua
+            <X className="h-4 w-4" /> {t('stocktake.skip')}
           </button>
           <button onClick={finish} className="h-12 rounded-md bg-success text-white text-sm font-semibold inline-flex items-center justify-center gap-2 btn-touch">
-            <Check className="h-4 w-4" /> Kết thúc & Lưu
+            <Check className="h-4 w-4" /> {t('stocktake.finish')}
           </button>
         </div>
         <div className="text-[11px] text-muted-foreground text-center">Mục tiêu: <input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="w-16 mx-1 h-7 px-1 rounded border border-input bg-background tabular text-center" /> phiếu</div>
