@@ -1,0 +1,116 @@
+[
+  {
+    "id": "stocktake_001",
+    "code": "KK-2025-001",
+    "warehouseId": "wh_kho_hanoi",
+    "warehouseName": "Kho Hà Nội",
+    "type": "full",
+    "status": "completed",
+    "startDate": "2025-01-28T08:00:00Z",
+    "endDate": "2025-01-28T17:00:00Z",
+    "supervisor": "Nguyễn Văn A",
+    "teamMembers": [
+      "Lê Thị G",
+      "Trần Văn H"
+    ],
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "systemQuantity": 10,
+        "actualQuantity": 10,
+        "difference": 0,
+        "unitValue": 15990000,
+        "differenceValue": 0,
+        "notes": "Tồn kho chính xác"
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "systemQuantity": 30,
+        "actualQuantity": 28,
+        "difference": -2,
+        "unitValue": 3290000,
+        "differenceValue": -6580000,
+        "notes": "Thiếu 2 cái, có thể do xuất hàng chưa ghi nhận"
+      },
+      {
+        "sku": "KEY-LOG-001",
+        "name": "Bàn phím Logitech K120",
+        "systemQuantity": 55,
+        "actualQuantity": 58,
+        "difference": 3,
+        "unitValue": 250000,
+        "differenceValue": 750000,
+        "notes": "Thừa 3 cái, kiểm tra lại nhập hàng"
+      }
+    ],
+    "totalSystemValue": 152450000,
+    "totalActualValue": 145870000,
+    "totalDifference": -5830000,
+    "summary": "Tổng cộng kiểm kê 3 sản phẩm, chênh lệch tổng cộng -5,830,000 VNĐ",
+    "recommendations": [
+      "Kiểm tra lại quy trình xuất hàng cho màn hình LG",
+      "Rà soát lại chứng từ nhập hàng bàn phím Logitech",
+      "Cập nhật lại số liệu tồn kho trong hệ thống"
+    ],
+    "createdBy": "thukho",
+    "createdAt": "2025-01-28T08:00:00Z",
+    "updatedAt": "2025-01-28T17:00:00Z"
+  },
+  {
+    "id": "stocktake_002",
+    "code": "KK-2025-002",
+    "warehouseId": "wh_kho_hcm",
+    "warehouseName": "Kho TP.HCM",
+    "type": "partial",
+    "status": "in_progress",
+    "startDate": "2025-02-12T09:00:00Z",
+    "endDate": null,
+    "supervisor": "Trần Thị B",
+    "teamMembers": [
+      "Nguyễn Văn I",
+      "Lê Thị K"
+    ],
+    "items": [
+      {
+        "sku": "RAM-KIN-001",
+        "name": "RAM Kingston 8GB DDR4",
+        "systemQuantity": 40,
+        "actualQuantity": 40,
+        "difference": 0,
+        "unitValue": 850000,
+        "differenceValue": 0,
+        "notes": "Đã kiểm kê xong"
+      },
+      {
+        "sku": "SSD-SAM-001",
+        "name": "SSD Samsung 970 EVO 500GB",
+        "systemQuantity": 10,
+        "actualQuantity": null,
+        "difference": null,
+        "unitValue": 2290000,
+        "differenceValue": null,
+        "notes": "Chưa kiểm kê"
+      },
+      {
+        "sku": "HDD-SEA-001",
+        "name": "Ổ cứng Seagate 1TB",
+        "systemQuantity": 60,
+        "actualQuantity": 60,
+        "difference": 0,
+        "unitValue": 1200000,
+        "differenceValue": 0,
+        "notes": "Đã kiểm kê xong"
+      }
+    ],
+    "totalSystemValue": 85000000,
+    "totalActualValue": 85000000,
+    "totalDifference": 0,
+    "summary": "Đang tiến hành kiểm kê 3/8 sản phẩm trong nhóm linh kiện",
+    "recommendations": [],
+    "createdBy": "thukho",
+    "createdAt": "2025-02-12T09:00:00Z",
+    "updatedAt": "2025-02-12T15:30:00Z"
+  }
+]

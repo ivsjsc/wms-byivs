@@ -1,0 +1,210 @@
+[
+  {
+    "id": "txn_nhap_001",
+    "type": "nhapkho",
+    "code": "NK-2025-001",
+    "warehouseId": "wh_kho_hanoi",
+    "warehouseName": "Kho Hà Nội",
+    "supplier": "Công ty TNHH ABC Technology",
+    "supplierCode": "SUP-001",
+    "date": "2025-01-15T09:30:00Z",
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "quantity": 20,
+        "unitPrice": 12000000,
+        "totalPrice": 240000000,
+        "batch": "BATCH-2025-001",
+        "expiryDate": "2026-01-15T00:00:00Z"
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "quantity": 50,
+        "unitPrice": 2500000,
+        "totalPrice": 125000000,
+        "batch": "BATCH-2025-002",
+        "expiryDate": "2026-01-15T00:00:00Z"
+      },
+      {
+        "sku": "KEY-LOG-001",
+        "name": "Bàn phím Logitech K120",
+        "quantity": 100,
+        "unitPrice": 180000,
+        "totalPrice": 18000000,
+        "batch": "BATCH-2025-003",
+        "expiryDate": "2026-01-15T00:00:00Z"
+      }
+    ],
+    "totalAmount": 383000000,
+    "tax": 38300000,
+    "discount": 5000000,
+    "finalAmount": 416300000,
+    "paymentMethod": "bank_transfer",
+    "paymentStatus": "paid",
+    "status": "completed",
+    "notes": "Nhập hàng theo hợp đồng HD-2025-001",
+    "createdBy": "admin",
+    "createdAt": "2025-01-15T09:30:00Z",
+    "updatedAt": "2025-01-15T09:30:00Z"
+  },
+  {
+    "id": "txn_xuat_001",
+    "type": "xuatkho",
+    "code": "XK-2025-001",
+    "warehouseId": "wh_kho_hcm",
+    "warehouseName": "Kho TP.HCM",
+    "customer": "Công ty Cổ phần XYZ Solutions",
+    "customerCode": "CUS-001",
+    "date": "2025-01-20T14:15:00Z",
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "quantity": 10,
+        "unitPrice": 15990000,
+        "totalPrice": 159900000,
+        "batch": "BATCH-2025-001"
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "quantity": 20,
+        "unitPrice": 3290000,
+        "totalPrice": 65800000,
+        "batch": "BATCH-2025-002"
+      }
+    ],
+    "totalAmount": 225700000,
+    "tax": 22570000,
+    "discount": 2000000,
+    "finalAmount": 246270000,
+    "paymentMethod": "bank_transfer",
+    "paymentStatus": "paid",
+    "status": "completed",
+    "notes": "Xuất hàng theo đơn hàng DH-2025-001",
+    "createdBy": "thukho",
+    "createdAt": "2025-01-20T14:15:00Z",
+    "updatedAt": "2025-01-20T14:15:00Z"
+  },
+  {
+    "id": "txn_dieuchuyen_001",
+    "type": "dieuchuyen",
+    "code": "DC-2025-001",
+    "fromWarehouseId": "wh_kho_hanoi",
+    "fromWarehouseName": "Kho Hà Nội",
+    "toWarehouseId": "wh_kho_da",
+    "toWarehouseName": "Kho Đà Nẵng",
+    "date": "2025-01-25T10:00:00Z",
+    "items": [
+      {
+        "sku": "MOU-LOG-001",
+        "name": "Chuột Logitech M185",
+        "quantity": 50,
+        "batch": "BATCH-2025-004"
+      },
+      {
+        "sku": "CPU-INT-001",
+        "name": "CPU Intel Core i5-12400F",
+        "quantity": 30,
+        "batch": "BATCH-2025-005"
+      }
+    ],
+    "reason": "Cân bằng tồn kho giữa các chi nhánh",
+    "status": "completed",
+    "notes": "Điều chuyển theo yêu cầu của ban giám đốc",
+    "createdBy": "admin",
+    "createdAt": "2025-01-25T10:00:00Z",
+    "updatedAt": "2025-01-25T10:00:00Z"
+  },
+  {
+    "id": "txn_nhap_002",
+    "type": "nhapkho",
+    "code": "NK-2025-002",
+    "warehouseId": "wh_kho_hcm",
+    "warehouseName": "Kho TP.HCM",
+    "supplier": "Công ty TNHH TechMart",
+    "supplierCode": "SUP-002",
+    "date": "2025-02-01T11:00:00Z",
+    "items": [
+      {
+        "sku": "RAM-KIN-001",
+        "name": "RAM Kingston 8GB DDR4",
+        "quantity": 80,
+        "unitPrice": 650000,
+        "totalPrice": 52000000,
+        "batch": "BATCH-2025-006",
+        "expiryDate": "2026-02-01T00:00:00Z"
+      },
+      {
+        "sku": "SSD-SAM-001",
+        "name": "SSD Samsung 970 EVO 500GB",
+        "quantity": 40,
+        "unitPrice": 1800000,
+        "totalPrice": 72000000,
+        "batch": "BATCH-2025-007",
+        "expiryDate": "2026-02-01T00:00:00Z"
+      },
+      {
+        "sku": "HDD-SEA-001",
+        "name": "Ổ cứng Seagate 1TB",
+        "quantity": 60,
+        "unitPrice": 900000,
+        "totalPrice": 54000000,
+        "batch": "BATCH-2025-008",
+        "expiryDate": "2026-02-01T00:00:00Z"
+      }
+    ],
+    "totalAmount": 178000000,
+    "tax": 17800000,
+    "discount": 3000000,
+    "finalAmount": 192800000,
+    "paymentMethod": "cash",
+    "paymentStatus": "paid",
+    "status": "completed",
+    "notes": "Nhập hàng bổ sung kho TP.HCM",
+    "createdBy": "thukho",
+    "createdAt": "2025-02-01T11:00:00Z",
+    "updatedAt": "2025-02-01T11:00:00Z"
+  },
+  {
+    "id": "txn_xuat_002",
+    "type": "xuatkho",
+    "code": "XK-2025-002",
+    "warehouseId": "wh_kho_da",
+    "warehouseName": "Kho Đà Nẵng",
+    "customer": "Trường Đại học Công nghệ",
+    "customerCode": "CUS-002",
+    "date": "2025-02-05T15:30:00Z",
+    "items": [
+      {
+        "sku": "LAP-DELL-001",
+        "name": "Laptop Dell Inspiron 15",
+        "quantity": 15,
+        "unitPrice": 15990000,
+        "totalPrice": 239850000,
+        "batch": "BATCH-2025-001"
+      },
+      {
+        "sku": "MON-LG-001",
+        "name": "Màn hình LG 24 inch",
+        "quantity": 30,
+        "unitPrice": 3290000,
+        "totalPrice": 98700000,
+        "batch": "BATCH-2025-002"
+      }
+    ],
+    "totalAmount": 338550000,
+    "tax": 33855000,
+    "discount": 5000000,
+    "finalAmount": 367405000,
+    "paymentMethod": "credit",
+    "paymentStatus": "pending",
+    "status": "completed",
+    "notes": "Xuất hàng theo gói thầu giáo dục",
+    "createdBy": "thukho",
+    "createdAt": "2025-02-05T15:30:00Z",
+    "updatedAt": "2025-02-05T15:30:00Z"
+  }
+]
