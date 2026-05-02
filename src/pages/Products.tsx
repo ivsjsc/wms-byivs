@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload } from 'lucide-react';
+import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload, Camera } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { ImportDialog } from '../components/ImportDialog';
+import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, orderBy, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
 import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
@@ -31,12 +32,13 @@ const defaultProduct: Omit<Product, 'sku'> = {
 
 export default function HangHoa() {
   const { currentOrgId, user } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [rows, setRows] = useState<Product[]>([]);
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showOcr, setShowOcr] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
 
   useEffect(() => {
@@ -44,52 +46,14 @@ export default function HangHoa() {
       console.log('Products: currentOrgId is not available yet.');
       return;
     }
-    console.log('Products: Setting up listener for org:', currentOrgId);
-    const productsCollectionRef = collection(db, 'organizations', currentOrgId, 'products');
-    console.log('Products: Querying collection:', productsCollectionRef.path);
-    const q = query(productsCollectionRef, orderBy('sku'));
-    
-    // Also try a direct get to verify data exists
-    getDocs(q).then(snap => {
-      console.log('Products: Direct query result size:', snap.size);
-      snap.forEach(doc => {
-        console.log('Products: Direct doc:', doc.id, doc.data());
-      });
-    });
-    
-    // Force refresh from server
-    const unsub = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
-      console.log('Products: Snapshot received, size:', snap.size, 'from cache:', snap.metadata.fromCache);
+    const colRef = collection(db, 'organizations', currentOrgId, 'products');
+    const unsub = onSnapshot(query(colRef), (snap) => {
       const list: Product[] = [];
-      snap.forEach((d) => {
-        const data = d.data();
-        console.log('Products: Doc:', d.id, data);
-        list.push({ sku: d.id, ...(data as any) });
-      });
-      console.log('Products: Setting rows to:', list.length);
+      snap.forEach((d) => list.push({ sku: d.id, ...(d.data() as any) }));
+      list.sort((a, b) => a.sku.localeCompare(b.sku));
       setRows(list);
-      
-      // If still empty but we know data exists, force refresh
-      if (snap.size === 0 && snap.metadata.fromCache) {
-        console.log('Products: Cache empty, forcing refresh...');
-        setTimeout(() => {
-          getDocs(q).then(refreshSnap => {
-            console.log('Products: Refresh result size:', refreshSnap.size);
-            if (refreshSnap.size > 0) {
-              const refreshList: Product[] = [];
-              refreshSnap.forEach(doc => {
-                refreshList.push({ sku: doc.id, ...(doc.data() as any) });
-              });
-              setRows(refreshList);
-            }
-          });
-        }, 1000);
-      }
     }, (err) => {
-      console.error('Products snapshot error:', err);
-      console.error('Error details:', err.code, err.message);
-      console.error('User auth:', user);
-      console.error('Current org:', currentOrgId);
+      console.error('Products snapshot error:', err.code, err.message);
     });
     return () => unsub();
   }, [currentOrgId]);
@@ -134,6 +98,9 @@ export default function HangHoa() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => setShowOcr(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-sm font-medium">
+            <Camera className="h-4 w-4" /> <span className="hidden sm:inline">{lang === 'vi' ? 'Chụp ảnh nhập' : 'Scan Image'}</span><span className="sm:hidden">OCR</span>
+          </button>
           <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
             <Upload className="h-4 w-4" /> <span className="hidden sm:inline">{t('product.importCsv')}</span><span className="sm:hidden">CSV</span>
           </button>
@@ -166,6 +133,40 @@ export default function HangHoa() {
       {selected && (
         <ProductDrawer orgId={currentOrgId} userId={user?.uid} product={selected} onClose={() => setSelected(null)} />
       )}
+
+      {/* OCR Import Dialog */}
+      <OcrImportDialog
+        open={showOcr}
+        onClose={() => setShowOcr(false)}
+        onImport={async (ocrRows: OcrRow[]) => {
+          if (!currentOrgId) throw new Error('Chưa chọn tổ chức.');
+          let count = 0;
+          for (const r of ocrRows) {
+            if (!r.sku) continue;
+            await setDoc(doc(db, 'organizations', currentOrgId, 'products', r.sku), {
+              name: r.name ?? '',
+              barcode: r.barcode ?? '',
+              unit: r.unit ?? 'Cái',
+              category: r.category ?? '',
+              cost: Number(r.cost) || 0,
+              price: Number(r.price) || 0,
+              qty: Number(r.qty) || 0,
+              status: 'active',
+              updatedAt: serverTimestamp(),
+            }, { merge: true });
+            count++;
+          }
+          if (count > 0 && user) {
+            writeAuditLog(currentOrgId, user.uid, {
+              action: 'IMPORT_PRODUCTS',
+              detail: `Import ${count} sản phẩm từ OCR (ảnh chụp)`,
+              collectionName: 'products',
+              meta: { count, source: 'ocr' },
+            });
+          }
+          return count;
+        }}
+      />
 
       {/* Import Dialog */}
       {showImport && (
