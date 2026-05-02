@@ -46,7 +46,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         }
         if (e.key.toLowerCase() === 'r') { e.preventDefault(); nav('/bao-cao'); return; }
         if (e.key.toLowerCase() === 'a') { e.preventDefault(); nav('/quan-tri'); return; }
-        if (e.key.toLowerCase() === 'h') { e.preventDefault(); nav('/huong-dan'); return; }
+        if (e.key.toLowerCase() === 'h') { e.preventDefault(); nav('/help'); return; }
         return;
       }
 
@@ -147,7 +147,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: ['Alt', '9'], label_vi: 'Logistic', label_en: 'Logistics', category: 'navigation' },
   { keys: ['Alt', 'R'], label_vi: 'Báo cáo', label_en: 'Reports', category: 'navigation' },
   { keys: ['Alt', 'A'], label_vi: 'Quản trị', label_en: 'Admin', category: 'navigation' },
-  { keys: ['Alt', 'H'], label_vi: 'Hướng dẫn sử dụng', label_en: 'User Guide', category: 'navigation' },
+  { keys: ['Alt', 'H'], label_vi: 'Trợ giúp', label_en: 'Help', category: 'navigation' },
 
   // In-app actions (contextual)
   { keys: ['↑', '↓'], label_vi: 'Di chuyển trong danh sách', label_en: 'Move in list', category: 'actions' },
