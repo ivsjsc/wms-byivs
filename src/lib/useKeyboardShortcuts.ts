@@ -32,8 +32,8 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
       // ── Don't handle non-ctrl shortcuts if user is typing ──
       if (isInput) return;
 
-      // ── Navigation shortcuts: Alt + number ──
-      if (e.altKey && !ctrl && !e.shiftKey) {
+      // ── Navigation shortcuts: Ctrl + Alt + number ──
+      if (e.altKey && ctrl && !e.shiftKey) {
         const num = parseInt(e.key, 10);
         const routes = [
           '/dashboard', '/hang-hoa', '/ton-kho', '/nhap-kho', '/xuat-kho',
@@ -44,9 +44,15 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
           nav(routes[num - 1]);
           return;
         }
+      }
+
+      // ── Alt shortcuts for other navigation ──
+      if (e.altKey && !ctrl && !e.shiftKey) {
         if (e.key.toLowerCase() === 'r') { e.preventDefault(); nav('/bao-cao'); return; }
         if (e.key.toLowerCase() === 'a') { e.preventDefault(); nav('/quan-tri'); return; }
         if (e.key.toLowerCase() === 'h') { e.preventDefault(); nav('/help'); return; }
+        if (e.key.toLowerCase() === 't') { e.preventDefault(); handlers.toggleTheme(); return; }
+        if (e.key.toLowerCase() === 'l') { e.preventDefault(); handlers.toggleLang(); return; }
         return;
       }
 
@@ -82,22 +88,9 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
           case 'h':
             // Don't override browser history
             return;
-          case 'j':
-            e.preventDefault();
-            handlers.toggleTheme();
-            return;
           case 'l':
             // Ctrl+L is address bar in browser, skip
             return;
-        }
-        // Ctrl+Shift shortcuts
-        if (e.shiftKey) {
-          switch (e.key.toLowerCase()) {
-            case 'l':
-              e.preventDefault();
-              handlers.toggleLang();
-              return;
-          }
         }
       }
 
@@ -131,20 +124,20 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: ['Ctrl', 'K'], label_vi: 'Mở tìm kiếm nhanh', label_en: 'Open quick search', category: 'general' },
   { keys: ['?'], label_vi: 'Hiển thị phím tắt', label_en: 'Show keyboard shortcuts', category: 'general' },
   { keys: ['Ctrl', '/'], label_vi: 'Hiển thị phím tắt', label_en: 'Show keyboard shortcuts', category: 'general' },
-  { keys: ['Ctrl', 'J'], label_vi: 'Chuyển đổi sáng/tối', label_en: 'Toggle light/dark theme', category: 'general' },
-  { keys: ['Ctrl', 'Shift', 'L'], label_vi: 'Chuyển ngôn ngữ VI/EN', label_en: 'Toggle language VI/EN', category: 'general' },
+  { keys: ['Alt', 'T'], label_vi: 'Chuyển đổi sáng/tối', label_en: 'Toggle light/dark theme', category: 'general' },
+  { keys: ['Alt', 'L'], label_vi: 'Chuyển ngôn ngữ VI/EN', label_en: 'Toggle language VI/EN', category: 'general' },
   { keys: ['Esc'], label_vi: 'Đóng popup / drawer', label_en: 'Close popup / drawer', category: 'general' },
 
   // Navigation
-  { keys: ['Alt', '1'], label_vi: 'Tổng quan (Dashboard)', label_en: 'Dashboard', category: 'navigation' },
-  { keys: ['Alt', '2'], label_vi: 'Hàng hoá', label_en: 'Products', category: 'navigation' },
-  { keys: ['Alt', '3'], label_vi: 'Tồn kho', label_en: 'Inventory', category: 'navigation' },
-  { keys: ['Alt', '4'], label_vi: 'Nhập kho', label_en: 'Inbound', category: 'navigation' },
-  { keys: ['Alt', '5'], label_vi: 'Xuất kho', label_en: 'Outbound', category: 'navigation' },
-  { keys: ['Alt', '6'], label_vi: 'Điều chuyển', label_en: 'Transfer', category: 'navigation' },
-  { keys: ['Alt', '7'], label_vi: 'Kiểm kê', label_en: 'Stocktake', category: 'navigation' },
-  { keys: ['Alt', '8'], label_vi: 'Đơn hàng', label_en: 'Orders', category: 'navigation' },
-  { keys: ['Alt', '9'], label_vi: 'Logistic', label_en: 'Logistics', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '1'], label_vi: 'Tổng quan (Dashboard)', label_en: 'Dashboard', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '2'], label_vi: 'Hàng hoá', label_en: 'Products', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '3'], label_vi: 'Tồn kho', label_en: 'Inventory', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '4'], label_vi: 'Nhập kho', label_en: 'Inbound', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '5'], label_vi: 'Xuất kho', label_en: 'Outbound', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '6'], label_vi: 'Điều chuyển', label_en: 'Transfer', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '7'], label_vi: 'Kiểm kê', label_en: 'Stocktake', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '8'], label_vi: 'Đơn hàng', label_en: 'Orders', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '9'], label_vi: 'Logistic', label_en: 'Logistics', category: 'navigation' },
   { keys: ['Alt', 'R'], label_vi: 'Báo cáo', label_en: 'Reports', category: 'navigation' },
   { keys: ['Alt', 'A'], label_vi: 'Quản trị', label_en: 'Admin', category: 'navigation' },
   { keys: ['Alt', 'H'], label_vi: 'Trợ giúp', label_en: 'Help', category: 'navigation' },
