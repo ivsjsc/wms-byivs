@@ -512,9 +512,9 @@ export default function Help() {
           <div>
             <h3 className="font-medium mb-2">{lang === 'vi' ? 'Liên hệ' : 'Contact'}</h3>
             <div className="space-y-1 text-xs text-foreground/80">
-              <p>📧 Email: support@ivs.vn</p>
-              <p>📞 Hotline: 1900-1234</p>
-              <p>💬 Zalo: 0909-123-456</p>
+              <p>📧 Email: support@ivsacademy.edu.vn</p>
+              <p>🌐 Website: ivsacademy.edu.vn</p>
+              <p>💬 Zalo: zalo.me/nmt5555789</p>
             </div>
           </div>
           <div>
