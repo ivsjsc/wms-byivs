@@ -9,16 +9,17 @@ import Login from './pages/Login';
 
 // Lazy-load all protected routes for code splitting
 const Dashboard = lazy(() => import('./pages/Dashboard'));
-const HangHoa = lazy(() => import('./pages/HangHoa'));
-const TonKho = lazy(() => import('./pages/TonKho'));
-const NhapKho = lazy(() => import('./pages/NhapKho'));
-const XuatKho = lazy(() => import('./pages/XuatKho'));
-const DieuChuyen = lazy(() => import('./pages/DieuChuyen'));
-const KiemKe = lazy(() => import('./pages/KiemKe'));
-const DonHang = lazy(() => import('./pages/DonHang'));
+const Products = lazy(() => import('./pages/Products'));
+const Inventory = lazy(() => import('./pages/Inventory'));
+const Inbound = lazy(() => import('./pages/Inbound'));
+const Outbound = lazy(() => import('./pages/Outbound'));
+const Transfer = lazy(() => import('./pages/Transfer'));
+const Stocktake = lazy(() => import('./pages/Stocktake'));
+const Orders = lazy(() => import('./pages/Orders'));
 const Logistic = lazy(() => import('./pages/Logistic'));
-const BaoCao = lazy(() => import('./pages/BaoCao'));
-const QuanTri = lazy(() => import('./pages/QuanTri'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Admin = lazy(() => import('./pages/Admin'));
+const Help = lazy(() => import('./pages/Help'));
 
 function PageLoader() {
   return (
@@ -47,16 +48,17 @@ export default function App() {
             >
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
-              <Route path="hang-hoa" element={<HangHoa />} />
-              <Route path="ton-kho" element={<TonKho />} />
-              <Route path="nhap-kho" element={<NhapKho />} />
-              <Route path="xuat-kho" element={<XuatKho />} />
-              <Route path="dieu-chuyen" element={<DieuChuyen />} />
-              <Route path="kiem-ke" element={<KiemKe />} />
-              <Route path="don-hang" element={<DonHang />} />
+              <Route path="hang-hoa" element={<Products />} />
+              <Route path="ton-kho" element={<Inventory />} />
+              <Route path="nhap-kho" element={<Inbound />} />
+              <Route path="xuat-kho" element={<Outbound />} />
+              <Route path="dieu-chuyen" element={<Transfer />} />
+              <Route path="kiem-ke" element={<Stocktake />} />
+              <Route path="don-hang" element={<Orders />} />
               <Route path="logistic" element={<Logistic />} />
-              <Route path="bao-cao" element={<BaoCao />} />
-              <Route path="quan-tri" element={<Protected allow={['owner', 'admin']}><QuanTri /></Protected>} />
+              <Route path="bao-cao" element={<Reports />} />
+              <Route path="quan-tri" element={<Protected allow={['owner', 'admin']}><Admin /></Protected>} />
+              <Route path="help" element={<Help />} />
 
               {/* Legacy redirects */}
               <Route path="inventory" element={<Navigate to="/ton-kho" replace />} />
