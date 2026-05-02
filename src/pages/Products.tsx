@@ -4,7 +4,7 @@ import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { ImportDialog } from '../components/ImportDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, orderBy, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
 import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
@@ -40,13 +40,57 @@ export default function HangHoa() {
   const [catFilter, setCatFilter] = useState('all');
 
   useEffect(() => {
-    if (!currentOrgId) return;
-    const q = query(collection(db, 'organizations', currentOrgId, 'products'), orderBy('sku'));
-    const unsub = onSnapshot(q, (snap) => {
+    if (!currentOrgId) {
+      console.log('Products: currentOrgId is not available yet.');
+      return;
+    }
+    console.log('Products: Setting up listener for org:', currentOrgId);
+    const productsCollectionRef = collection(db, 'organizations', currentOrgId, 'products');
+    console.log('Products: Querying collection:', productsCollectionRef.path);
+    const q = query(productsCollectionRef, orderBy('sku'));
+    
+    // Also try a direct get to verify data exists
+    getDocs(q).then(snap => {
+      console.log('Products: Direct query result size:', snap.size);
+      snap.forEach(doc => {
+        console.log('Products: Direct doc:', doc.id, doc.data());
+      });
+    });
+    
+    // Force refresh from server
+    const unsub = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+      console.log('Products: Snapshot received, size:', snap.size, 'from cache:', snap.metadata.fromCache);
       const list: Product[] = [];
-      snap.forEach((d) => list.push({ sku: d.id, ...(d.data() as any) }));
+      snap.forEach((d) => {
+        const data = d.data();
+        console.log('Products: Doc:', d.id, data);
+        list.push({ sku: d.id, ...(data as any) });
+      });
+      console.log('Products: Setting rows to:', list.length);
       setRows(list);
-    }, (err) => console.error('products snapshot', err));
+      
+      // If still empty but we know data exists, force refresh
+      if (snap.size === 0 && snap.metadata.fromCache) {
+        console.log('Products: Cache empty, forcing refresh...');
+        setTimeout(() => {
+          getDocs(q).then(refreshSnap => {
+            console.log('Products: Refresh result size:', refreshSnap.size);
+            if (refreshSnap.size > 0) {
+              const refreshList: Product[] = [];
+              refreshSnap.forEach(doc => {
+                refreshList.push({ sku: doc.id, ...(doc.data() as any) });
+              });
+              setRows(refreshList);
+            }
+          });
+        }, 1000);
+      }
+    }, (err) => {
+      console.error('Products snapshot error:', err);
+      console.error('Error details:', err.code, err.message);
+      console.error('User auth:', user);
+      console.error('Current org:', currentOrgId);
+    });
     return () => unsub();
   }, [currentOrgId]);
 
@@ -131,11 +175,18 @@ export default function HangHoa() {
           expectedColumns={['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán']}
           onDownloadTemplate={() => downloadTemplate('mau-hang-hoa.csv', ['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán'], [['SP-001', 'Sản phẩm mẫu', '8901234567890', 'Cái', 'Điện tử', '100000', '150000']])}
           onImport={async (rows) => {
+            console.log('Import rows:', rows);
             if (!currentOrgId) throw new Error('Chưa chọn tổ chức.');
             let count = 0;
             for (const row of rows) {
+              console.log('Processing row:', row);
               const mapped = normalizeHeaders(row, PRODUCT_ALIASES);
-              if (!mapped.sku) continue;
+              console.log('Mapped:', mapped);
+              if (!mapped.sku) {
+                console.warn('Skipping row without SKU:', row);
+                continue;
+              }
+              console.log('Import: Writing to path:', `organizations/${currentOrgId}/products/${mapped.sku}`);
               await setDoc(doc(db, 'organizations', currentOrgId, 'products', mapped.sku), {
                 name: mapped.name ?? '',
                 barcode: mapped.barcode ?? '',
@@ -148,7 +199,9 @@ export default function HangHoa() {
                 updatedAt: serverTimestamp(),
               }, { merge: true });
               count++;
+              console.log(`Imported ${count}: ${mapped.sku}`);
             }
+            console.log(`Total imported: ${count}`);
             if (count > 0 && user) {
               writeAuditLog(currentOrgId, user.uid, {
                 action: 'IMPORT_PRODUCTS',
