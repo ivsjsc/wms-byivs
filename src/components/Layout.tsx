@@ -226,7 +226,7 @@ export default function Layout() {
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-auto pb-20 lg:pb-0">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden pb-20 lg:pb-0">
           <Outlet />
         </div>
 

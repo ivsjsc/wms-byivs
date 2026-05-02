@@ -78,7 +78,7 @@ export default function TonKho() {
   ];
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="page-container space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">{t('inventory.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('inventory.subtitle')} <kbd className="hidden md:inline bg-muted px-1.5 py-0.5 rounded text-[10px]">Ctrl+K</kbd></p>

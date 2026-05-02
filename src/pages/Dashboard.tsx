@@ -161,7 +161,7 @@ export default function Dashboard() {
   const isEmpty = txns.length === 0 && inventory.length === 0 && orders.length === 0;
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="page-container space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t('dash.title')}</h1>

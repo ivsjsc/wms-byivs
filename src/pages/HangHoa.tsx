@@ -81,7 +81,7 @@ export default function HangHoa() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="page-container space-y-4">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t('product.title')}</h1>

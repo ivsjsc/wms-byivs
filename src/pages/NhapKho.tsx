@@ -78,7 +78,7 @@ export default function NhapKho() {
 
   if (savedId) {
     return (
-      <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-4">
+      <div className="page-container max-w-3xl mx-auto space-y-4">
         <div className="bg-success/10 border border-success/30 text-success rounded-lg p-4 flex items-center gap-3 no-print">
           <Check className="h-5 w-5" /> Đã lưu phiếu nhập #{savedId.slice(-8).toUpperCase()}
         </div>
@@ -96,7 +96,7 @@ export default function NhapKho() {
   }
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+    <div className="page-container max-w-5xl mx-auto space-y-5">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">{t('inbound.title')}</h1>
         <p className="text-sm text-muted-foreground">3 steps: info → items → confirm</p>

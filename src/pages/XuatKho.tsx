@@ -59,7 +59,7 @@ export default function XuatKho() {
 
   if (savedId) {
     return (
-      <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-4">
+      <div className="page-container max-w-3xl mx-auto space-y-4">
         <div className="bg-success/10 border border-success/30 text-success rounded-lg p-4 flex items-center gap-3 no-print">
           <Check className="h-5 w-5" /> Đã lưu phiếu xuất #{savedId.slice(-8).toUpperCase()}
         </div>
@@ -83,7 +83,7 @@ export default function XuatKho() {
   }
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+    <div className="page-container max-w-5xl mx-auto space-y-5">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">{t('outbound.title')}</h1>
         <p className="text-sm text-muted-foreground">FIFO/FEFO hoặc chỉ định serial. Chặn xuất âm.</p>
