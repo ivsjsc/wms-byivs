@@ -7,6 +7,7 @@ import { ArrowLeftRight, Plus, X } from 'lucide-react';
 import { formatDateTimeVN } from '../lib/format';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { useWarehouses } from '../lib/useWarehouses';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface Transfer {
   id: string;
@@ -41,13 +42,20 @@ export default function DieuChuyen() {
     if (!currentOrgId) return;
     setBusy(true);
     try {
-      await addDoc(collection(db, 'organizations', currentOrgId, 'transfers'), {
+      const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transfers'), {
         orgId: currentOrgId,
         ...form,
         status: 'IN_TRANSIT',
         createdBy: user?.uid,
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
+      });
+      writeAuditLog(currentOrgId, user!.uid, {
+        action: 'CREATE_TRANSFER',
+        detail: `Tạo phiếu chuyển kho #${ref.id.slice(-8).toUpperCase()}: ${form.fromWarehouse} → ${form.toWarehouse}`,
+        collectionName: 'transfers',
+        docId: ref.id,
+        meta: { from: form.fromWarehouse, to: form.toWarehouse },
       });
       setOpen(false);
       setForm({ fromWarehouse: '', toWarehouse: '', note: '' });

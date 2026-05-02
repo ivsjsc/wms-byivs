@@ -6,6 +6,7 @@ import { useLang } from '../contexts/LangContext';
 import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus, X, Save, Loader2, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface OrderItem { sku: string; name: string; qty: number; price: number }
 
@@ -104,7 +105,7 @@ export default function DonHang() {
       <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 320px)" onRowClick={(r) => setDetail(r)} emptyText="Chưa có đơn hàng." />
 
       {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} onClose={() => setShowCreate(false)} />}
-      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} onClose={() => setDetail(null)} />}
+      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} />}
     </div>
   );
 }
@@ -121,7 +122,7 @@ function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; u
     if (!orgId || !form.customer) return;
     setBusy(true);
     try {
-      await addDoc(collection(db, 'organizations', orgId, 'orders'), {
+      const ref = await addDoc(collection(db, 'organizations', orgId, 'orders'), {
         orgId,
         ...form,
         items: items.filter((it) => it.sku),
@@ -131,6 +132,15 @@ function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; u
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
       });
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'CREATE_ORDER',
+          detail: `Tạo đơn hàng #${ref.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${items.filter((it) => it.sku).length} dòng`,
+          collectionName: 'orders',
+          docId: ref.id,
+          meta: { customer: form.customer, source: form.source, total },
+        });
+      }
       onClose();
     } catch (e) {
       console.error(e);
@@ -191,16 +201,26 @@ function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; u
 }
 
 /* ---- Detail drawer ---- */
-function OrderDetailDrawer({ order, orgId, onClose }: { order: Order; orgId: string | null; onClose: () => void }) {
+function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; orgId: string | null; userId?: string; onClose: () => void }) {
   const [status, setStatus] = useState(order.status ?? 'NEW');
   const [busy, setBusy] = useState(false);
 
   const updateStatus = async (newStatus: string) => {
     if (!orgId) return;
+    const oldStatus = status;
     setBusy(true);
     try {
       await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { status: newStatus, updatedAt: serverTimestamp() });
       setStatus(newStatus);
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'UPDATE_ORDER_STATUS',
+          detail: `Đơn #${order.id.slice(-8).toUpperCase()}: ${statusLabel[oldStatus] ?? oldStatus} → ${statusLabel[newStatus] ?? newStatus}`,
+          collectionName: 'orders',
+          docId: order.id,
+          meta: { oldStatus, newStatus },
+        });
+      }
     } catch (e) {
       console.error(e);
       alert('Cập nhật trạng thái thất bại.');

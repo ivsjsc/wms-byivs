@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { Camera, Check, X, AlertTriangle, ScanLine, Keyboard } from 'lucide-react';
 import { formatNumberVN } from '../lib/format';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface Scan { code: string; ts: number; ok: boolean }
 
@@ -86,13 +87,20 @@ export default function KiemKe() {
   const finish = async () => {
     if (!currentOrgId) return;
     try {
-      await addDoc(collection(db, 'organizations', currentOrgId, 'stocktakes'), {
+      const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'stocktakes'), {
         orgId: currentOrgId,
         zone,
         target,
         scans,
         createdBy: user?.uid,
         createdAt: serverTimestamp(),
+      });
+      writeAuditLog(currentOrgId, user!.uid, {
+        action: 'FINISH_STOCKTAKE',
+        detail: `Hoàn tất kiểm kê zone ${zone} — ${scans.length}/${target} scans`,
+        collectionName: 'stocktakes',
+        docId: ref.id,
+        meta: { zone, target, scanned: scans.length, okCount: scans.filter((s) => s.ok).length },
       });
       alert('Đã lưu phiên kiểm kê.');
       setScans([]);

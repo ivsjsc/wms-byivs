@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import {
   addDoc,
   collection,
@@ -33,8 +33,16 @@ import {
   Hash,
   Globe,
   Clock,
+  Database,
+  Download,
+  Upload,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import { formatDateVN, formatDateTimeVN } from '../lib/format';
+import { writeAuditLog } from '../lib/auditLog';
+import { exportOrgData, importOrgData, downloadBackupJSON, readBackupJSON } from '../lib/backup';
 
 /* ---------- types ---------- */
 interface SubAccount {
@@ -102,8 +110,8 @@ const warehouseTypes = [
 
 /* ========== Main Component ========== */
 export default function QuanTri() {
-  const { currentOrgId, role } = useAuth();
-  const [tab, setTab] = useState<'users' | 'warehouses' | 'logs'>('users');
+  const { currentOrgId, role, user } = useAuth();
+  const [tab, setTab] = useState<'users' | 'warehouses' | 'logs' | 'backup'>('users');
 
   if (role !== 'owner' && role !== 'admin') {
     return (
@@ -131,6 +139,7 @@ export default function QuanTri() {
         {([
           { k: 'users', label: 'Người dùng', Icon: Users },
           { k: 'warehouses', label: 'Kho & Công ty', Icon: Building2 },
+          { k: 'backup', label: 'Sao lưu', Icon: Database },
           { k: 'logs', label: 'Nhật ký', Icon: FileText },
         ] as const).map(({ k, label, Icon }) => (
           <button
@@ -147,15 +156,16 @@ export default function QuanTri() {
         ))}
       </div>
 
-      {tab === 'users' && <TabUsers orgId={currentOrgId} />}
-      {tab === 'warehouses' && <TabWarehouses orgId={currentOrgId} isOwner={role === 'owner'} />}
+      {tab === 'users' && <TabUsers orgId={currentOrgId} userId={user?.uid} />}
+      {tab === 'warehouses' && <TabWarehouses orgId={currentOrgId} isOwner={role === 'owner'} userId={user?.uid} />}
+      {tab === 'backup' && <TabBackup orgId={currentOrgId} userId={user?.uid} />}
       {tab === 'logs' && <TabLogs orgId={currentOrgId} />}
     </div>
   );
 }
 
 /* ========== Tab: Người dùng ========== */
-function TabUsers({ orgId }: { orgId: string | null }) {
+function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) {
   const [subs, setSubs] = useState<SubAccount[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', role: 'thukho' as Role, warehouseAccess: '' });
@@ -184,6 +194,15 @@ function TabUsers({ orgId }: { orgId: string | null }) {
       });
       setOpen(false);
       setForm({ username: '', password: '', role: 'thukho', warehouseAccess: '' });
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'CREATE_SUB_ACCOUNT',
+          detail: `Tạo tài khoản nội bộ: ${form.username} (${roleLabels[form.role]})`,
+          collectionName: 'subAccounts',
+          docId: form.username.toLowerCase(),
+          meta: { username: form.username, role: form.role },
+        });
+      }
       alert('Đã tạo tài khoản nội bộ.');
     } catch (e: any) {
       console.error(e);
@@ -263,7 +282,7 @@ function TabUsers({ orgId }: { orgId: string | null }) {
 }
 
 /* ========== Tab: Kho & Công ty ========== */
-function TabWarehouses({ orgId, isOwner }: { orgId: string | null; isOwner: boolean }) {
+function TabWarehouses({ orgId, isOwner, userId }: { orgId: string | null; isOwner: boolean; userId?: string }) {
   const [section, setSection] = useState<'org' | 'wh'>('org');
 
   return (
@@ -283,14 +302,14 @@ function TabWarehouses({ orgId, isOwner }: { orgId: string | null; isOwner: bool
         </button>
       </div>
 
-      {section === 'org' && <OrgInfoSection orgId={orgId} isOwner={isOwner} />}
-      {section === 'wh' && <WarehouseSection orgId={orgId} />}
+      {section === 'org' && <OrgInfoSection orgId={orgId} isOwner={isOwner} userId={userId} />}
+      {section === 'wh' && <WarehouseSection orgId={orgId} userId={userId} />}
     </div>
   );
 }
 
 /* ----- Thông tin công ty ----- */
-function OrgInfoSection({ orgId, isOwner }: { orgId: string | null; isOwner: boolean }) {
+function OrgInfoSection({ orgId, isOwner, userId }: { orgId: string | null; isOwner: boolean; userId?: string }) {
   const [info, setInfo] = useState<OrgInfo>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -311,6 +330,14 @@ function OrgInfoSection({ orgId, isOwner }: { orgId: string | null; isOwner: boo
         ...info,
         updatedAt: serverTimestamp(),
       });
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'UPDATE_ORG_INFO',
+          detail: `Cập nhật thông tin tổ chức: ${info.name ?? orgId}`,
+          collectionName: 'organizations',
+          docId: orgId,
+        });
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (e) {
@@ -384,7 +411,7 @@ function OrgInfoSection({ orgId, isOwner }: { orgId: string | null; isOwner: boo
 }
 
 /* ----- Danh sách kho ----- */
-function WarehouseSection({ orgId }: { orgId: string | null }) {
+function WarehouseSection({ orgId, userId }: { orgId: string | null; userId?: string }) {
   const [whs, setWhs] = useState<WarehouseDoc[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -419,6 +446,7 @@ function WarehouseSection({ orgId }: { orgId: string | null }) {
       {showForm && (
         <WarehouseForm
           orgId={orgId}
+          userId={userId}
           onClose={() => setShowForm(false)}
         />
       )}
@@ -428,6 +456,7 @@ function WarehouseSection({ orgId }: { orgId: string | null }) {
           key={wh.id}
           wh={wh}
           orgId={orgId}
+          userId={userId}
           expanded={openId === wh.id}
           onToggle={() => setOpenId(openId === wh.id ? null : wh.id)}
         />
@@ -440,12 +469,14 @@ function WarehouseSection({ orgId }: { orgId: string | null }) {
 function WarehouseCard({
   wh,
   orgId,
+  userId,
   expanded,
   onToggle,
 }: {
   key?: string;
   wh: WarehouseDoc;
   orgId: string | null;
+  userId?: string;
   expanded: boolean;
   onToggle: () => void;
 }) {
@@ -475,6 +506,14 @@ function WarehouseCard({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'organizations', orgId, 'warehouses', wh.id));
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'DELETE_WAREHOUSE',
+          detail: `Xoá kho: ${wh.name} (${wh.code ?? wh.id})`,
+          collectionName: 'warehouses',
+          docId: wh.id,
+        });
+      }
     } catch (e) {
       console.error(e);
       alert('Xoá kho thất bại.');
@@ -485,7 +524,17 @@ function WarehouseCard({
 
   const toggleActive = async () => {
     if (!orgId) return;
-    await updateDoc(doc(db, 'organizations', orgId, 'warehouses', wh.id), { active: !(wh.active ?? true), updatedAt: serverTimestamp() });
+    const newActive = !(wh.active ?? true);
+    await updateDoc(doc(db, 'organizations', orgId, 'warehouses', wh.id), { active: newActive, updatedAt: serverTimestamp() });
+    if (userId) {
+      writeAuditLog(orgId, userId, {
+        action: 'TOGGLE_WAREHOUSE',
+        detail: `${newActive ? 'Kích hoạt' : 'Vô hiệu'} kho: ${wh.name} (${wh.code ?? wh.id})`,
+        collectionName: 'warehouses',
+        docId: wh.id,
+        meta: { active: newActive },
+      });
+    }
   };
 
   return (
@@ -514,7 +563,7 @@ function WarehouseCard({
       {expanded && (
         <div className="border-t border-border px-4 py-4 space-y-4">
           {editing ? (
-            <WarehouseForm orgId={orgId} wh={wh} onClose={() => setEditing(false)} />
+            <WarehouseForm orgId={orgId} userId={userId} wh={wh} onClose={() => setEditing(false)} />
           ) : (
             <>
               {/* Info grid */}
@@ -581,7 +630,7 @@ function WarehouseCard({
 }
 
 /* ----- Warehouse Form (create / edit) ----- */
-function WarehouseForm({ orgId, wh, onClose }: { orgId: string | null; wh?: WarehouseDoc; onClose: () => void }) {
+function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; userId?: string; wh?: WarehouseDoc; onClose: () => void }) {
   const [form, setForm] = useState({
     name: wh?.name ?? '',
     code: wh?.code ?? '',
@@ -613,11 +662,27 @@ function WarehouseForm({ orgId, wh, onClose }: { orgId: string | null; wh?: Ware
       };
       if (wh) {
         await updateDoc(doc(db, 'organizations', orgId, 'warehouses', wh.id), data);
+        if (userId) {
+          writeAuditLog(orgId, userId, {
+            action: 'UPDATE_WAREHOUSE',
+            detail: `Cập nhật kho: ${form.name} (${data.code})`,
+            collectionName: 'warehouses',
+            docId: wh.id,
+          });
+        }
       } else {
-        await addDoc(collection(db, 'organizations', orgId, 'warehouses'), {
+        const ref = await addDoc(collection(db, 'organizations', orgId, 'warehouses'), {
           ...data,
           createdAt: serverTimestamp(),
         });
+        if (userId) {
+          writeAuditLog(orgId, userId, {
+            action: 'CREATE_WAREHOUSE',
+            detail: `Tạo kho mới: ${form.name} (${data.code})`,
+            collectionName: 'warehouses',
+            docId: ref.id,
+          });
+        }
       }
       onClose();
     } catch (e) {
@@ -659,6 +724,164 @@ function WarehouseForm({ orgId, wh, onClose }: { orgId: string | null; wh?: Ware
         </button>
       </div>
     </form>
+  );
+}
+
+/* ========== Tab: Sao lưu / Khôi phục ========== */
+function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [confirmRestore, setConfirmRestore] = useState<{ file: File; data: any } | null>(null);
+  const [clearFirst, setClearFirst] = useState(false);
+
+  const handleExport = async () => {
+    if (!orgId) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const backup = await exportOrgData(orgId, (m) => setMsg(m));
+      downloadBackupJSON(backup);
+      const totalDocs = Object.values(backup.collections).reduce((s, arr) => s + (arr?.length ?? 0), 0);
+      setMsg(`Xuất thành công ${totalDocs} bản ghi.`);
+    } catch (e) {
+      console.error(e);
+      setMsg('Xuất dữ liệu thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    try {
+      const data = await readBackupJSON(file);
+      setConfirmRestore({ file, data });
+    } catch (err: any) {
+      alert(err?.message ?? 'Không đọc được file JSON.');
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!orgId || !userId || !confirmRestore) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const result = await importOrgData(orgId, userId, confirmRestore.data, { clearFirst }, (m) => setMsg(m));
+      setMsg(`Khôi phục thành công ${result.total} bản ghi.`);
+      setConfirmRestore(null);
+    } catch (e) {
+      console.error(e);
+      setMsg('Khôi phục dữ liệu thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLoadSample = async () => {
+    if (!orgId || !userId) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      setMsg('Đang tải file mẫu...');
+      const resp = await fetch('/sample-backup.json');
+      const data = await resp.json();
+      data.orgId = orgId; // Override orgId to current org
+      const result = await importOrgData(orgId, userId, data, { clearFirst: false }, (m) => setMsg(m));
+      setMsg(`Đã nhập ${result.total} bản ghi dữ liệu mẫu.`);
+    } catch (e) {
+      console.error(e);
+      setMsg('Nhập dữ liệu mẫu thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Export */}
+      <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+        <h3 className="font-semibold text-base inline-flex items-center gap-2">
+          <Download className="h-5 w-5 text-primary" /> Xuất / Sao lưu dữ liệu
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          Xuất toàn bộ dữ liệu tổ chức ra file JSON. Bao gồm: sản phẩm, kho, tồn kho, phiếu nhập/xuất, đơn hàng, điều chuyển, kiểm kê, nhật ký.
+        </p>
+        <button
+          onClick={handleExport}
+          disabled={busy}
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+        >
+          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang xuất...</> : <><Download className="h-4 w-4" /> Xuất file JSON</>}
+        </button>
+      </div>
+
+      {/* Import */}
+      <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+        <h3 className="font-semibold text-base inline-flex items-center gap-2">
+          <Upload className="h-5 w-5 text-warning" /> Nhập / Khôi phục dữ liệu
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          Khôi phục dữ liệu từ file JSON backup. Hỗ trợ merge (gộp) hoặc thay thế hoàn toàn.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm font-medium disabled:opacity-50"
+          >
+            <Upload className="h-4 w-4" /> Chọn file JSON
+          </button>
+          <input ref={fileRef} type="file" accept=".json" className="hidden" onChange={handleFileSelect} />
+          <button
+            onClick={handleLoadSample}
+            disabled={busy}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-primary/30 bg-primary/5 text-primary text-sm font-medium disabled:opacity-50"
+          >
+            <Database className="h-4 w-4" /> Nhập dữ liệu mẫu
+          </button>
+        </div>
+      </div>
+
+      {/* Confirm restore dialog */}
+      {confirmRestore && (
+        <div className="bg-warning/5 border border-warning/30 rounded-lg p-5 space-y-3">
+          <div className="flex items-center gap-2 text-warning font-semibold">
+            <AlertTriangle className="h-5 w-5" /> Xác nhận khôi phục
+          </div>
+          <div className="text-sm space-y-1">
+            <p>Org gốc: <b>{confirmRestore.data.orgId}</b></p>
+            <p>Ngày xuất: <b>{confirmRestore.data.exportedAt}</b></p>
+            <p>Collections: <b>{Object.keys(confirmRestore.data.collections).join(', ')}</b></p>
+            <p>Tổng bản ghi: <b>{Object.values(confirmRestore.data.collections as Record<string, any[]>).reduce((s: number, arr) => s + (arr?.length ?? 0), 0)}</b></p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={clearFirst} onChange={(e) => setClearFirst(e.target.checked)} className="rounded border-input" />
+            <span className="text-danger font-medium">Xoá dữ liệu cũ trước khi khôi phục</span>
+          </label>
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmRestore(null)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+            <button
+              onClick={handleRestore}
+              disabled={busy}
+              className="h-10 px-4 rounded-md bg-warning text-warning-foreground text-sm font-medium disabled:opacity-50"
+            >
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang khôi phục...</> : 'Khôi phục ngay'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Status message */}
+      {msg && (
+        <div className={`rounded-lg p-3 text-sm flex items-center gap-2 ${msg.includes('thất bại') ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'}`}>
+          {msg.includes('thất bại') ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+          {msg}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -710,7 +933,12 @@ function TabLogs({ orgId }: { orgId: string | null }) {
                   {log.createdAt?.toDate ? formatDateTimeVN(log.createdAt.toDate()) : '—'}
                 </td>
                 <td className="px-3 py-2">
-                  <span className="tag tag-muted">{log.action ?? '—'}</span>
+                  <span className={`tag ${
+                    (log.action ?? '').startsWith('CREATE') ? 'tag-success'
+                    : (log.action ?? '').startsWith('DELETE') ? 'tag-danger'
+                    : (log.action ?? '').startsWith('UPDATE') || (log.action ?? '').startsWith('TOGGLE') ? 'tag-warning'
+                    : 'tag-muted'
+                  }`}>{log.action ?? '—'}</span>
                 </td>
                 <td className="px-3 py-2 text-xs mono">{log.userId?.slice(-8) ?? '—'}</td>
                 <td className="px-3 py-2 text-xs text-muted-foreground truncate max-w-[300px]">{log.detail ?? '—'}</td>

@@ -8,6 +8,7 @@ import { addDoc, collection, deleteDoc, doc, onSnapshot, query, orderBy, setDoc,
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
 import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface Product {
   sku: string;
@@ -29,7 +30,7 @@ const defaultProduct: Omit<Product, 'sku'> = {
 };
 
 export default function HangHoa() {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
   const { t } = useLang();
   const [rows, setRows] = useState<Product[]>([]);
   const [filter, setFilter] = useState('');
@@ -114,12 +115,12 @@ export default function HangHoa() {
 
       {/* Create Drawer */}
       {showCreate && (
-        <ProductDrawer orgId={currentOrgId} onClose={() => setShowCreate(false)} />
+        <ProductDrawer orgId={currentOrgId} userId={user?.uid} onClose={() => setShowCreate(false)} />
       )}
 
       {/* Detail Drawer */}
       {selected && (
-        <ProductDrawer orgId={currentOrgId} product={selected} onClose={() => setSelected(null)} />
+        <ProductDrawer orgId={currentOrgId} userId={user?.uid} product={selected} onClose={() => setSelected(null)} />
       )}
 
       {/* Import Dialog */}
@@ -148,6 +149,14 @@ export default function HangHoa() {
               }, { merge: true });
               count++;
             }
+            if (count > 0 && user) {
+              writeAuditLog(currentOrgId, user.uid, {
+                action: 'IMPORT_PRODUCTS',
+                detail: `Import ${count} sản phẩm từ CSV`,
+                collectionName: 'products',
+                meta: { count },
+              });
+            }
             return count;
           }}
           onClose={() => setShowImport(false)}
@@ -157,7 +166,7 @@ export default function HangHoa() {
   );
 }
 
-function ProductDrawer({ orgId, product, onClose }: { orgId: string | null; product?: Product; onClose: () => void }) {
+function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | null; userId?: string; product?: Product; onClose: () => void }) {
   const isEdit = !!product;
   const [form, setForm] = useState({
     sku: product?.sku ?? '',
@@ -202,6 +211,16 @@ function ProductDrawer({ orgId, product, onClose }: { orgId: string | null; prod
           createdAt: serverTimestamp(),
         });
       }
+      if (orgId && userId) {
+        writeAuditLog(orgId, userId, {
+          action: isEdit ? 'UPDATE_PRODUCT' : 'CREATE_PRODUCT',
+          detail: isEdit
+            ? `Cập nhật sản phẩm ${form.sku}: ${form.name}`
+            : `Tạo sản phẩm mới ${form.sku}: ${form.name}`,
+          collectionName: 'products',
+          docId: form.sku,
+        });
+      }
       onClose();
     } catch (e) {
       console.error(e);
@@ -216,6 +235,14 @@ function ProductDrawer({ orgId, product, onClose }: { orgId: string | null; prod
     if (!confirm(`Xoá SKU "${product.sku}"?`)) return;
     try {
       await deleteDoc(doc(db, 'organizations', orgId, 'products', product.sku));
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'DELETE_PRODUCT',
+          detail: `Xoá sản phẩm ${product.sku}: ${product.name}`,
+          collectionName: 'products',
+          docId: product.sku,
+        });
+      }
       onClose();
     } catch (e) {
       console.error(e);

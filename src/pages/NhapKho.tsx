@@ -8,6 +8,7 @@ import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; }
 
@@ -60,6 +61,13 @@ export default function NhapKho() {
         date: new Date().toISOString(),
       });
       setSavedId(ref.id);
+      writeAuditLog(currentOrgId, user!.uid, {
+        action: 'CREATE_INBOUND',
+        detail: `Tạo phiếu nhập #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, NCC: ${info.supplier}, kho: ${info.warehouse}`,
+        collectionName: 'transactions',
+        docId: ref.id,
+        meta: { type: 'IN', itemCount: items.length, total, warehouse: info.warehouse, supplier: info.supplier },
+      });
     } catch (e) {
       console.error(e);
       alert('Lưu phiếu nhập thất bại. Kiểm tra mạng / quyền Firestore.');
