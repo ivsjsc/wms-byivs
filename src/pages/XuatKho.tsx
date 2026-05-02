@@ -8,6 +8,7 @@ import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport';
+import { writeAuditLog } from '../lib/auditLog';
 
 interface Item { sku: string; name: string; qty: number; price: number; serial?: string; }
 
@@ -41,6 +42,13 @@ export default function XuatKho() {
         date: new Date().toISOString(),
       });
       setSavedId(ref.id);
+      writeAuditLog(currentOrgId, user!.uid, {
+        action: 'CREATE_OUTBOUND',
+        detail: `Tạo phiếu xuất #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, KH: ${info.customer}, kho: ${info.warehouse}`,
+        collectionName: 'transactions',
+        docId: ref.id,
+        meta: { type: 'OUT', itemCount: items.length, total, warehouse: info.warehouse, customer: info.customer },
+      });
     } catch (e) {
       console.error(e);
       alert('Lưu phiếu xuất thất bại.');

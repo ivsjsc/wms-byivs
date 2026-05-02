@@ -1,0 +1,67 @@
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from './firebase';
+
+/**
+ * Centralized audit log writer.
+ * Every significant action in the app should call this.
+ * Firestore rule: isMember(orgId) && incoming().userId == uid()
+ */
+
+export type AuditAction =
+  // Transactions
+  | 'CREATE_INBOUND'
+  | 'CREATE_OUTBOUND'
+  // Products
+  | 'CREATE_PRODUCT'
+  | 'UPDATE_PRODUCT'
+  | 'DELETE_PRODUCT'
+  | 'IMPORT_PRODUCTS'
+  // Orders
+  | 'CREATE_ORDER'
+  | 'UPDATE_ORDER_STATUS'
+  // Transfers
+  | 'CREATE_TRANSFER'
+  // Stocktake
+  | 'FINISH_STOCKTAKE'
+  // Warehouses
+  | 'CREATE_WAREHOUSE'
+  | 'UPDATE_WAREHOUSE'
+  | 'DELETE_WAREHOUSE'
+  | 'TOGGLE_WAREHOUSE'
+  // Org
+  | 'UPDATE_ORG_INFO'
+  // Auth / Users
+  | 'CREATE_SUB_ACCOUNT'
+  // Seed
+  | 'SEED_DATA';
+
+export interface AuditEntry {
+  action: AuditAction;
+  /** Human-readable summary of what happened */
+  detail: string;
+  /** Which Firestore collection was affected */
+  collectionName?: string;
+  /** ID of the affected document */
+  docId?: string;
+  /** Any extra metadata (e.g. old status → new status) */
+  meta?: Record<string, unknown>;
+}
+
+/**
+ * Write an audit log entry. Fire-and-forget — never blocks the UI.
+ * Silently swallows errors so audit logging can't break business flows.
+ */
+export function writeAuditLog(
+  orgId: string,
+  userId: string,
+  entry: AuditEntry,
+): void {
+  addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
+    ...entry,
+    orgId,
+    userId,
+    createdAt: serverTimestamp(),
+  }).catch((err) => {
+    console.warn('[audit] write failed:', err);
+  });
+}
