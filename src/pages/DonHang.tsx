@@ -70,7 +70,7 @@ export default function DonHang() {
   ];
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="page-container space-y-4">
       <header className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2"><ShoppingCart className="h-6 w-6 text-primary" /> {t('order.title')}</h1>

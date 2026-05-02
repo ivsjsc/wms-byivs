@@ -204,10 +204,6 @@
 @media (max-width: 767px) {
   .btn-touch { min-height: 48px; }
 
-  /* Tighter spacing on mobile */
-  .p-4 { padding: 12px; }
-  .md\:p-6 { padding: 12px; }
-
   /* Smoother scrolling on iOS */
   .overflow-auto, .overflow-y-auto, .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
@@ -215,6 +211,18 @@
 
   /* Prevent text scaling on rotation */
   html { -webkit-text-size-adjust: 100%; }
+}
+
+/* Page container: fixed side margins on mobile */
+.page-container {
+  padding: 16px;
+  max-width: 100%;
+}
+@media (min-width: 768px) {
+  .page-container { padding: 24px; }
+}
+@media (max-width: 767px) {
+  .page-container { padding: 12px 16px; }
 }
 
 /* Safe area for bottom bar (notch devices) */

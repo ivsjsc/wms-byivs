@@ -19,6 +19,7 @@ const COLLECTIONS = [
   'orders',
   'transfers',
   'stocktakes',
+  'containers',
   'auditLogs',
   'subAccounts',
   'users',
@@ -165,6 +166,67 @@ export async function importOrgData(
   await addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
     action: 'RESTORE_BACKUP',
     detail: `Khôi phục dữ liệu từ bản sao lưu (${data.exportedAt}). Tổng: ${total} bản ghi.`,
+    orgId,
+    userId,
+    createdAt: serverTimestamp(),
+  });
+
+  return { total };
+}
+
+/** Collections that can be safely wiped (skip auth-linked + immutable audit logs) */
+const CLEARABLE_COLLECTIONS: CollectionName[] = [
+  'products',
+  'warehouses',
+  'inventory',
+  'transactions',
+  'orders',
+  'transfers',
+  'stocktakes',
+];
+
+/**
+ * Delete ALL business data from an organization.
+ * Preserves: users, subAccounts (auth-linked), auditLogs (immutable).
+ * Processes in batches of 400 to stay within Firestore limits.
+ */
+export async function clearAllData(
+  orgId: string,
+  userId: string,
+  onProgress?: (msg: string) => void,
+): Promise<{ total: number }> {
+  const log = onProgress ?? (() => {});
+  let total = 0;
+
+  for (const colName of CLEARABLE_COLLECTIONS) {
+    log(`Đang xoá ${colName}...`);
+    const snap = await getDocs(collection(db, 'organizations', orgId, colName));
+    if (snap.empty) {
+      log(`${colName}: trống`);
+      continue;
+    }
+
+    // Delete in batches of 400
+    let batch = writeBatch(db);
+    let batchCount = 0;
+    for (const d of snap.docs) {
+      batch.delete(d.ref);
+      batchCount++;
+      total++;
+      if (batchCount >= 400) {
+        await batch.commit();
+        batch = writeBatch(db);
+        batchCount = 0;
+      }
+    }
+    if (batchCount > 0) await batch.commit();
+    log(`${colName}: đã xoá ${snap.size} bản ghi`);
+  }
+
+  // Write audit log for the wipe
+  await addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
+    action: 'CLEAR_ALL_DATA',
+    detail: `Xoá toàn bộ dữ liệu (${total} bản ghi). Collections: ${CLEARABLE_COLLECTIONS.join(', ')}`,
     orgId,
     userId,
     createdAt: serverTimestamp(),

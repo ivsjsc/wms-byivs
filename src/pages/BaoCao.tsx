@@ -214,7 +214,7 @@ export default function BaoCao() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="page-container space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
           <BarChart3 className="h-6 w-6 text-primary" /> {t('report.title')}

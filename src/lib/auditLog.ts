@@ -21,6 +21,9 @@ export type AuditAction =
   | 'UPDATE_ORDER_STATUS'
   // Transfers
   | 'CREATE_TRANSFER'
+  // Containers (Logistics)
+  | 'CREATE_CONTAINER'
+  | 'UPDATE_CONTAINER_STATUS'
   // Stocktake
   | 'FINISH_STOCKTAKE'
   // Warehouses
