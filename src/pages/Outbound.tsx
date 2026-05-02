@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
@@ -41,6 +41,22 @@ export default function XuatKho() {
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
       });
+
+      // Update inventory: subtract qty for each item
+      for (const it of items) {
+        if (!it.sku) continue;
+        const invId = `${it.sku}-${info.warehouse}`;
+        const invRef = doc(db, 'organizations', currentOrgId, 'inventory', invId);
+        const invSnap = await getDoc(invRef);
+        if (invSnap.exists()) {
+          const existing = invSnap.data().qty ?? 0;
+          await setDoc(invRef, {
+            qty: Math.max(0, existing - it.qty),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        }
+      }
+
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_OUTBOUND',

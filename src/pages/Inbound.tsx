@@ -1,14 +1,15 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet } from 'lucide-react';
+import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet, Camera } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
+import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 
 interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; }
 
@@ -24,6 +25,7 @@ export default function NhapKho() {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [showOcr, setShowOcr] = useState(false);
 
   const importCSV = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -60,6 +62,26 @@ export default function NhapKho() {
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
       });
+
+      // Update inventory: add qty for each item
+      for (const it of items) {
+        if (!it.sku) continue;
+        const invId = `${it.sku}-${info.warehouse}`;
+        const invRef = doc(db, 'organizations', currentOrgId, 'inventory', invId);
+        const invSnap = await getDoc(invRef);
+        const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
+        await setDoc(invRef, {
+          sku: it.sku,
+          name: it.name,
+          warehouse: info.warehouse,
+          zone: invSnap.exists() ? invSnap.data().zone : 'A1',
+          qty: existing + it.qty,
+          lot: it.lot ?? (invSnap.exists() ? invSnap.data().lot : undefined),
+          reorderPoint: invSnap.exists() ? invSnap.data().reorderPoint : 10,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      }
+
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_INBOUND',
@@ -139,6 +161,9 @@ export default function NhapKho() {
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Danh sách hàng nhập</h2>
             <div className="flex gap-2">
+              <button onClick={() => setShowOcr(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-sm font-medium">
+                <Camera className="h-4 w-4" /> Chụp ảnh
+              </button>
               <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
                 <Upload className="h-4 w-4" /> Import CSV
               </button>
@@ -209,6 +234,19 @@ export default function NhapKho() {
           </div>
         </div>
       )}
+
+      {/* OCR Import Dialog */}
+      <OcrImportDialog
+        open={showOcr}
+        onClose={() => setShowOcr(false)}
+        onImport={async (ocrRows: OcrRow[]) => {
+          const imported: Item[] = ocrRows
+            .filter((r) => r.sku)
+            .map((r) => ({ sku: r.sku, name: r.name, qty: r.qty || 1, cost: r.cost || 0, lot: '' }));
+          setItems((prev) => [...prev, ...imported]);
+          return imported.length;
+        }}
+      />
     </div>
   );
 }

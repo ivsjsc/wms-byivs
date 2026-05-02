@@ -235,24 +235,29 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
     });
   }
 
-  // 6. Create inventory records
+  // 6. Create inventory records & track totals to update product qty
   log('Tạo dữ liệu tồn kho...');
   const whCodes = ['KHO-TB', 'KHO-TD', 'KHO-BD'];
-  const zones: Record<string, string[]> = {
+  const invZones: Record<string, string[]> = {
     'KHO-TB': ['A1', 'A2', 'A3', 'B1', 'B2'],
     'KHO-TD': ['D1', 'D2', 'E1'],
     'KHO-BD': ['COLD-1', 'COLD-2'],
   };
 
+  // Track total qty per SKU to update products
+  const skuTotalQty: Record<string, number> = {};
+
   for (const prod of sampleProducts) {
     const wh = pick(whCodes);
-    const zone = pick(zones[wh] ?? ['A1']);
+    const zone = pick(invZones[wh] ?? ['A1']);
     const qty = randomBetween(5, 500);
     const reorderPoint = randomBetween(10, 50);
     const isFood = prod.category === 'Thực phẩm';
     const expiry = isFood
       ? new Date(Date.now() + randomBetween(7, 180) * 86400000).toISOString().slice(0, 10)
       : undefined;
+
+    skuTotalQty[prod.sku] = (skuTotalQty[prod.sku] ?? 0) + qty;
 
     await setDoc(doc(db, 'organizations', orgId, 'inventory', `${prod.sku}-${wh}`), {
       sku: prod.sku,
@@ -269,16 +274,28 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
   }
 
   // Add a few items with LOW stock for alert testing
+  skuTotalQty['DT-001'] = (skuTotalQty['DT-001'] ?? 0) + 3;
   await setDoc(doc(db, 'organizations', orgId, 'inventory', 'DT-001-KHO-TB-LOW'), {
     sku: 'DT-001', name: 'Tai nghe Bluetooth Pro', warehouse: 'KHO-TB', zone: 'A1',
     qty: 3, reorderPoint: 20, updatedAt: serverTimestamp(),
   });
+
+  skuTotalQty['TP-001'] = (skuTotalQty['TP-001'] ?? 0) + 45;
   await setDoc(doc(db, 'organizations', orgId, 'inventory', 'TP-001-KHO-BD-EXP'), {
     sku: 'TP-001', name: 'Cà phê rang xay 500g', warehouse: 'KHO-BD', zone: 'COLD-1',
     qty: 45, reorderPoint: 10, lot: 'LOT-2025-EXP',
-    expiry: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10), // expiring in 15 days
+    expiry: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
     updatedAt: serverTimestamp(),
   });
+
+  // Update product qty to match total inventory
+  log('Đồng bộ tồn kho sản phẩm...');
+  for (const [sku, totalQty] of Object.entries(skuTotalQty)) {
+    await setDoc(doc(db, 'organizations', orgId, 'products', sku), {
+      qty: totalQty,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  }
 
   // 7. Create orders (various statuses)
   log('Tạo 12 đơn hàng mẫu...');

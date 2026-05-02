@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
@@ -28,10 +28,10 @@ export default function TonKho() {
 
   useEffect(() => {
     if (!currentOrgId) return;
-    const q = query(collection(db, 'organizations', currentOrgId, 'inventory'), orderBy('sku'));
-    const unsub = onSnapshot(q, (snap) => {
+    const unsub = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'inventory')), (snap) => {
       const list: InventoryRow[] = [];
       snap.forEach((d) => list.push({ ...(d.data() as any), sku: d.data().sku ?? d.id }));
+      list.sort((a, b) => a.sku.localeCompare(b.sku));
       setRows(list);
     }, (err) => console.error('inventory snapshot', err));
     return () => unsub();
