@@ -1,0 +1,553 @@
+import { useState } from 'react';
+import { useLang } from '../contexts/LangContext';
+import {
+  BookOpen, LayoutDashboard, Package, Boxes, Download, Upload, ArrowLeftRight,
+  ClipboardList, ShoppingCart, Truck, BarChart3, Settings, Search, Keyboard,
+  Shield, Smartphone, Monitor, Globe, Moon, Sun, ChevronDown, ChevronRight,
+  CheckCircle2, AlertTriangle, Zap, Database, Users, FileText, HelpCircle,
+} from 'lucide-react';
+import { SHORTCUTS } from '../lib/useKeyboardShortcuts';
+
+/* ─── Guide content ─────────────────────────────────── */
+interface Section {
+  id: string;
+  icon: any;
+  title_vi: string;
+  title_en: string;
+  content_vi: string[];
+  content_en: string[];
+  tips_vi?: string[];
+  tips_en?: string[];
+}
+
+const sections: Section[] = [
+  {
+    id: 'overview', icon: BookOpen,
+    title_vi: 'Tổng quan hệ thống',
+    title_en: 'System Overview',
+    content_vi: [
+      'WMS by IVS là hệ thống quản lý kho thông minh, hỗ trợ đầy đủ quy trình: nhập kho, xuất kho, điều chuyển, kiểm kê, quản lý đơn hàng, logistics và báo cáo.',
+      'Hệ thống hoạt động trên nền tảng web, tương thích mọi thiết bị (máy tính, tablet, điện thoại). Dữ liệu được đồng bộ realtime qua Firebase Cloud.',
+      'Hỗ trợ đa tổ chức (multi-tenant) — mỗi tổ chức có dữ liệu riêng biệt, phân quyền theo vai trò.',
+    ],
+    content_en: [
+      'WMS by IVS is a smart warehouse management system supporting full workflows: inbound, outbound, transfer, stocktake, order management, logistics and reporting.',
+      'The system works on web, compatible with all devices (desktop, tablet, mobile). Data syncs in realtime via Firebase Cloud.',
+      'Supports multi-tenant — each organization has separate data with role-based access control.',
+    ],
+    tips_vi: ['Ứng dụng hỗ trợ PWA — có thể cài đặt lên màn hình chính như app native.', 'Dữ liệu vẫn đọc được khi mất mạng nhờ Firestore offline cache.'],
+    tips_en: ['The app supports PWA — installable on home screen like a native app.', 'Data is still readable offline thanks to Firestore offline cache.'],
+  },
+  {
+    id: 'dashboard', icon: LayoutDashboard,
+    title_vi: 'Tổng quan (Dashboard)',
+    title_en: 'Dashboard',
+    content_vi: [
+      'Hiển thị trạng thái vận hành kho theo thời gian thực.',
+      'KPI: Tổng tồn kho, phiếu nhập/xuất hôm nay, cảnh báo (dưới định mức, cận hạn sử dụng).',
+      'Biểu đồ nhập/xuất 30 ngày giúp theo dõi xu hướng hoạt động.',
+      'Bảng giao dịch gần đây để nhanh chóng kiểm tra phiếu mới nhất.',
+    ],
+    content_en: [
+      'Shows real-time warehouse operation status.',
+      'KPIs: Total stock, today\'s inbound/outbound, alerts (below reorder, near expiry).',
+      '30-day inbound/outbound chart for trend tracking.',
+      'Recent transactions table for quick checks.',
+    ],
+    tips_vi: ['Nhấn Alt+1 để mở Dashboard nhanh.'],
+    tips_en: ['Press Alt+1 to quickly open Dashboard.'],
+  },
+  {
+    id: 'products', icon: Package,
+    title_vi: 'Hàng hoá (Products)',
+    title_en: 'Products',
+    content_vi: [
+      'Quản lý danh mục SKU: mã hàng, tên, nhóm, đơn vị, giá vốn, barcode, ảnh.',
+      'Hỗ trợ import hàng loạt từ file CSV — đặc biệt hữu ích khi khởi tạo dữ liệu.',
+      'Xuất CSV toàn bộ danh mục để lưu trữ hoặc chia sẻ.',
+      'Tìm kiếm nhanh theo SKU, tên hàng, barcode.',
+      'Lọc theo nhóm hàng (category) để dễ dàng quản lý.',
+    ],
+    content_en: [
+      'Manage SKU catalog: code, name, category, unit, cost, barcode, image.',
+      'Supports bulk import from CSV — especially useful for initial data setup.',
+      'Export full catalog to CSV for backup or sharing.',
+      'Quick search by SKU, product name, barcode.',
+      'Filter by category for easy management.',
+    ],
+    tips_vi: ['Nhấn Alt+2 → Hàng hoá. Dùng Ctrl+K để tìm nhanh SKU bất kỳ.'],
+    tips_en: ['Press Alt+2 → Products. Use Ctrl+K to quickly find any SKU.'],
+  },
+  {
+    id: 'inventory', icon: Boxes,
+    title_vi: 'Tồn kho (Inventory)',
+    title_en: 'Inventory',
+    content_vi: [
+      'Xem tồn kho theo kho / vị trí / lot / serial realtime.',
+      'Lọc theo kho, trạng thái: dưới định mức (cần đặt hàng), cận date (cần xử lý).',
+      'Cảnh báo tự động khi tồn kho dưới mức tối thiểu (reorder point) hoặc gần hết hạn sử dụng.',
+      'Tìm kiếm theo SKU, tên hàng, lot, serial.',
+    ],
+    content_en: [
+      'View inventory by warehouse / location / lot / serial in realtime.',
+      'Filter by warehouse, status: below reorder (needs ordering), near expiry (needs action).',
+      'Auto alerts when stock drops below minimum (reorder point) or nears expiry.',
+      'Search by SKU, product name, lot, serial.',
+    ],
+    tips_vi: ['Cảnh báo đỏ = dưới định mức, cảnh báo vàng = cận hạn sử dụng.'],
+    tips_en: ['Red alert = below reorder, yellow alert = near expiry.'],
+  },
+  {
+    id: 'inbound', icon: Download,
+    title_vi: 'Nhập kho (Inbound)',
+    title_en: 'Inbound',
+    content_vi: [
+      'Tạo phiếu nhập kho qua 3 bước: Thông tin → Thêm hàng → Xác nhận.',
+      'Bước 1: Chọn nhà cung cấp, kho nhận, số hoá đơn, ghi chú.',
+      'Bước 2: Thêm từng dòng hàng (SKU, tên, số lượng, giá vốn) hoặc import CSV hàng loạt.',
+      'Bước 3: Xác nhận và lưu. Phiếu nhập sẽ ở trạng thái PENDING cho đến khi duyệt.',
+      'Sau khi lưu: in phiếu A5 hoặc tạo phiếu mới.',
+    ],
+    content_en: [
+      'Create inbound receipt in 3 steps: Info → Add items → Confirm.',
+      'Step 1: Select supplier, receiving warehouse, invoice number, notes.',
+      'Step 2: Add items (SKU, name, quantity, cost) or import CSV in bulk.',
+      'Step 3: Review and save. Receipt starts in PENDING status until approved.',
+      'After saving: print A5 receipt or create new one.',
+    ],
+    tips_vi: ['Dùng Import CSV để nhập nhanh hàng trăm dòng cùng lúc.', 'Phiếu nhập tự động ghi audit log.'],
+    tips_en: ['Use Import CSV to quickly add hundreds of lines at once.', 'Inbound receipts auto-log to audit trail.'],
+  },
+  {
+    id: 'outbound', icon: Upload,
+    title_vi: 'Xuất kho (Outbound)',
+    title_en: 'Outbound',
+    content_vi: [
+      'Tạo phiếu xuất kho qua 3 bước tương tự phiếu nhập.',
+      'Hỗ trợ chọn chiến lược xuất: FEFO (hết hạn trước xuất trước), FIFO (nhập trước xuất trước), Manual (chỉ định).',
+      'Lý do xuất: Bán hàng, Trả NCC, Tiêu hao, Điều chuyển.',
+      'Hệ thống kiểm tra tồn kho theo chiến lược đã chọn và cảnh báo nếu không đủ hàng.',
+    ],
+    content_en: [
+      'Create outbound receipt in 3 steps similar to inbound.',
+      'Supports pick strategy: FEFO (first expired first out), FIFO (first in first out), Manual.',
+      'Reasons: Sales, Supplier return, Consumption, Transfer.',
+      'System checks stock per selected strategy and warns if insufficient.',
+    ],
+    tips_vi: ['FEFO phù hợp hàng có hạn sử dụng (thực phẩm, dược phẩm). FIFO cho hàng thông thường.'],
+    tips_en: ['FEFO suits perishable goods (food, pharma). FIFO for general goods.'],
+  },
+  {
+    id: 'transfer', icon: ArrowLeftRight,
+    title_vi: 'Điều chuyển (Transfer)',
+    title_en: 'Internal Transfer',
+    content_vi: [
+      'Tạo phiếu điều chuyển hàng giữa các kho nội bộ.',
+      'Chọn kho nguồn, kho đích, thêm danh sách hàng cần chuyển.',
+      'Theo dõi trạng thái: Đang chuyển → Đã nhận.',
+      'Lịch sử điều chuyển được lưu lại đầy đủ.',
+    ],
+    content_en: [
+      'Create transfer receipts between internal warehouses.',
+      'Select source, destination warehouse, add items to transfer.',
+      'Track status: In Transit → Received.',
+      'Full transfer history is maintained.',
+    ],
+  },
+  {
+    id: 'stocktake', icon: ClipboardList,
+    title_vi: 'Kiểm kê (Stocktake)',
+    title_en: 'Stocktake',
+    content_vi: [
+      'Giao diện tối ưu cho kiểm kê bằng smartphone — toàn màn hình, nút lớn.',
+      'Quét barcode hoặc nhập tay mã hàng.',
+      'So sánh tồn hệ thống vs tồn thực tế, hiển thị chênh lệch.',
+      'Xác nhận từng dòng: đúng, thiếu, thừa.',
+      'Kết thúc → lưu kết quả kiểm kê vào hệ thống.',
+    ],
+    content_en: [
+      'Interface optimized for smartphone stocktaking — fullscreen, large buttons.',
+      'Scan barcode or manually enter product code.',
+      'Compare system stock vs actual count, show variance.',
+      'Confirm each line: correct, short, over.',
+      'Finish → save stocktake results to system.',
+    ],
+    tips_vi: ['Nhấn Alt+7 để mở nhanh. Kiểm kê tốt nhất trên điện thoại nhờ camera quét barcode.'],
+    tips_en: ['Press Alt+7 to open quickly. Best done on phone for barcode scanning.'],
+  },
+  {
+    id: 'orders', icon: ShoppingCart,
+    title_vi: 'Đơn hàng (Orders)',
+    title_en: 'Orders',
+    content_vi: [
+      'Quản lý đơn hàng bán ra: tạo đơn, theo dõi trạng thái, cập nhật tiến trình.',
+      'Trạng thái đơn hàng: Mới → Đang nhặt hàng → Đóng gói → Đã giao vận chuyển → Hoàn tất / Đã huỷ.',
+      'Mỗi đơn hàng gồm: khách hàng, địa chỉ, danh sách hàng, tổng tiền.',
+      'Lọc đơn theo trạng thái, tìm kiếm theo mã đơn hoặc tên khách hàng.',
+    ],
+    content_en: [
+      'Manage sales orders: create, track status, update progress.',
+      'Order statuses: New → Picking → Packing → Shipped → Done / Cancelled.',
+      'Each order includes: customer, address, item list, total amount.',
+      'Filter by status, search by order ID or customer name.',
+    ],
+  },
+  {
+    id: 'logistics', icon: Truck,
+    title_vi: 'Logistic',
+    title_en: 'Logistics',
+    content_vi: [
+      'Quản lý 3PL, container, bill of lading, tờ khai hải quan.',
+      'Tạo lô hàng: số container, loại (20DC/40DC/40HC/20RF/40RF/LCL), hãng tàu, tàu/chuyến.',
+      'Thông tin vận tải: cảng đi (POL), cảng đến (POD), ETD, ETA.',
+      'Chứng từ: số Bill of Lading, số tờ khai hải quan.',
+      'Free-time tracking: theo dõi số ngày free-time, cảnh báo khi còn ≤ 3 ngày hoặc quá hạn.',
+      'Trạng thái: Đã book → Đóng hàng → Vận chuyển → Tại cảng → Thông quan → Đã giao.',
+    ],
+    content_en: [
+      'Manage 3PL, containers, bills of lading, customs declarations.',
+      'Create shipment: container number, type (20DC/40DC/40HC/20RF/40RF/LCL), shipping line, vessel/voyage.',
+      'Shipping info: port of loading (POL), port of discharge (POD), ETD, ETA.',
+      'Documents: Bill of Lading number, customs declaration number.',
+      'Free-time tracking: monitor free days, alert when ≤ 3 days remaining or overdue.',
+      'Statuses: Booked → Loading → In Transit → At Port → Cleared → Delivered.',
+    ],
+    tips_vi: ['Cảnh báo free-time hiển thị ở KPI cards và trên mỗi container card.'],
+    tips_en: ['Free-time alerts show in KPI cards and on each container card.'],
+  },
+  {
+    id: 'reports', icon: BarChart3,
+    title_vi: 'Báo cáo (Reports)',
+    title_en: 'Reports',
+    content_vi: [
+      'Báo cáo nhập-xuất-tồn (NXT) theo khoảng thời gian.',
+      'Lọc theo kho, nhóm hàng.',
+      'Xuất báo cáo ra file CSV để phân tích thêm trong Excel.',
+      'Biểu đồ trực quan giúp nhận diện xu hướng nhanh.',
+    ],
+    content_en: [
+      'Inbound-Outbound-Stock (NXT) reports by date range.',
+      'Filter by warehouse, product category.',
+      'Export reports to CSV for further analysis in Excel.',
+      'Visual charts for quick trend identification.',
+    ],
+  },
+  {
+    id: 'admin', icon: Settings,
+    title_vi: 'Quản trị (Admin)',
+    title_en: 'Administration',
+    content_vi: [
+      'Chỉ Owner và Admin mới truy cập được trang này.',
+      'Quản lý người dùng: tạo tài khoản nội bộ (sub-account) cho nhân viên.',
+      'Vai trò: Owner (toàn quyền), Admin, Kế toán kho, Thủ kho, Nhân viên Sale, Khách 3PL.',
+      'Quản lý kho: thêm/sửa/tạm ngừng kho hàng.',
+      'Thông tin công ty: tên, địa chỉ, MST, điện thoại.',
+      'Nhật ký (Audit Log): xem toàn bộ lịch sử thao tác trong hệ thống.',
+      'Sao lưu / Khôi phục: xuất toàn bộ dữ liệu ra JSON, nhập lại khi cần.',
+    ],
+    content_en: [
+      'Only Owner and Admin can access this page.',
+      'User management: create internal accounts (sub-accounts) for staff.',
+      'Roles: Owner (full access), Admin, Warehouse Accountant, Warehouse Keeper, Sales Staff, 3PL Client.',
+      'Warehouse management: add/edit/deactivate warehouses.',
+      'Company info: name, address, tax ID, phone.',
+      'Audit Log: view all system action history.',
+      'Backup / Restore: export all data to JSON, import when needed.',
+    ],
+    tips_vi: ['Tài khoản nội bộ đăng nhập bằng username + mật khẩu, không cần Google.'],
+    tips_en: ['Internal accounts login with username + password, no Google needed.'],
+  },
+  {
+    id: 'roles', icon: Shield,
+    title_vi: 'Phân quyền & Vai trò',
+    title_en: 'Roles & Permissions',
+    content_vi: [
+      'Owner: Toàn quyền — quản lý tổ chức, người dùng, dữ liệu, xóa.',
+      'Admin: Giống Owner nhưng không thể xóa tổ chức hoặc xóa Owner.',
+      'Kế toán kho (ketoankho): Xem tất cả, tạo/sửa phiếu nhập xuất, tồn kho, sản phẩm.',
+      'Thủ kho (thukho): Tạo/sửa phiếu nhập xuất, kiểm kê, điều chuyển.',
+      'Nhân viên Sale (nhanviensale): Xem hàng hoá, tạo/sửa đơn hàng.',
+      'Khách 3PL (khach3pl): Chỉ xem — hàng hoá, tồn kho, đơn hàng của mình.',
+    ],
+    content_en: [
+      'Owner: Full access — manage org, users, data, delete.',
+      'Admin: Like Owner but cannot delete org or remove Owner.',
+      'Warehouse Accountant: View all, create/edit receipts, inventory, products.',
+      'Warehouse Keeper: Create/edit receipts, stocktake, transfers.',
+      'Sales Staff: View products, create/edit orders.',
+      '3PL Client: View only — own products, inventory, orders.',
+    ],
+  },
+  {
+    id: 'mobile', icon: Smartphone,
+    title_vi: 'Sử dụng trên Mobile',
+    title_en: 'Mobile Usage',
+    content_vi: [
+      'App tối ưu responsive — tự động điều chỉnh giao diện theo kích thước màn hình.',
+      'Thanh bottom bar: 4 chức năng thường dùng nhất (Kiểm kê, Nhập, Xuất, Tạo).',
+      'Menu sidebar: nhấn icon ☰ ở góc trái để mở.',
+      'Tìm kiếm: nhấn icon kính lúp trên topbar.',
+      'Kiểm kê: giao diện toàn màn hình, tối ưu cho quét barcode bằng camera.',
+      'PWA: Có thể "Add to Home Screen" để mở như app native.',
+    ],
+    content_en: [
+      'App is fully responsive — auto-adjusts layout to screen size.',
+      'Bottom bar: 4 most-used functions (Stocktake, Inbound, Outbound, Create).',
+      'Sidebar menu: tap ☰ icon at top-left to open.',
+      'Search: tap magnifying glass icon on topbar.',
+      'Stocktake: fullscreen interface optimized for barcode scanning.',
+      'PWA: Can "Add to Home Screen" to open like a native app.',
+    ],
+  },
+  {
+    id: 'data', icon: Database,
+    title_vi: 'Dữ liệu & Sao lưu',
+    title_en: 'Data & Backup',
+    content_vi: [
+      'Dữ liệu lưu trên Firebase Cloud — an toàn, mã hoá, đồng bộ realtime.',
+      'Sao lưu (Export): Quản trị → tab Sao lưu → "Xuất dữ liệu" → file JSON.',
+      'Khôi phục (Import): Quản trị → tab Sao lưu → chọn file JSON → "Khôi phục".',
+      'Bản sao lưu bao gồm: hàng hoá, kho, tồn kho, phiếu nhập/xuất, đơn hàng, điều chuyển, kiểm kê, container, audit log.',
+      'Khuyến nghị: sao lưu định kỳ hàng tuần, lưu file ở nơi an toàn.',
+    ],
+    content_en: [
+      'Data stored on Firebase Cloud — secure, encrypted, realtime sync.',
+      'Backup (Export): Admin → Backup tab → "Export Data" → JSON file.',
+      'Restore (Import): Admin → Backup tab → select JSON file → "Restore".',
+      'Backup includes: products, warehouses, inventory, receipts, orders, transfers, stocktakes, containers, audit logs.',
+      'Recommendation: backup weekly, store files in a safe location.',
+    ],
+  },
+];
+
+/* ─── Component ─────────────────────────────────────── */
+export default function Help() {
+  const { lang, t } = useLang();
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    sections.forEach((s) => { init[s.id] = true; });
+    return init;
+  });
+
+  const toggle = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
+  const expandAll = () => setExpanded(() => {
+    const m: Record<string, boolean> = {};
+    sections.forEach((s) => { m[s.id] = true; });
+    return m;
+  });
+  const collapseAll = () => setExpanded(() => {
+    const m: Record<string, boolean> = {};
+    sections.forEach((s) => { m[s.id] = false; });
+    return m;
+  });
+
+  return (
+    <div className="page-container max-w-4xl mx-auto space-y-5">
+      {/* Header */}
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
+          <BookOpen className="h-6 w-6 text-primary" />
+          {lang === 'vi' ? 'Trợ giúp & Hướng dẫn' : 'Help & User Guide'}
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          {lang === 'vi'
+            ? 'Hướng dẫn đầy đủ các tính năng của WMS by IVS — hệ thống quản lý kho thông minh.'
+            : 'Complete guide to all features of WMS by IVS — smart warehouse management system.'}
+        </p>
+      </header>
+
+      {/* Quick nav */}
+      <div className="bg-card border border-border rounded-lg p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold">{lang === 'vi' ? 'Mục lục' : 'Table of Contents'}</h2>
+          <div className="flex gap-2">
+            <button onClick={expandAll} className="text-xs text-primary hover:underline">{lang === 'vi' ? 'Mở hết' : 'Expand all'}</button>
+            <span className="text-muted-foreground">|</span>
+            <button onClick={collapseAll} className="text-xs text-primary hover:underline">{lang === 'vi' ? 'Thu gọn' : 'Collapse all'}</button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
+          {sections.map((s) => {
+            const Icon = s.icon;
+            return (
+              <a
+                key={s.id}
+                href={`#help-${s.id}`}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-md text-xs hover:bg-muted/50 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setExpanded((p) => ({ ...p, [s.id]: true }));
+                  document.getElementById(`help-${s.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              >
+                <Icon className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="truncate">{lang === 'vi' ? s.title_vi : s.title_en}</span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Keyboard shortcuts summary */}
+      <div className="bg-card border border-border rounded-lg p-4">
+        <h2 className="text-sm font-semibold inline-flex items-center gap-2 mb-3">
+          <Keyboard className="h-4 w-4 text-primary" />
+          {lang === 'vi' ? 'Phím tắt thường dùng' : 'Common Keyboard Shortcuts'}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5">
+          {SHORTCUTS.filter((s) => s.category !== 'actions').slice(0, 12).map((s, i) => (
+            <div key={i} className="flex items-center justify-between py-1 text-xs">
+              <span className="text-foreground/80">{lang === 'vi' ? s.label_vi : s.label_en}</span>
+              <div className="flex items-center gap-0.5 shrink-0 ml-2">
+                {s.keys.map((k, j) => (
+                  <span key={j}>
+                    {j > 0 && <span className="text-muted-foreground mx-0.5">+</span>}
+                    <kbd className="inline-block min-w-[20px] text-center text-[10px] font-mono bg-muted px-1 py-0.5 rounded border border-border">
+                      {k}
+                    </kbd>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-3">
+          {lang === 'vi'
+            ? 'Nhấn ? hoặc Ctrl+/ bất kỳ lúc nào để xem đầy đủ danh sách phím tắt.'
+            : 'Press ? or Ctrl+/ anytime to see full keyboard shortcuts list.'}
+        </p>
+      </div>
+
+      {/* Sections */}
+      <div className="space-y-3">
+        {sections.map((s) => {
+          const Icon = s.icon;
+          const isOpen = expanded[s.id];
+          const content = lang === 'vi' ? s.content_vi : s.content_en;
+          const tips = lang === 'vi' ? s.tips_vi : s.tips_en;
+
+          return (
+            <div key={s.id} id={`help-${s.id}`} className="bg-card border border-border rounded-lg overflow-hidden scroll-mt-20">
+              <button
+                onClick={() => toggle(s.id)}
+                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+              >
+                <Icon className="h-5 w-5 text-primary shrink-0" />
+                <span className="flex-1 font-semibold text-sm">{lang === 'vi' ? s.title_vi : s.title_en}</span>
+                {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+              </button>
+              {isOpen && (
+                <div className="px-4 pb-4 pt-0 space-y-2">
+                  <ul className="space-y-1.5">
+                    {content.map((line, i) => (
+                      <li key={i} className="flex gap-2 text-sm text-foreground/90">
+                        <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {tips && tips.length > 0 && (
+                    <div className="mt-3 bg-primary/5 border border-primary/10 rounded-md p-3 space-y-1.5">
+                      <div className="text-xs font-semibold text-primary inline-flex items-center gap-1">
+                        <Zap className="h-3.5 w-3.5" />
+                        {lang === 'vi' ? 'Mẹo' : 'Tips'}
+                      </div>
+                      {tips.map((tip, i) => (
+                        <p key={i} className="text-xs text-foreground/80 pl-5">• {tip}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* FAQ */}
+      <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+        <h2 className="text-sm font-semibold inline-flex items-center gap-2">
+          <HelpCircle className="h-4 w-4 text-primary" />
+          {lang === 'vi' ? 'Câu hỏi thường gặp (FAQ)' : 'Frequently Asked Questions'}
+        </h2>
+        <FAQ
+          q_vi="Quên mật khẩu tài khoản nội bộ?"
+          q_en="Forgot internal account password?"
+          a_vi="Liên hệ Owner hoặc Admin để reset mật khẩu từ trang Quản trị → Người dùng."
+          a_en="Contact Owner or Admin to reset password from Admin → Users page."
+        />
+        <FAQ
+          q_vi="Dữ liệu có bị mất khi mất mạng không?"
+          q_en="Will data be lost when offline?"
+          a_vi="Không. Firestore có offline cache — dữ liệu tạo khi mất mạng sẽ tự động đồng bộ khi có mạng trở lại."
+          a_en="No. Firestore has offline cache — data created offline will auto-sync when back online."
+        />
+        <FAQ
+          q_vi="Ai có thể xem Audit Log?"
+          q_en="Who can view Audit Log?"
+          a_vi="Tất cả thành viên trong tổ chức đều có thể đọc. Nhưng audit log không thể sửa hoặc xoá — đảm bảo tính minh bạch."
+          a_en="All org members can read. Audit logs cannot be edited or deleted — ensuring transparency."
+        />
+        <FAQ
+          q_vi="Cài đặt app trên điện thoại như thế nào?"
+          q_en="How to install app on phone?"
+          a_vi="Mở web app trên Chrome → nhấn ⋮ menu → 'Thêm vào Màn hình chính' (Add to Home Screen). App sẽ hoạt động như ứng dụng native."
+          a_en="Open web app in Chrome → tap ⋮ menu → 'Add to Home Screen'. App will work like a native application."
+        />
+        <FAQ
+          q_vi="Container bị quá hạn free-time, phải làm gì?"
+          q_en="Container free-time expired, what to do?"
+          a_vi="Liên hệ hãng tàu / forwarder ngay để tránh phát sinh phí lưu container. Kiểm tra trạng thái thông quan tại trang Logistic."
+          a_en="Contact shipping line / forwarder immediately to avoid detention charges. Check customs clearance status in Logistics page."
+        />
+      </div>
+
+      {/* Support */}
+      <div className="bg-card border border-border rounded-lg p-4">
+        <h2 className="text-sm font-semibold inline-flex items-center gap-2 mb-3">
+          <HelpCircle className="h-4 w-4 text-primary" />
+          {lang === 'vi' ? 'Hỗ trợ kỹ thuật' : 'Technical Support'}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div>
+            <h3 className="font-medium mb-2">{lang === 'vi' ? 'Liên hệ' : 'Contact'}</h3>
+            <div className="space-y-1 text-xs text-foreground/80">
+              <p>📧 Email: support@ivs.vn</p>
+              <p>📞 Hotline: 1900-1234</p>
+              <p>💬 Zalo: 0909-123-456</p>
+            </div>
+          </div>
+          <div>
+            <h3 className="font-medium mb-2">{lang === 'vi' ? 'Giờ làm việc' : 'Business Hours'}</h3>
+            <div className="space-y-1 text-xs text-foreground/80">
+              <p>{lang === 'vi' ? 'Thứ 2 - Thứ 6: 8:00 - 18:00' : 'Mon - Fri: 8:00 AM - 6:00 PM'}</p>
+              <p>{lang === 'vi' ? 'Thứ 7: 8:00 - 12:00' : 'Sat: 8:00 AM - 12:00 PM'}</p>
+              <p>{lang === 'vi' ? 'Chủ nhật & Nghỉ lễ: Nghỉ' : 'Sun & Holidays: Closed'}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="text-center text-xs text-muted-foreground py-4">
+        WMS by IVS — {lang === 'vi' ? 'Phiên bản' : 'Version'} 1.0 — {lang === 'vi' ? 'Cập nhật' : 'Updated'} 2026-05-03
+      </div>
+    </div>
+  );
+}
+
+function FAQ({ q_vi, q_en, a_vi, a_en }: { q_vi: string; q_en: string; a_vi: string; a_en: string }) {
+  const { lang } = useLang();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-border last:border-0 pb-2 last:pb-0">
+      <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 text-left py-1 text-sm font-medium hover:text-primary transition-colors">
+        {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+        {lang === 'vi' ? q_vi : q_en}
+      </button>
+      {open && (
+        <p className="text-sm text-foreground/80 pl-6 pb-1">{lang === 'vi' ? a_vi : a_en}</p>
+      )}
+    </div>
+  );
+}

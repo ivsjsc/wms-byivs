@@ -28,6 +28,7 @@ const dict = {
   'nav.logistics': { vi: 'Logistic', en: 'Logistics' },
   'nav.reports': { vi: 'Báo cáo', en: 'Reports' },
   'nav.admin': { vi: 'Quản trị', en: 'Admin' },
+  'nav.help': { vi: 'Trợ giúp', en: 'Help' },
   'nav.search': { vi: 'Tìm hàng hoá, phiếu, đơn…', en: 'Search products, receipts, orders…' },
 
   // Topbar

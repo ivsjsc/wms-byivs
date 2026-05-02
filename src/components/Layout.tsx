@@ -22,12 +22,14 @@ import {
   X,
   Sun,
   Moon,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLang } from '../contexts/LangContext';
 import { logout } from '../lib/auth';
 import { useOnline } from '../lib/useOnline';
+import CommandPalette from './CommandPalette';
 import type { TranslationKey } from '../lib/i18n';
 
 const navItems: { key: TranslationKey; path: string; icon: any }[] = [
@@ -42,6 +44,7 @@ const navItems: { key: TranslationKey; path: string; icon: any }[] = [
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
+  { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];
 
 export default function Layout() {
@@ -50,16 +53,15 @@ export default function Layout() {
   const { resolved, setTheme } = useTheme();
   const { lang, setLang, t } = useLang();
   const online = useOnline();
-  const searchRef = useRef<HTMLInputElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
-  // Ctrl+K focuses search
+  // Ctrl+K opens command palette
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        setSearchOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -170,24 +172,22 @@ export default function Layout() {
           <button className="lg:hidden p-2 -ml-1 rounded-md hover:bg-muted" onClick={() => setDrawerOpen(true)} aria-label="Menu">
             <Menu className="h-5 w-5" />
           </button>
-          {/* Search — full on desktop, compact on mobile */}
+          {/* Search trigger — opens CommandPalette */}
           <div className="flex-1 flex items-center max-w-2xl">
-            <div className="relative w-full hidden md:block">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                ref={searchRef}
-                type="search"
-                placeholder={`${t('nav.search')} (Ctrl+K)`}
-                className="w-full bg-background border border-input rounded-md pl-9 pr-12 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
-              />
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border text-muted-foreground">Ctrl+K</kbd>
-            </div>
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="hidden md:flex w-full items-center gap-2 bg-background border border-input rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:border-primary/50 hover:bg-muted/30 transition-colors cursor-pointer"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left truncate">{t('nav.search')}</span>
+              <kbd className="text-[10px] bg-muted px-1.5 py-0.5 rounded border border-border">Ctrl+K</kbd>
+            </button>
             {/* Mobile: just the logo text */}
             <span className="md:hidden text-sm font-semibold text-foreground">WMS by IVS</span>
           </div>
           <div className="ml-auto flex items-center gap-1 md:gap-2">
             {/* Mobile search button */}
-            <button className="md:hidden p-2 rounded-md hover:bg-muted" onClick={() => searchRef.current?.focus()} aria-label="Search">
+            <button className="md:hidden p-2 rounded-md hover:bg-muted" onClick={() => setSearchOpen(true)} aria-label="Search">
               <Search className="h-4 w-4" />
             </button>
             <button
@@ -248,6 +248,9 @@ export default function Layout() {
           </div>
         </nav>
       </main>
+
+      {/* Command Palette (Ctrl+K) */}
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }
