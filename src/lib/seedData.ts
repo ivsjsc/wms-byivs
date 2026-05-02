@@ -388,6 +388,7 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
   for (const a of auditActions) {
     await addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
       ...a,
+      orgId,
       userId,
       createdAt: serverTimestamp(),
     });
