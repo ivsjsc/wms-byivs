@@ -23,13 +23,16 @@ import {
   Sun,
   Moon,
   HelpCircle,
+  Keyboard,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLang } from '../contexts/LangContext';
 import { logout } from '../lib/auth';
 import { useOnline } from '../lib/useOnline';
+import { useKeyboardShortcuts } from '../lib/useKeyboardShortcuts';
 import CommandPalette from './CommandPalette';
+import ShortcutsHelp from './ShortcutsHelp';
 import type { TranslationKey } from '../lib/i18n';
 
 const navItems: { key: TranslationKey; path: string; icon: any }[] = [
@@ -55,18 +58,16 @@ export default function Layout() {
   const online = useOnline();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
-  // Ctrl+K opens command palette
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Initialize all keyboard shortcuts
+  useKeyboardShortcuts({
+    openSearch: () => setSearchOpen(true),
+    openShortcuts: () => setShortcutsOpen(true),
+    openGuide: () => nav('/help'),
+    toggleTheme: () => setTheme(resolved === 'dark' ? 'light' : 'dark'),
+    toggleLang: () => setLang(lang === 'vi' ? 'en' : 'vi'),
+  });
 
   const onLogout = async () => {
     await logout();
@@ -205,6 +206,14 @@ export default function Layout() {
             >
               {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+            <button
+              className="p-2 rounded-md hover:bg-muted"
+              aria-label={lang === 'vi' ? 'Phím tắt' : 'Keyboard shortcuts'}
+              onClick={() => setShortcutsOpen(true)}
+              title={lang === 'vi' ? 'Phím tắt (?)' : 'Keyboard shortcuts (?)'}
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
             <button className="p-2 rounded-md hover:bg-muted relative" aria-label={t('topbar.notifications')}>
               <Bell className="h-4 w-4" />
               <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
@@ -251,6 +260,9 @@ export default function Layout() {
 
       {/* Command Palette (Ctrl+K) */}
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      {/* Keyboard Shortcuts Help (?, Ctrl+/) */}
+      <ShortcutsHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }
