@@ -159,14 +159,6 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold tracking-tight">{t('dash.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('dash.subtitle')}</p>
         </div>
-        {/* Seed data button — visible when empty or always for testing */}
-        <button
-          onClick={handleSeed}
-          disabled={seeding}
-          className="inline-flex items-center gap-2 h-9 px-4 rounded-md border border-input bg-card hover:bg-muted text-sm font-medium disabled:opacity-50 shrink-0"
-        >
-          {seeding ? <><Loader2 className="h-4 w-4 animate-spin" /> {seedMsg || 'Đang tạo...'}</> : <><Database className="h-4 w-4" /> Tạo dữ liệu mẫu</>}
-        </button>
       </header>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
