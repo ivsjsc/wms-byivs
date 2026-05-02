@@ -46,6 +46,36 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         }
       }
 
+      // ── Ctrl + Alt + Arrow navigation ──
+      if (e.altKey && ctrl && !e.shiftKey) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          // Navigate sidebar menu items
+          const navLinks = document.querySelectorAll('aside.sidebar a[href]');
+          const currentPath = window.location.pathname;
+          let currentIndex = -1;
+          
+          navLinks.forEach((link, index) => {
+            if ((link as HTMLAnchorElement).getAttribute('href') === currentPath) {
+              currentIndex = index;
+            }
+          });
+          
+          let newIndex = currentIndex;
+          if (e.key === 'ArrowUp') {
+            newIndex = currentIndex > 0 ? currentIndex - 1 : navLinks.length - 1;
+          } else {
+            newIndex = currentIndex < navLinks.length - 1 ? currentIndex + 1 : 0;
+          }
+          
+          const targetLink = navLinks[newIndex] as HTMLAnchorElement;
+          if (targetLink) {
+            nav(targetLink.getAttribute('href') || '/');
+          }
+          return;
+        }
+      }
+
       // ── Alt shortcuts for other navigation ──
       if (e.altKey && !ctrl && !e.shiftKey) {
         if (e.key.toLowerCase() === 'r') { e.preventDefault(); nav('/bao-cao'); return; }
@@ -141,6 +171,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: ['Alt', 'R'], label_vi: 'Báo cáo', label_en: 'Reports', category: 'navigation' },
   { keys: ['Alt', 'A'], label_vi: 'Quản trị', label_en: 'Admin', category: 'navigation' },
   { keys: ['Alt', 'H'], label_vi: 'Trợ giúp', label_en: 'Help', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '↑'], label_vi: 'Di chuyển lên menu điều hướng', label_en: 'Navigate up in menu', category: 'navigation' },
+  { keys: ['Ctrl', 'Alt', '↓'], label_vi: 'Di chuyển xuống menu điều hướng', label_en: 'Navigate down in menu', category: 'navigation' },
 
   // In-app actions (contextual)
   { keys: ['↑', '↓'], label_vi: 'Di chuyển trong danh sách', label_en: 'Move in list', category: 'actions' },

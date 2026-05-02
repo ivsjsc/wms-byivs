@@ -54,8 +54,8 @@ const sections: Section[] = [
       '30-day inbound/outbound chart for trend tracking.',
       'Recent transactions table for quick checks.',
     ],
-    tips_vi: ['Nhấn Alt+1 để mở Dashboard nhanh.'],
-    tips_en: ['Press Alt+1 to quickly open Dashboard.'],
+    tips_vi: ['Nhấn Alt+1 để mở Dashboard nhanh. Dùng Ctrl+Alt+↑/↓ để di chuyển trong menu.'],
+    tips_en: ['Press Alt+1 to quickly open Dashboard. Use Ctrl+Alt+↑/↓ to navigate menu.'],
   },
   {
     id: 'products', icon: Package,
@@ -75,8 +75,8 @@ const sections: Section[] = [
       'Quick search by SKU, product name, barcode.',
       'Filter by category for easy management.',
     ],
-    tips_vi: ['Nhấn Alt+2 → Hàng hoá. Dùng Ctrl+K để tìm nhanh SKU bất kỳ.'],
-    tips_en: ['Press Alt+2 → Products. Use Ctrl+K to quickly find any SKU.'],
+    tips_vi: ['Nhấn Alt+2 → Hàng hoá. Dùng Ctrl+K để tìm nhanh SKU bất kỳ. Ctrl+Alt+↑/↓ để di chuyển menu.'],
+    tips_en: ['Press Alt+2 → Products. Use Ctrl+K to quickly find any SKU. Ctrl+Alt+↑/↓ to navigate menu.'],
   },
   {
     id: 'inventory', icon: Boxes,
