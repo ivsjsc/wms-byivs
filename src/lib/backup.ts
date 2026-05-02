@@ -93,15 +93,20 @@ export async function importOrgData(
   const log = onProgress ?? (() => {});
   let total = 0;
 
-  // Restore org info
+  // Restore org info (non-critical — skip if fails)
   if (data.orgInfo) {
     log('Khôi phục thông tin tổ chức...');
-    const { orgId: _oid, ...rest } = data.orgInfo as any;
-    await setDoc(doc(db, 'organizations', orgId), {
-      ...rest,
-      orgId,
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+    try {
+      const { orgId: _oid, ownerUid: _own, createdAt: _ca, ...rest } = data.orgInfo as any;
+      await setDoc(doc(db, 'organizations', orgId), {
+        ...rest,
+        orgId,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    } catch (e) {
+      log('Bỏ qua cập nhật thông tin tổ chức (quyền hạn).');
+      console.warn('[backup] orgInfo restore skipped:', e);
+    }
   }
 
   for (const colName of COLLECTIONS) {
@@ -110,11 +115,10 @@ export async function importOrgData(
 
     log(`Khôi phục ${colName} (${docs.length})...`);
 
-    // Optional: clear existing data first
-    if (options.clearFirst) {
+    // Optional: clear existing data first (skip auditLogs — immutable, delete not allowed)
+    if (options.clearFirst && colName !== 'auditLogs') {
       log(`Xoá dữ liệu cũ ${colName}...`);
       const existingSnap = await getDocs(collection(db, 'organizations', orgId, colName));
-      // Delete in batches of 400
       const batch = writeBatch(db);
       let batchCount = 0;
       existingSnap.forEach((d) => {
@@ -124,27 +128,37 @@ export async function importOrgData(
       if (batchCount > 0) await batch.commit();
     }
 
-    // Write docs
+    // Write docs — wrap each in try/catch so one failure doesn't stop everything
+    let written = 0;
     for (const item of docs) {
-      const restored = deserializeDoc(item.data);
-      if (colName === 'auditLogs') {
-        // Audit logs: preserve original, don't overwrite
-        await addDoc(collection(db, 'organizations', orgId, colName), {
-          ...restored,
-          orgId,
-          restoredBy: userId,
-          restoredAt: serverTimestamp(),
-        });
-      } else {
-        await setDoc(
-          doc(db, 'organizations', orgId, colName, item.id),
-          { ...restored, orgId },
-          { merge: true },
-        );
+      try {
+        const restored = deserializeDoc(item.data);
+        if (colName === 'auditLogs') {
+          const { userId: origUserId, ...restLog } = restored as any;
+          await addDoc(collection(db, 'organizations', orgId, colName), {
+            ...restLog,
+            orgId,
+            userId, // current user — required by Firestore rule
+            originalUserId: origUserId ?? null,
+            restoredFrom: data.exportedAt,
+            createdAt: serverTimestamp(),
+          });
+        } else if (colName === 'users' || colName === 'subAccounts') {
+          continue; // Auth-linked, don't overwrite
+        } else {
+          await setDoc(
+            doc(db, 'organizations', orgId, colName, item.id),
+            { ...restored, orgId },
+            { merge: true },
+          );
+        }
+        written++;
+        total++;
+      } catch (e) {
+        console.warn(`[backup] ${colName}/${item.id} write failed:`, e);
       }
-      total++;
     }
-    log(`${colName}: ${docs.length} bản ghi đã khôi phục`);
+    log(`${colName}: ${written}/${docs.length} bản ghi đã khôi phục`);
   }
 
   // Add audit log for the restore
