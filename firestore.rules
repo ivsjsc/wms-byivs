@@ -1,377 +1,193 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // === HELPER FUNCTIONS ===
-    function isSignedIn() { 
-      return request.auth != null; 
-    }
-    
-    function uid() { 
-      return request.auth.uid; 
-    }
-    
-    function incoming() { 
-      return request.resource.data; 
-    }
-    
-    function existing() { 
-      return resource.data; 
-    }
-    
+
+    // ─── Helper functions ───────────────────────────────────────
+    function isSignedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
     function isValidId(id) {
-      return id is string 
-        && id.size() > 0 
-        && id.size() <= 128 
-        && id.matches('^[a-zA-Z0-9_\\-.@]+$');
+      return id is string && id.size() > 0 && id.size() <= 128;
     }
-    
-    function isValidEmail(email) {
-      return email is string 
-        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
-    }
-    
-    function isValidOrgId(orgId) {
-      return isValidId(orgId) && orgId.size() >= 3;
-    }
-    
-    // Optimized user path with caching
+
     function userPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
     }
-    
     function hasUserDoc(orgId) {
       return isSignedIn() && exists(userPath(orgId));
     }
-    
     function tokenOrgMatches(orgId) {
-      return isSignedIn() && request.auth.token.orgId == orgId;
+      return isSignedIn()
+        && 'orgId' in request.auth.token
+        && request.auth.token.orgId == orgId;
     }
-    
-    // Optimized membership check
     function isMember(orgId) {
-      return isValidOrgId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
+      return isValidId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
     }
-    
-    // Cached role lookup
     function memberRole(orgId) {
       return tokenOrgMatches(orgId)
         ? request.auth.token.role
         : get(userPath(orgId)).data.role;
     }
-    
-    // Role-based access functions
     function isAdmin(orgId) {
       return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
     }
-    
     function isOwner(orgId) {
       return isMember(orgId) && memberRole(orgId) == 'owner';
     }
-    
-    function isThukho(orgId) {
-      return isMember(orgId) && memberRole(orgId) == 'thukho';
+    function canManageStock(orgId) {
+      return isMember(orgId)
+        && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
     }
-    
-    function isKetoankho(orgId) {
-      return isMember(orgId) && memberRole(orgId) == 'ketoankho';
+    function canWarehouse(orgId) {
+      return isMember(orgId)
+        && memberRole(orgId) in ['owner', 'admin', 'thukho'];
     }
-    
-    function isNhanvienSale(orgId) {
-      return isMember(orgId) && memberRole(orgId) == 'nhanviensale';
-    }
-    
-    // Optimized warehouse access check
-    function canWriteWarehouse(orgId, warehouseId) {
-      return isAdmin(orgId)
-        || warehouseId in request.auth.token.warehouseAccess
-        || request.auth.token.warehouseAccess.hasAny([warehouseId]);
-    }
-    
-    function canReadWarehouse(orgId, warehouseId) {
-      return isAdmin(orgId)
-        || warehouseId in request.auth.token.warehouseAccess
-        || request.auth.token.warehouseAccess.hasAny([warehouseId]);
-    }
-    
-    // Data validation functions
-    function isValidTransactionData(data) {
-      return data.keys().hasAll(['type', 'orgId', 'warehouseId', 'items'])
-        && data.type in ['IN', 'OUT', 'ADJ', 'TRF']
-        && data.items is list
-        && data.items.size() > 0;
-    }
-    
-    function isValidProductData(data) {
-      return data.keys().hasAll(['name', 'sku'])
-        && data.name is string
-        && data.name.size() > 0
-        && data.sku is string
-        && data.sku.size() > 0;
-    }
-    
-    function isValidOrderData(data) {
-      return data.keys().hasAll(['orgId', 'customer', 'items'])
-        && data.items is list
-        && data.items.size() > 0;
-    }
-    
-    // === DENY ALL BY DEFAULT ===
+
+    // ─── Default deny ───────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }
-    
-    // === USER MANAGEMENT ===
+
+    // ─── User index (user's own org list) ───────────────────────
+    // App uses setDoc with { merge: true } and arrayUnion
     match /userIndex/{userId} {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn()
         && uid() == userId
-        && incoming().uid == uid()
-        && incoming().orgs is list
-        && incoming().email is string
-        && isValidEmail(incoming().email);
+        && incoming().uid == uid();
       allow delete: if false;
     }
-    
+
+    // ─── Sub-account secrets (server-only) ──────────────────────
     match /subAccountSecrets/{secretId} {
       allow read, write: if false;
     }
-    
-    // === ORGANIZATIONS ===
+
+    // ─── Organization ───────────────────────────────────────────
     match /organizations/{orgId} {
-      allow get: if isSignedIn() && isValidOrgId(orgId);
-      allow list: if false; // Prevent listing all organizations
-      
+      allow get: if isSignedIn();
+      allow list: if false;
       allow create: if isSignedIn()
-        && isValidOrgId(orgId)
+        && isValidId(orgId)
         && incoming().orgId == orgId
-        && incoming().ownerUid == uid()
-        && incoming().name is string
-        && incoming().name.size() > 0
-        && incoming().createdAt == request.time;
-      
-      allow update: if (isOwner(orgId) || existing().ownerUid == uid())
-        && incoming().keys().hasAll(['name', 'updatedAt'])
-        && incoming().updatedAt == request.time;
-      
+        && incoming().ownerUid == uid();
+      allow update: if isOwner(orgId) || existing().ownerUid == uid();
       allow delete: if isOwner(orgId);
-      
-      // === ORGANIZATION SUB-COLLECTIONS ===
-      
-      // Users collection
+
+      // ─── Users (membership / roles) ─────────────────────────
       match /users/{userId} {
         allow read: if isSignedIn()
           && (
             (isMember(orgId) && (uid() == userId || isAdmin(orgId)))
-            || (uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid())
+            || (uid() == userId
+                && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid())
           );
-        
-        allow create: if (isAdmin(orgId) && isValidId(userId))
-          || (isSignedIn() && uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
-        
+        allow create: if isAdmin(orgId)
+          || (isSignedIn() && uid() == userId
+              && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
+        // Allow admin OR user updating their own doc (for merge repairs)
         allow update: if isAdmin(orgId)
-          && incoming().keys().hasAll(['role', 'updatedAt'])
-          && incoming().role in ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale', 'khach3pl']
-          && incoming().updatedAt == request.time;
-        
+          || (isSignedIn() && uid() == userId);
         allow delete: if isOwner(orgId);
       }
-      
-      // Sub-accounts
+
+      // ─── Sub-accounts ───────────────────────────────────────
       match /subAccounts/{username} {
-        allow read, create, update: if isAdmin(orgId)
-          && isValidId(username)
-          && incoming().keys().hasAll(['uid', 'role', 'warehouseAccess', 'createdAt'])
-          && incoming().role in ['admin', 'thukho', 'ketoankho', 'nhanviensale', 'khach3pl']
-          && incoming().createdAt == request.time;
-        
+        allow read: if isAdmin(orgId);
+        allow create, update: if isAdmin(orgId)
+          && incoming().role in ['admin', 'thukho', 'ketoankho', 'nhanviensale', 'khach3pl'];
         allow delete: if isOwner(orgId);
       }
-      
-      // Audit Logs - Immutable
+
+      // ─── Audit logs (append-only) ───────────────────────────
+      // App writes: { action, detail?, userId, createdAt, orgId? }
       match /auditLogs/{logId} {
         allow read: if isMember(orgId);
-        
         allow create: if isMember(orgId)
-          && incoming().userId == uid()
-          && incoming().immutable == true
-          && incoming().orgId == orgId
-          && incoming().keys().hasAll(['userId', 'action', 'collection', 'orgId', 'immutable', 'timestamp'])
-          && incoming().timestamp == request.time;
-        
-        allow update, delete: if false; // Completely immutable
+          && incoming().userId == uid();
+        allow update, delete: if false;
       }
-      
-      // Transactions
+
+      // ─── Transactions (inbound / outbound) ──────────────────
+      // App writes: { orgId, type, supplier/customer, warehouse, items, total, status, createdBy, createdAt, date }
       match /transactions/{txnId} {
         allow read: if isMember(orgId);
-        
-        allow create: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
+        allow create: if canManageStock(orgId)
           && incoming().orgId == orgId
-          && isValidTransactionData(incoming())
-          && incoming().createdAt == request.time;
-        
-        allow update: if isMember(orgId)
-          && existing().status != 'LOCKED'
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
+          && incoming().type in ['IN', 'OUT'];
+        allow update: if canWarehouse(orgId)
           && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
+          && existing().status != 'LOCKED';
         allow delete: if false;
       }
-      
-      // Products & Sub-collections
+
+      // ─── Products ───────────────────────────────────────────
+      // App writes: { sku, name, category?, unit?, ... } via setDoc with sku as doc ID
       match /products/{sku} {
         allow read: if isMember(orgId);
-        
-        allow create, update: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho']
-          && isValidProductData(incoming())
-          && (!('orgId' in incoming()) || incoming().orgId == orgId)
-          && incoming().updatedAt == request.time;
-        
+        allow create, update: if canManageStock(orgId)
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
         allow delete: if isAdmin(orgId);
-        
-        // Product sub-collections (lots, serials, etc.)
+
+        // Product sub-collections (batches, lots, serials)
         match /{childColl}/{childId} {
           allow read: if isMember(orgId);
-          
-          allow create, update: if isMember(orgId)
-            && memberRole(orgId) in ['owner', 'admin', 'thukho']
-            && (!('orgId' in incoming()) || incoming().orgId == orgId)
-            && incoming().updatedAt == request.time;
-          
+          allow create, update: if canWarehouse(orgId)
+            && (!('orgId' in incoming()) || incoming().orgId == orgId);
           allow delete: if isAdmin(orgId);
         }
       }
-      
-      // Warehouses
+
+      // ─── Warehouses ─────────────────────────────────────────
+      // App writes: { code, name, address?, zones?, active, createdAt }
       match /warehouses/{warehouseId} {
-        allow read: if isMember(orgId) && canReadWarehouse(orgId, warehouseId);
-        
-        allow create: if isAdmin(orgId)
-          && isValidId(warehouseId)
-          && incoming().keys().hasAll(['name', 'type', 'active', 'createdAt'])
-          && incoming().type in ['regular', 'cold', 'bonded']
-          && incoming().createdAt == request.time;
-        
-        allow update: if isAdmin(orgId)
-          && incoming().keys().hasAll(['updatedAt'])
-          && incoming().updatedAt == request.time;
-        
-        allow delete: if isOwner(orgId);
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId);
       }
-      
-      // Orders
+
+      // ─── Inventory (stock levels per SKU-warehouse) ─────────
+      // App writes via seedData: setDoc with ID like "DT-001-KHO-TB"
+      match /inventory/{inventoryId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId)
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ─── Orders ─────────────────────────────────────────────
+      // App writes: { orgId, customer, channel, items, status, total, createdBy, createdAt }
       match /orders/{orderId} {
         allow read: if isMember(orgId);
-        
         allow create: if isMember(orgId)
           && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale']
-          && incoming().orgId == orgId
-          && isValidOrderData(incoming())
-          && incoming().createdAt == request.time;
-        
+          && incoming().orgId == orgId;
         allow update: if isMember(orgId)
           && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale']
-          && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
+          && incoming().orgId == orgId;
         allow delete: if isAdmin(orgId);
       }
-      
-      // Stocktakes
-      match /stocktakes/{stocktakeId} {
-        allow read: if isMember(orgId)
-          && (!('warehouseId' in resource.data) || canReadWarehouse(orgId, resource.data.warehouseId));
-        
-        allow create: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
-          && (!('warehouseId' in incoming()) || canWriteWarehouse(orgId, incoming().warehouseId))
-          && incoming().orgId == orgId
-          && incoming().createdAt == request.time;
-        
-        allow update: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
-          && (!('warehouseId' in existing()) || canWriteWarehouse(orgId, existing().warehouseId))
-          && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
-        allow delete: if isAdmin(orgId);
-      }
-      
-      // Transfers (Internal transfers)
+
+      // ─── Transfers (inter-warehouse) ────────────────────────
+      // App writes: { orgId, fromWarehouse, toWarehouse, note?, status, createdBy, createdAt, date }
       match /transfers/{transferId} {
         allow read: if isMember(orgId);
-        
-        allow create: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
-          && incoming().orgId == orgId
-          && incoming().keys().hasAll(['fromWarehouse', 'toWarehouse', 'items', 'status'])
-          && incoming().status in ['PENDING', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED']
-          && canWriteWarehouse(orgId, incoming().fromWarehouse)
-          && canWriteWarehouse(orgId, incoming().toWarehouse)
-          && incoming().createdAt == request.time;
-        
-        allow update: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
-          && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
+        allow create: if canWarehouse(orgId)
+          && incoming().orgId == orgId;
+        allow update: if canWarehouse(orgId)
+          && incoming().orgId == orgId;
         allow delete: if isAdmin(orgId);
       }
-      
-      // Inventory
-      match /inventory/{inventoryId} {
-        allow read: if isMember(orgId)
-          && inventoryId.matches('^[^-]+-[^-]+-[^-]+$') // sku-warehouse-location format
-          && canReadWarehouse(orgId, inventoryId.split('-')[1]);
-        
-        allow create, update: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'thukho']
-          && inventoryId.matches('^[^-]+-[^-]+-[^-]+$')
-          && canWriteWarehouse(orgId, inventoryId.split('-')[1])
-          && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
-        allow delete: if isAdmin(orgId);
-      }
-      
-      // Reports and Analytics (Read-only for most roles)
-      match /reports/{reportId} {
-        allow read: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'ketoankho'];
-        
-        allow create: if isMember(orgId)
-          && memberRole(orgId) in ['owner', 'admin', 'ketoankho']
-          && incoming().orgId == orgId
-          && incoming().generatedAt == request.time;
-        
-        allow update, delete: if isAdmin(orgId);
-      }
-      
-      // Settings and Configuration
-      match /settings/{settingId} {
+
+      // ─── Stocktakes ────────────────────────────────────────
+      // App writes: { orgId, zone, target, scans, createdBy, createdAt }
+      match /stocktakes/{stocktakeId} {
         allow read: if isMember(orgId);
-        
-        allow create, update: if isAdmin(orgId)
-          && incoming().orgId == orgId
-          && incoming().updatedAt == request.time;
-        
-        allow delete: if isOwner(orgId);
-      }
-      
-      // Integrations (3rd party connections)
-      match /integrations/{integrationId} {
-        allow read: if isAdmin(orgId);
-        
-        allow create, update: if isAdmin(orgId)
-          && incoming().orgId == orgId
-          && incoming().keys().hasAll(['provider', 'config', 'active'])
-          && incoming().provider in ['shopee', 'lazada', 'tiktok', 'woocommerce', 'ghn', 'ghtk', 'viettel']
-          && incoming().updatedAt == request.time;
-        
-        allow delete: if isOwner(orgId);
+        allow create, update: if canWarehouse(orgId)
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
+        allow delete: if isAdmin(orgId);
       }
     }
   }
