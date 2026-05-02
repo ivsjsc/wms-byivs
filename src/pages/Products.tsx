@@ -41,21 +41,38 @@ export default function HangHoa() {
   const [showOcr, setShowOcr] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
 
+  // Listen to both products AND inventory, compute real qty from inventory
   useEffect(() => {
-    if (!currentOrgId) {
-      console.log('Products: currentOrgId is not available yet.');
-      return;
-    }
-    const colRef = collection(db, 'organizations', currentOrgId, 'products');
-    const unsub = onSnapshot(query(colRef), (snap) => {
-      const list: Product[] = [];
-      snap.forEach((d) => list.push({ sku: d.id, ...(d.data() as any) }));
-      list.sort((a, b) => a.sku.localeCompare(b.sku));
-      setRows(list);
-    }, (err) => {
-      console.error('Products snapshot error:', err.code, err.message);
-    });
-    return () => unsub();
+    if (!currentOrgId) return;
+    let products: Product[] = [];
+    let invMap: Record<string, number> = {}; // sku → total qty from inventory
+
+    const merge = () => {
+      const merged = products.map((p) => ({
+        ...p,
+        qty: invMap[p.sku] ?? p.qty ?? 0,
+      }));
+      merged.sort((a, b) => a.sku.localeCompare(b.sku));
+      setRows(merged);
+    };
+
+    const unsub1 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'products')), (snap) => {
+      products = [];
+      snap.forEach((d) => products.push({ sku: d.id, ...(d.data() as any) }));
+      merge();
+    }, (err) => console.error('Products snapshot error:', err.code, err.message));
+
+    const unsub2 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'inventory')), (snap) => {
+      invMap = {};
+      snap.forEach((d) => {
+        const data = d.data();
+        const sku = data.sku ?? d.id;
+        invMap[sku] = (invMap[sku] ?? 0) + (data.qty ?? 0);
+      });
+      merge();
+    }, (err) => console.error('Inventory snapshot error:', err.code, err.message));
+
+    return () => { unsub1(); unsub2(); };
   }, [currentOrgId]);
 
   const categories = ['all', ...new Set(rows.map((r) => r.category).filter(Boolean) as string[])];
