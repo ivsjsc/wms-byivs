@@ -122,14 +122,14 @@ service cloud.firestore {
 
       // ── Products ──
       match /products/{sku} {
-        allow read: if isMember(orgId);
+        allow read: if isSignedIn(); // Temporarily allow any signed-in user to read
         allow create, update: if canManageStock(orgId)
           && (!('orgId' in incoming()) || incoming().orgId == orgId);
         allow delete: if isAdmin(orgId);
 
         // Product sub-collections (lots, serials)
         match /{childColl}/{childId} {
-          allow read: if isMember(orgId);
+          allow read: if isSignedIn(); // Temporarily allow any signed-in user to read
           allow create, update: if canManageStock(orgId);
           allow delete: if isAdmin(orgId);
         }
