@@ -49,14 +49,25 @@ service cloud.firestore {
     
     // Optimized membership check
     function isMember(orgId) {
-      return isValidOrgId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
+      return isValidOrgId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId) || isOwnerByUid(orgId));
+    }
+    
+    // Temporary fix: Check if user is owner by UID
+    function isOwnerByUid(orgId) {
+      return isSignedIn() 
+        && exists(/databases/$(database)/documents/organizations/$(orgId))
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid();
     }
     
     // Cached role lookup
     function memberRole(orgId) {
       return tokenOrgMatches(orgId)
         ? request.auth.token.role
-        : get(userPath(orgId)).data.role;
+        : hasUserDoc(orgId)
+        ? get(userPath(orgId)).data.role
+        : isOwnerByUid(orgId)
+        ? 'owner'
+        : null;
     }
     
     // Role-based access functions
