@@ -395,7 +395,7 @@ export default function Help() {
           {lang === 'vi' ? 'Phím tắt thường dùng' : 'Common Keyboard Shortcuts'}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5">
-          {SHORTCUTS.filter((s) => s.category !== 'actions').slice(0, 12).map((s, i) => (
+          {SHORTCUTS.filter((s) => s.category !== 'actions' && !(s.keys.includes('?') && s.keys.length === 1)).slice(0, 11).map((s, i) => (
             <div key={i} className="flex items-center justify-between py-1 text-xs">
               <span className="text-foreground/80">{lang === 'vi' ? s.label_vi : s.label_en}</span>
               <div className="flex items-center gap-0.5 shrink-0 ml-2">
