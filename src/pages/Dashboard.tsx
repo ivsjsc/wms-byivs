@@ -68,8 +68,10 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    if (!currentOrgId) return;
+    if (!currentOrgId || !user) return;
     const unsubs: (() => void)[] = [];
+
+    console.log('Dashboard: Setting up listeners for org', currentOrgId, 'user', user.uid);
 
     // Transactions (last 90 days)
     const q1 = query(
@@ -80,7 +82,10 @@ export default function Dashboard() {
       const list: Txn[] = [];
       snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
       setTxns(list);
-    }, (e) => console.warn('txn snapshot', e)));
+    }, (e) => {
+      console.error('txn snapshot error:', e);
+      console.error('User auth:', user.uid, 'Org:', currentOrgId);
+    }));
 
     // Inventory
     unsubs.push(onSnapshot(
@@ -90,7 +95,10 @@ export default function Dashboard() {
         snap.forEach((d) => list.push({ sku: d.id, ...(d.data() as any) }));
         setInventory(list);
       },
-      (e) => console.warn('inventory snapshot', e),
+      (e) => {
+        console.error('inventory snapshot error:', e);
+        console.error('User auth:', user.uid, 'Org:', currentOrgId);
+      },
     ));
 
     // Orders
