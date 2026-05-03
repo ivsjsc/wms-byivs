@@ -17,6 +17,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNotifications } from '../contexts/NotificationContext';
 import { createSubAccount, type Role } from '../lib/auth';
 import { NotificationService } from '../services/notificationService';
+import EnhancedUserManagement from '../components/Admin/EnhancedUserManagement';
+import AuditLogViewer from '../components/Admin/AuditLogViewer';
 import {
   Users,
   Plus,
@@ -182,10 +184,10 @@ export default function QuanTri() {
         ))}
       </div>
 
-      {tab === 'users' && <TabUsers orgId={currentOrgId} userId={user?.uid} />}
+      {tab === 'users' && <EnhancedUserManagement orgId={currentOrgId} currentUserId={user?.uid || ''} currentUserRole={role || 'admin'} />}
       {tab === 'warehouses' && <TabWarehouses orgId={currentOrgId} isOwner={role === 'owner'} userId={user?.uid} />}
       {tab === 'backup' && <TabBackup orgId={currentOrgId} userId={user?.uid} />}
-      {tab === 'logs' && <TabLogs orgId={currentOrgId} />}
+      {tab === 'logs' && <AuditLogViewer orgId={currentOrgId} />}
     </div>
   );
 }

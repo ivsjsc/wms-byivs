@@ -1,0 +1,770 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Search,
+  Filter,
+  Plus,
+  Edit,
+  Trash2,
+  Eye,
+  UserPlus,
+  UserX,
+  Settings,
+  Download,
+  RefreshCw,
+  ChevronDown,
+  Calendar,
+  Building,
+  Phone,
+  Mail,
+  MapPin,
+  Shield,
+  Clock,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  EnhancedUser,
+  UserCreateRequest,
+  UserUpdateRequest,
+  UserFilter,
+  UserStatus,
+  Role,
+  USER_STATUS_CONFIG,
+} from '../../types/admin';
+import { EnhancedUserService } from '../../services/enhancedUserService';
+import { formatDateVN, formatDateTimeVN } from '../../lib/format';
+
+interface EnhancedUserManagementProps {
+  orgId: string;
+  currentUserId: string;
+  currentUserRole: Role;
+}
+
+export default function EnhancedUserManagement({
+  orgId,
+  currentUserId,
+  currentUserRole,
+}: EnhancedUserManagementProps) {
+  const [users, setUsers] = useState<EnhancedUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<UserFilter>({
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+  });
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<EnhancedUser | null>(null);
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Load users
+  useEffect(() => {
+    loadUsers();
+  }, [orgId, filter]);
+
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const userList = await EnhancedUserService.getUsers(orgId, {
+        ...filter,
+        search: searchTerm || undefined,
+      });
+      setUsers(userList);
+    } catch (error) {
+      console.error('Error loading users:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateUser = async (request: UserCreateRequest) => {
+    try {
+      await EnhancedUserService.createUser(
+        orgId,
+        request,
+        currentUserId,
+        'Current User', // This should come from auth context
+        'user@example.com', // This should come from auth context
+        currentUserRole
+      );
+      setShowCreateModal(false);
+      loadUsers();
+    } catch (error) {
+      console.error('Error creating user:', error);
+      alert('Tạo người dùng thất bại');
+    }
+  };
+
+  const handleUpdateUser = async (request: UserUpdateRequest) => {
+    if (!selectedUser) return;
+
+    try {
+      await EnhancedUserService.updateUser(
+        orgId,
+        selectedUser.id,
+        request,
+        currentUserId,
+        'Current User',
+        'user@example.com',
+        currentUserRole
+      );
+      setShowEditModal(false);
+      setSelectedUser(null);
+      loadUsers();
+    } catch (error) {
+      console.error('Error updating user:', error);
+      alert('Cập nhật người dùng thất bại');
+    }
+  };
+
+  const handleDeleteUser = async (user: EnhancedUser) => {
+    if (!confirm(`Bạn có chắc muốn xóa người dùng "${user.displayName}"?`)) {
+      return;
+    }
+
+    try {
+      await EnhancedUserService.deleteUser(
+        orgId,
+        user.id,
+        currentUserId,
+        'Current User',
+        'user@example.com',
+        currentUserRole
+      );
+      loadUsers();
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      alert('Xóa người dùng thất bại');
+    }
+  };
+
+  const handleToggleUserStatus = async (user: EnhancedUser) => {
+    const newStatus = user.status === 'active' ? 'inactive' : 'active';
+    const reason = newStatus === 'inactive' ? 'Vô hiệu hóa theo yêu cầu' : undefined;
+
+    try {
+      await EnhancedUserService.updateUser(
+        orgId,
+        user.id,
+        { status: newStatus, deactivationReason: reason },
+        currentUserId,
+        'Current User',
+        'user@example.com',
+        currentUserRole
+      );
+      loadUsers();
+    } catch (error) {
+      console.error('Error updating user status:', error);
+      alert('Cập nhật trạng thái thất bại');
+    }
+  };
+
+  const handleExportCSV = () => {
+    const csv = EnhancedUserService.exportToCSV(users);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `users_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const getStatusConfig = (status: UserStatus) => USER_STATUS_CONFIG[status];
+
+  const getRoleLabel = (role: Role) => {
+    const labels: Record<Role, string> = {
+      owner: 'Chủ sở hữu',
+      admin: 'Quản trị viên',
+      ketoankho: 'Kế toán kho',
+      thukho: 'Thủ kho',
+      nhanviensale: 'Nhân viên Sale',
+      khach3pl: 'Khách 3PL',
+    };
+    return labels[role] || role;
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Header with actions */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <h2 className="text-lg font-semibold">Quản lý người dùng</h2>
+          <div className="text-sm text-muted-foreground">
+            {users.length} người dùng
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowFilterPanel(!showFilterPanel)}
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
+          >
+            <Filter className="h-4 w-4" />
+            Bộ lọc
+          </button>
+          
+          <button
+            onClick={handleExportCSV}
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
+          >
+            <Download className="h-4 w-4" />
+            Xuất CSV
+          </button>
+          
+          <button
+            onClick={loadUsers}
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Làm mới
+          </button>
+          
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium"
+          >
+            <Plus className="h-4 w-4" />
+            Tạo người dùng
+          </button>
+        </div>
+      </div>
+
+      {/* Search bar */}
+      <div className="flex items-center gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Tìm kiếm theo tên, username, email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full h-10 pl-10 pr-4 rounded-md border border-input bg-background text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Filter panel */}
+      {showFilterPanel && (
+        <div className="bg-card border border-border rounded-lg p-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-foreground/80 mb-1">
+                Vai trò
+              </label>
+              <select
+                value={filter.role || 'all'}
+                onChange={(e) => setFilter({ ...filter, role: e.target.value as Role | 'all' })}
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+              >
+                <option value="all">Tất cả</option>
+                <option value="owner">Chủ sở hữu</option>
+                <option value="admin">Quản trị viên</option>
+                <option value="ketoankho">Kế toán kho</option>
+                <option value="thukho">Thủ kho</option>
+                <option value="nhanviensale">Nhân viên Sale</option>
+                <option value="khach3pl">Khách 3PL</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-foreground/80 mb-1">
+                Trạng thái
+              </label>
+              <select
+                value={filter.status || 'all'}
+                onChange={(e) => setFilter({ ...filter, status: e.target.value as UserStatus | 'all' })}
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+              >
+                <option value="all">Tất cả</option>
+                <option value="active">Hoạt động</option>
+                <option value="inactive">Không hoạt động</option>
+                <option value="pending">Chờ kích hoạt</option>
+                <option value="suspended">Bị khóa</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-foreground/80 mb-1">
+                Sắp xếp theo
+              </label>
+              <select
+                value={filter.sortBy}
+                onChange={(e) => setFilter({ ...filter, sortBy: e.target.value as any })}
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+              >
+                <option value="createdAt">Ngày tạo</option>
+                <option value="updatedAt">Cập nhật</option>
+                <option value="lastLoginAt">Đăng nhập cuối</option>
+                <option value="displayName">Họ tên</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-foreground/80 mb-1">
+                Thứ tự
+              </label>
+              <select
+                value={filter.sortOrder}
+                onChange={(e) => setFilter({ ...filter, sortOrder: e.target.value as 'asc' | 'desc' })}
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+              >
+                <option value="desc">Mới nhất</option>
+                <option value="asc">Cũ nhất</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Users table */}
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <tr>
+                <th className="text-left px-3 py-2">👤 Họ tên</th>
+                <th className="text-left px-3 py-2">🆔 Username / Email</th>
+                <th className="text-left px-3 py-2">🎭 Vai trò</th>
+                <th className="text-left px-3 py-2">⚡ Trạng thái</th>
+                <th className="text-left px-3 py-2">📅 Ngày tạo</th>
+                <th className="text-left px-3 py-2">👨‍💻 Người tạo</th>
+                <th className="text-left px-3 py-2">🕐 Đăng nhập cuối</th>
+                <th className="text-left px-3 py-2">🔧 Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="text-center p-8">
+                    <div className="flex items-center justify-center gap-2">
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Đang tải...
+                    </div>
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center p-8 text-muted-foreground">
+                    <div className="flex flex-col items-center gap-2">
+                      <UserPlus className="h-8 w-8 opacity-50" />
+                      <span>Chưa có người dùng nào</span>
+                      <button
+                        onClick={() => setShowCreateModal(true)}
+                        className="text-primary hover:underline"
+                      >
+                        Tạo người dùng đầu tiên
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                users.map((user) => {
+                  const statusConfig = getStatusConfig(user.status);
+                  return (
+                    <tr key={user.id} className="border-t border-border hover:bg-muted/30">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <span className="text-xs font-medium text-primary">
+                              {user.displayName.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="font-medium">{user.displayName}</div>
+                            {user.position && (
+                              <div className="text-xs text-muted-foreground">{user.position}</div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <div>
+                          <div className="font-mono text-xs">{user.username}</div>
+                          <div className="text-xs text-muted-foreground truncate max-w-[200px]">
+                            {user.email}
+                          </div>
+                        </div>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+                          <Shield className="h-3 w-3" />
+                          {getRoleLabel(user.role)}
+                        </span>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium ${statusConfig.bgColor} ${statusConfig.color}`}>
+                          {statusConfig.icon}
+                          {statusConfig.label}
+                        </span>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <div className="text-xs">
+                          <div>{formatDateVN(user.createdAt?.toDate?.() || new Date())}</div>
+                          <div className="text-muted-foreground">bởi {user.createdByName}</div>
+                        </div>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <div className="text-xs text-muted-foreground">
+                          {user.createdByName}
+                        </div>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <div className="text-xs">
+                          {user.lastLoginAt ? (
+                            <div>{formatDateTimeVN(user.lastLoginAt.toDate())}</div>
+                          ) : (
+                            <div className="text-muted-foreground">Chưa đăng nhập</div>
+                          )}
+                          {user.loginCount > 0 && (
+                            <div className="text-muted-foreground">
+                              {user.loginCount} lần
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              setSelectedUser(user);
+                              setShowEditModal(true);
+                            }}
+                            className="p-1 rounded hover:bg-muted"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </button>
+                          
+                          <button
+                            onClick={() => handleToggleUserStatus(user)}
+                            className="p-1 rounded hover:bg-muted"
+                            title={user.status === 'active' ? 'Vô hiệu hóa' : 'Kích hoạt'}
+                          >
+                            {user.status === 'active' ? (
+                              <UserX className="h-4 w-4" />
+                            ) : (
+                              <UserPlus className="h-4 w-4" />
+                            )}
+                          </button>
+                          
+                          <button
+                            onClick={() => handleDeleteUser(user)}
+                            className="p-1 rounded hover:bg-muted text-danger"
+                            title="Xóa"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Create User Modal */}
+      {showCreateModal && (
+        <CreateUserModal
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={handleCreateUser}
+        />
+      )}
+
+      {/* Edit User Modal */}
+      {showEditModal && selectedUser && (
+        <EditUserModal
+          user={selectedUser}
+          onClose={() => {
+            setShowEditModal(false);
+            setSelectedUser(null);
+          }}
+          onSubmit={handleUpdateUser}
+        />
+      )}
+    </div>
+  );
+}
+
+// Create User Modal Component
+function CreateUserModal({ onClose, onSubmit }: {
+  onClose: () => void;
+  onSubmit: (request: UserCreateRequest) => void;
+}) {
+  const [form, setForm] = useState<UserCreateRequest>({
+    username: '',
+    email: '',
+    displayName: '',
+    role: 'thukho',
+    password: '',
+    warehouseAccess: [],
+    phone: '',
+    department: '',
+    position: '',
+    sendWelcomeEmail: true,
+    requirePasswordChange: false,
+  });
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(form);
+      onClose();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <div className="w-full max-w-md bg-card border-l border-border p-6 overflow-y-auto">
+        <h2 className="text-lg font-semibold mb-4">Tạo người dùng mới</h2>
+        
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Họ tên đầy đủ *</label>
+            <input
+              type="text"
+              required
+              value={form.displayName}
+              onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Username *</label>
+            <input
+              type="text"
+              required
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Mật khẩu *</label>
+            <input
+              type="password"
+              required
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Vai trò *</label>
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            >
+              <option value="thukho">Thủ kho</option>
+              <option value="ketoankho">Kế toán kho</option>
+              <option value="nhanviensale">Nhân viên Sale</option>
+              <option value="khach3pl">Khách 3PL</option>
+              <option value="admin">Quản trị viên</option>
+              <option value="owner">Chủ sở hữu</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Phòng ban</label>
+            <input
+              type="text"
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Chức vụ</label>
+            <input
+              type="text"
+              value={form.position}
+              onChange={(e) => setForm({ ...form, position: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Số điện thoại</label>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 px-4 rounded-md border border-input text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+            >
+              {loading ? 'Đang tạo...' : 'Tạo người dùng'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Edit User Modal Component
+function EditUserModal({ 
+  user, 
+  onClose, 
+  onSubmit 
+}: {
+  user: EnhancedUser;
+  onClose: () => void;
+  onSubmit: (request: UserUpdateRequest) => void;
+}) {
+  const [form, setForm] = useState<UserUpdateRequest>({
+    displayName: user.displayName,
+    role: user.role,
+    status: user.status,
+    warehouseAccess: user.warehouseAccess,
+    phone: user.phone,
+    department: user.department,
+    position: user.position,
+  });
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(form);
+      onClose();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <div className="w-full max-w-md bg-card border-l border-border p-6 overflow-y-auto">
+        <h2 className="text-lg font-semibold mb-4">Chỉnh sửa người dùng</h2>
+        
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Họ tên đầy đủ</label>
+            <input
+              type="text"
+              value={form.displayName}
+              onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Vai trò</label>
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            >
+              <option value="thukho">Thủ kho</option>
+              <option value="ketoankho">Kế toán kho</option>
+              <option value="nhanviensale">Nhân viên Sale</option>
+              <option value="khach3pl">Khách 3PL</option>
+              <option value="admin">Quản trị viên</option>
+              <option value="owner">Chủ sở hữu</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Trạng thái</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value as UserStatus })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            >
+              <option value="active">Hoạt động</option>
+              <option value="inactive">Không hoạt động</option>
+              <option value="pending">Chờ kích hoạt</option>
+              <option value="suspended">Bị khóa</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Phòng ban</label>
+            <input
+              type="text"
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Chức vụ</label>
+            <input
+              type="text"
+              value={form.position}
+              onChange={(e) => setForm({ ...form, position: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Số điện thoại</label>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 px-4 rounded-md border border-input text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+            >
+              {loading ? 'Đang cập nhật...' : 'Cập nhật'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
