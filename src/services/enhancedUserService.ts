@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  setDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -106,11 +107,50 @@ export class EnhancedUserService {
       const userRef = doc(db, 'organizations', orgId, 'userProfiles', userId);
       const userSnap = await getDoc(userRef);
       
+      let currentUser: EnhancedUser;
+      
       if (!userSnap.exists()) {
-        throw new Error('User not found');
-      }
+        // Create user profile if it doesn't exist
+        // First, we need to find the subAccount by UID since we don't have the username yet
+        const subAccountsQuery = query(
+          collection(db, 'organizations', orgId, 'subAccounts'),
+          where('uid', '==', userId)
+        );
+        const subAccountsSnap = await getDocs(subAccountsQuery);
+        
+        if (subAccountsSnap.empty) {
+          throw new Error('User not found in subAccounts');
+        }
 
-      const currentUser = userSnap.data() as EnhancedUser;
+        const subAccountRef = subAccountsSnap.docs[0].ref;
+        const subAccountData = subAccountsSnap.docs[0].data();
+        
+        await setDoc(userRef, {
+          id: userId,
+          username: subAccountData.username,
+          email: subAccountData.email,
+          displayName: subAccountData.displayName || subAccountData.username,
+          role: subAccountData.role,
+          status: 'active',
+          createdBy: subAccountData.createdBy,
+          createdByName: subAccountData.createdByName,
+          createdAt: subAccountData.createdAt,
+          warehouseAccess: subAccountData.warehouseAccess || [],
+          permissions: this.getRolePermissions(subAccountData.role),
+          loginCount: 0,
+          failedLoginAttempts: 0,
+          phone: subAccountData.phone,
+          department: subAccountData.department,
+          position: subAccountData.position,
+        });
+
+        // Get the newly created user data
+        const newUserSnap = await getDoc(userRef);
+        currentUser = newUserSnap.data() as EnhancedUser;
+      } else {
+        currentUser = userSnap.data() as EnhancedUser;
+      }
+      
       const updateData: any = {
         ...request,
         updatedBy: updaterId,
