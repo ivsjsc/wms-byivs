@@ -88,12 +88,16 @@ const sections: Section[] = [
     title_en: 'Inventory',
     content_vi: [
       'Xem tồn kho theo kho / vị trí / lot / serial realtime.',
+      'Tồn kho tự động cập nhật khi tạo phiếu nhập (+SL) hoặc phiếu xuất (-SL).',
+      'Dữ liệu Nhập / Xuất / Tồn luôn đồng bộ — trang Hàng hoá hiển thị tổng tồn từ tất cả kho.',
       'Lọc theo kho, trạng thái: dưới định mức (cần đặt hàng), cận date (cần xử lý).',
       'Cảnh báo tự động khi tồn kho dưới mức tối thiểu (reorder point) hoặc gần hết hạn sử dụng.',
       'Tìm kiếm theo SKU, tên hàng, lot, serial.',
     ],
     content_en: [
       'View inventory by warehouse / location / lot / serial in realtime.',
+      'Inventory auto-updates when creating inbound (+qty) or outbound (-qty) receipts.',
+      'Inbound / Outbound / Stock data always stays in sync — Products page shows total across all warehouses.',
       'Filter by warehouse, status: below reorder (needs ordering), near expiry (needs action).',
       'Auto alerts when stock drops below minimum (reorder point) or nears expiry.',
       'Search by SKU, product name, lot, serial.',
