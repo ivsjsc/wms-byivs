@@ -173,10 +173,17 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
 
   useEffect(() => {
     if (!orgId) return;
+    console.log('Admin: Fetching subAccounts for orgId:', orgId);
     const unsub = onSnapshot(collection(db, 'organizations', orgId, 'subAccounts'), (snap) => {
       const list: SubAccount[] = [];
-      snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
+      snap.forEach((d) => {
+        console.log('Admin: Found subAccount:', d.id, d.data());
+        list.push({ id: d.id, ...(d.data() as any) });
+      });
+      console.log('Admin: Total subAccounts found:', list.length);
       setSubs(list);
+    }, (error) => {
+      console.error('Admin: Error fetching subAccounts:', error);
     });
     return () => unsub();
   }, [orgId]);
@@ -185,6 +192,12 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
     if (!orgId || !form.username || !form.password) return;
     setBusy(true);
     try {
+      console.log('Admin: Creating subAccount with data:', {
+        orgId,
+        username: form.username,
+        role: form.role,
+        warehouseAccess: form.warehouseAccess.split(',').map((s) => s.trim()).filter(Boolean),
+      });
       await createSubAccount({
         orgId,
         username: form.username,
@@ -192,6 +205,7 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
         role: form.role,
         warehouseAccess: form.warehouseAccess.split(',').map((s) => s.trim()).filter(Boolean),
       });
+      console.log('Admin: subAccount created successfully');
       setOpen(false);
       setForm({ username: '', password: '', role: 'thukho', warehouseAccess: '' });
       if (userId) {
@@ -205,7 +219,7 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
       }
       alert('Đã tạo tài khoản nội bộ.');
     } catch (e: any) {
-      console.error(e);
+      console.error('Admin: Error creating subAccount:', e);
       alert(e?.message ?? 'Tạo tài khoản thất bại.');
     } finally {
       setBusy(false);
