@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, KeyRound, ChevronRight, Loader2 } from 'lucide-react';
+import { LogIn, KeyRound, ChevronRight, Loader2, Building2, Package, MapPin, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { loginWithGoogle, loginWithUsername, getLastOrgId } from '../lib/auth';
+import { useWarehouses } from '../lib/useWarehouses';
 
 export default function Login() {
   const nav = useNavigate();
@@ -15,6 +16,12 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  
+  // Get warehouse info for the selected org
+  const warehouses = useWarehouses(orgId);
+  
+  // Get current org info
+  const currentOrg = memberships.find(m => m.orgId === orgId);
 
   useEffect(() => {
     if (!loading && user && memberships.length > 0) nav('/dashboard', { replace: true });
@@ -104,6 +111,29 @@ export default function Login() {
                 placeholder="vd: org-byivs"
               />
             </Field>
+            
+            {/* Organization Info Display */}
+            {currentOrg && (
+              <div className="bg-muted/30 rounded-lg p-3 space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Building2 className="h-4 w-4 text-primary" />
+                  <span className="font-medium">{currentOrg.orgName}</span>
+                </div>
+                
+                {warehouses.length > 0 && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Package className="h-4 w-4" />
+                    <span>{warehouses.length} kho{warehouses.length > 1 ? '' : ''}: {warehouses.slice(0, 2).map(w => w.name).join(', ')}{warehouses.length > 2 ? ` +${warehouses.length - 2}` : ''}</span>
+                  </div>
+                )}
+                
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>Vai trò: {currentOrg.role === 'owner' ? 'Chủ sở hữu' : currentOrg.role === 'admin' ? 'Quản trị viên' : currentOrg.role === 'ketoankho' ? 'Kế toán kho' : currentOrg.role === 'thukho' ? 'Thủ kho' : currentOrg.role === 'nhanviensale' ? 'Nhân viên sale' : 'Khách 3PL'}</span>
+                </div>
+              </div>
+            )}
+            
             <Field label={t('login.username')}>
               <input
                 value={username}
