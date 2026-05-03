@@ -181,6 +181,72 @@ const dict = {
   'seed.button': { vi: 'Tạo dữ liệu mẫu', en: 'Load Sample Data' },
   'seed.confirm': { vi: 'Tạo dữ liệu mẫu? Dữ liệu cũ sẽ không bị xoá.', en: 'Load sample data? Existing data will not be removed.' },
 
+  // Status (Product / Stock)
+  'status.active': { vi: 'Đang bán', en: 'Active' },
+  'status.discontinued': { vi: 'Ngừng bán', en: 'Discontinued' },
+  'status.quarantine': { vi: 'Cách ly', en: 'Quarantine' },
+  'status.lowStock': { vi: 'Sắp hết', en: 'Low Stock' },
+  'status.outOfStock': { vi: 'Hết hàng', en: 'Out of Stock' },
+  'status.expired': { vi: 'Đã hết hạn', en: 'Expired' },
+  'status.nearExpiry': { vi: 'Cận hạn', en: 'Near expiry' },
+
+  // Product extra
+  'product.minStock': { vi: 'Tồn tối thiểu', en: 'Min Stock' },
+  'product.minStockHelp': { vi: 'Cảnh báo khi tồn ≤ ngưỡng này', en: 'Alert when stock ≤ this threshold' },
+  'product.requireExpiry': { vi: 'Bắt buộc nhập HSD', en: 'Require Expiry Date' },
+  'product.requireExpiryHelp': { vi: 'Bật cho thực phẩm, dược phẩm, hóa chất', en: 'Enable for food, pharma, chemicals' },
+  'product.totalIn': { vi: 'Tổng nhập', en: 'Total In' },
+  'product.totalOut': { vi: 'Tổng xuất', en: 'Total Out' },
+  'product.unit': { vi: 'Đơn vị', en: 'Unit' },
+  'product.category': { vi: 'Nhóm', en: 'Category' },
+  'product.qty': { vi: 'Tồn', en: 'Stock' },
+
+  // Inventory extra
+  'inventory.expiry': { vi: 'Hạn sử dụng', en: 'Expiry Date' },
+  'inventory.lot': { vi: 'Lô', en: 'Lot' },
+  'inventory.bin': { vi: 'Vị trí', en: 'Bin' },
+  'inventory.staff': { vi: 'Nhân viên', en: 'Staff' },
+  'inventory.lastUpdate': { vi: 'Cập nhật', en: 'Last Update' },
+  'inventory.allCategories': { vi: 'Tất cả nhóm', en: 'All Categories' },
+  'inventory.allStatuses': { vi: 'Tất cả trạng thái', en: 'All Statuses' },
+  'inventory.filterByDate': { vi: 'Lọc theo ngày', en: 'Filter by Date' },
+  'inventory.dateFrom': { vi: 'Từ ngày', en: 'From' },
+  'inventory.dateTo': { vi: 'Đến ngày', en: 'To' },
+  'inventory.expiryAlert': { vi: 'Cảnh báo HSD', en: 'Expiry Alerts' },
+  'inventory.expired': { vi: 'Đã hết hạn', en: 'Expired' },
+  'inventory.expiry30': { vi: '< 30 ngày', en: '< 30 days' },
+  'inventory.expiry60': { vi: '< 60 ngày', en: '< 60 days' },
+  'inventory.expiry90': { vi: '< 90 ngày', en: '< 90 days' },
+
+  // Transfer extra
+  'transfer.blockedZeroQty': { vi: 'Không thể chuyển — Tồn kho = 0', en: 'Cannot transfer — Stock = 0' },
+  'transfer.availableQty': { vi: 'Tồn hiện có', en: 'Available Stock' },
+  'transfer.confirmTitle': { vi: 'Xác nhận điều chuyển', en: 'Confirm Transfer' },
+  'transfer.confirmText': { vi: 'Xác nhận chuyển hàng giữa các kho?', en: 'Confirm transferring goods between warehouses?' },
+  'transfer.staff': { vi: 'Người thực hiện', en: 'Performed By' },
+
+  // Stocktake result
+  'stocktake.match': { vi: 'Khớp', en: 'Match' },
+  'stocktake.over': { vi: 'Thừa', en: 'Over' },
+  'stocktake.short': { vi: 'Thiếu', en: 'Short' },
+  'stocktake.staff': { vi: 'Nhân viên kiểm', en: 'Counted By' },
+  'stocktake.countedAt': { vi: 'Thời điểm kiểm', en: 'Counted At' },
+
+  // Inbound expiry
+  'inbound.expiry': { vi: 'Hạn sử dụng', en: 'Expiry Date' },
+  'inbound.lot': { vi: 'Lô', en: 'Lot' },
+  'inbound.expiryRequired': { vi: 'Sản phẩm này yêu cầu HSD', en: 'This product requires Expiry Date' },
+
+  // Common extras
+  'common.confirm': { vi: 'Xác nhận', en: 'Confirm' },
+  'common.warning': { vi: 'Cảnh báo', en: 'Warning' },
+  'common.search': { vi: 'Tìm kiếm', en: 'Search' },
+  'common.filter': { vi: 'Bộ lọc', en: 'Filter' },
+  'common.all': { vi: 'Tất cả', en: 'All' },
+  'common.staff': { vi: 'Nhân viên', en: 'Staff' },
+  'common.location': { vi: 'Địa điểm', en: 'Location' },
+  'common.timestamp': { vi: 'Thời gian', en: 'Timestamp' },
+
   // Roles
   'role.owner': { vi: 'Chủ sở hữu', en: 'Owner' },
   'role.admin': { vi: 'Quản trị viên', en: 'Administrator' },

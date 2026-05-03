@@ -352,28 +352,29 @@ export async function updateSubAccountUsername(
     // Update the user in Firebase Auth (this is complex and may not be directly supported)
     // For now, we'll update the Firestore records and note that the auth email needs manual update
     
-    // Update subAccounts collection
-    await updateDoc(subAccountRef, {
+    // Update subAccounts collection (use setDoc+merge for safety)
+    await setDoc(subAccountRef, {
       username: newUsername.toLowerCase(),
       email: newEmail,
       updatedAt: serverTimestamp(),
-    });
+    }, { merge: true });
 
     // Update users collection
     const userRef = doc(db, 'organizations', orgId, 'users', uid);
-    await updateDoc(userRef, {
+    await setDoc(userRef, {
       email: newEmail,
       displayName: newUsername,
       updatedAt: serverTimestamp(),
-    });
+    }, { merge: true });
 
-    // Update user profile
+    // Update user profile (create if missing — common when migrating from legacy data)
     const profileRef = doc(db, 'organizations', orgId, 'userProfiles', uid);
-    await updateDoc(profileRef, {
+    await setDoc(profileRef, {
+      id: uid,
       username: newUsername,
       email: newEmail,
       updatedAt: serverTimestamp(),
-    });
+    }, { merge: true });
 
     console.warn('Username updated in Firestore. Firebase Auth email update requires manual intervention or additional Firebase Functions.');
   } catch (error) {

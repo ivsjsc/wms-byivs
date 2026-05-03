@@ -237,7 +237,8 @@ export class EnhancedUserService {
         }
       }
 
-      await updateDoc(userRef, updateData);
+      // Use setDoc with merge to handle case where doc was just created or has incomplete data
+      await setDoc(userRef, updateData, { merge: true });
 
       // Log general update if no specific action was taken
       if (!request.role && !request.status) {

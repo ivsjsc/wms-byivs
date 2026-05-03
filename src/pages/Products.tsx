@@ -10,6 +10,7 @@ import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
 import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
+import { computeProductStatus, statusLabel, STATUS_TONES, categoryRequiresExpiry } from '../lib/status';
 
 interface Product {
   sku: string;
@@ -20,9 +21,13 @@ interface Product {
   qty?: number;
   totalIn?: number;
   totalOut?: number;
+  opening?: number; // Computed opening balance: qty - (totalIn - totalOut)
+  reconciled?: boolean; // True when opening = 0 (perfect ledger)
   cost?: number;
   price?: number;
   status?: string;
+  minStock?: number;
+  isExpiryRequired?: boolean;
   lot?: boolean;
   serial?: boolean;
   notes?: string;
@@ -42,22 +47,36 @@ export default function HangHoa() {
   const [showImport, setShowImport] = useState(false);
   const [showOcr, setShowOcr] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
 
-  // Listen to products, inventory, AND transactions to compute Nhập/Xuất/Tồn
+  // Listen to products, inventory, transactions, orders.
+  // Each source has its OWN map to avoid race conditions when listeners
+  // fire in different orders. merge() combines all sources atomically.
   useEffect(() => {
     if (!currentOrgId) return;
     let products: Product[] = [];
-    let invMap: Record<string, number> = {}; // sku → total qty from inventory
-    let inMap: Record<string, number> = {};  // sku → total inbound qty
-    let outMap: Record<string, number> = {}; // sku → total outbound qty
+    let invMap: Record<string, number> = {};       // sku → total qty in inventory (current state)
+    let txInMap: Record<string, number> = {};      // sku → IN qty from transactions
+    let txOutMap: Record<string, number> = {};     // sku → OUT qty from transactions
+    let orderOutMap: Record<string, number> = {};  // sku → OUT qty from shipped/done orders
 
     const merge = () => {
-      const merged = products.map((p) => ({
-        ...p,
-        qty: invMap[p.sku] ?? p.qty ?? 0,
-        totalIn: inMap[p.sku] ?? 0,
-        totalOut: outMap[p.sku] ?? 0,
-      }));
+      const merged = products.map((p) => {
+        const qty = invMap[p.sku] ?? p.qty ?? 0;
+        const totalIn = txInMap[p.sku] ?? 0;
+        const totalOut = (txOutMap[p.sku] ?? 0) + (orderOutMap[p.sku] ?? 0);
+        // Opening balance = current qty - net flow (in - out)
+        // If perfect ledger: opening = 0 (everything traceable via transactions)
+        const opening = qty - (totalIn - totalOut);
+        return {
+          ...p,
+          qty,
+          totalIn,
+          totalOut,
+          opening,
+          reconciled: opening === 0,
+        };
+      });
       merged.sort((a, b) => a.sku.localeCompare(b.sku));
       setRows(merged);
     };
@@ -78,10 +97,10 @@ export default function HangHoa() {
       merge();
     }, (err) => console.error('Inventory snapshot error:', err.code, err.message));
 
-    // Listen to transactions (IN/OUT) to compute totals
+    // Transactions (IN / OUT)
     const unsub3 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'transactions')), (snap) => {
-      inMap = {};
-      outMap = {};
+      txInMap = {};
+      txOutMap = {};
       snap.forEach((d) => {
         const data = d.data();
         const type = data.type as string;
@@ -90,20 +109,18 @@ export default function HangHoa() {
         for (const it of items) {
           if (!it.sku) continue;
           if (type === 'IN') {
-            inMap[it.sku] = (inMap[it.sku] ?? 0) + (it.qty ?? 0);
+            txInMap[it.sku] = (txInMap[it.sku] ?? 0) + (it.qty ?? 0);
           } else if (type === 'OUT') {
-            outMap[it.sku] = (outMap[it.sku] ?? 0) + (it.qty ?? 0);
+            txOutMap[it.sku] = (txOutMap[it.sku] ?? 0) + (it.qty ?? 0);
           }
         }
       });
       merge();
     }, (err) => console.error('Transactions snapshot error:', err.code, err.message));
 
-    // Also listen to orders (SHIPPED/DONE = outbound)
+    // Orders (SHIPPED/DONE counted as outbound)
     const unsub4 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'orders')), (snap) => {
-      // Add order outbound to outMap (only shipped/done orders)
-      // We need to merge with existing transaction outMap, so rebuild
-      // Actually, let's track order-based out separately
+      orderOutMap = {};
       snap.forEach((d) => {
         const data = d.data();
         const st = data.status as string;
@@ -112,7 +129,7 @@ export default function HangHoa() {
         if (!items) return;
         for (const it of items) {
           if (!it.sku) continue;
-          outMap[it.sku] = (outMap[it.sku] ?? 0) + (it.qty ?? 0);
+          orderOutMap[it.sku] = (orderOutMap[it.sku] ?? 0) + (it.qty ?? 0);
         }
       });
       merge();
@@ -126,7 +143,9 @@ export default function HangHoa() {
   const filtered = rows.filter((r) => {
     const fOk = !filter || r.sku.toLowerCase().includes(filter.toLowerCase()) || r.name?.toLowerCase().includes(filter.toLowerCase()) || r.barcode?.toLowerCase().includes(filter.toLowerCase());
     const cOk = catFilter === 'all' || r.category === catFilter;
-    return fOk && cOk;
+    const computedStatus = computeProductStatus(r);
+    const sOk = statusFilter === 'all' || computedStatus === statusFilter;
+    return fOk && cOk && sOk;
   });
 
   const cols: VTColumn<Product>[] = [
@@ -139,7 +158,10 @@ export default function HangHoa() {
     { key: 'totalIn', header: 'Nhập', width: 80, align: 'right', render: (r) => <span className="tabular text-success font-medium">{r.totalIn ? formatNumberVN(r.totalIn) : '—'}</span> },
     { key: 'totalOut', header: 'Xuất', width: 80, align: 'right', render: (r) => <span className="tabular text-danger font-medium">{r.totalOut ? formatNumberVN(r.totalOut) : '—'}</span> },
     { key: 'qty', header: 'Tồn', width: 80, align: 'right', render: (r) => <span className={`tabular font-bold ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
-    { key: 'status', header: 'TT', width: 90, render: (r) => <span className={`tag ${r.status === 'inactive' ? 'tag-muted' : 'tag-success'}`}>{r.status === 'inactive' ? 'Ngưng' : 'Bán'}</span> },
+    { key: 'status', header: 'TT', width: 110, render: (r) => {
+      const s = computeProductStatus(r);
+      return <span className={`tag ${STATUS_TONES[s]}`}>{statusLabel(s, lang)}</span>;
+    } },
   ];
 
   const exportCSV = () => {
@@ -184,6 +206,14 @@ export default function HangHoa() {
         </div>
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
           {categories.map((c) => <option key={c} value={c}>{c === 'all' ? t('product.allGroups') : c}</option>)}
+        </select>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+          <option value="all">{lang === 'vi' ? 'Tất cả trạng thái' : 'All statuses'}</option>
+          <option value="ACTIVE">{statusLabel('ACTIVE', lang)}</option>
+          <option value="LOW_STOCK">{statusLabel('LOW_STOCK', lang)}</option>
+          <option value="OUT_OF_STOCK">{statusLabel('OUT_OF_STOCK', lang)}</option>
+          <option value="QUARANTINE">{statusLabel('QUARANTINE', lang)}</option>
+          <option value="DISCONTINUED">{statusLabel('DISCONTINUED', lang)}</option>
         </select>
       </div>
 
@@ -286,8 +316,10 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
     category: product?.category ?? '',
     cost: product?.cost ?? 0,
     price: product?.price ?? 0,
+    minStock: product?.minStock ?? 10,
+    isExpiryRequired: product?.isExpiryRequired ?? categoryRequiresExpiry(product?.category),
     notes: product?.notes ?? '',
-    status: product?.status ?? 'active',
+    status: product?.status ?? 'ACTIVE',
     lot: product?.lot ?? false,
     serial: product?.serial ?? false,
   });
@@ -306,6 +338,8 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
         category: form.category,
         cost: form.cost,
         price: form.price,
+        minStock: form.minStock,
+        isExpiryRequired: form.isExpiryRequired,
         notes: form.notes,
         status: form.status,
         lot: form.lot,
@@ -380,33 +414,65 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
             <Field label="Giá vốn (₫)" value={String(form.cost)} onChange={(v) => up('cost', Number(v) || 0)} type="number" />
             <Field label="Giá bán (₫)" value={String(form.price)} onChange={(v) => up('price', Number(v) || 0)} type="number" />
           </div>
-          <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Mô tả thêm…" />
-
-          <div className="flex items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.lot} onChange={(e) => up('lot', e.target.checked)} className="rounded border-input" />
-              Quản lý Lot
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">Tồn tối thiểu (Min Stock)</span>
+              <input type="number" min={0} value={form.minStock} onChange={(e) => up('minStock', Number(e.target.value) || 0)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm tabular focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+              <span className="text-[10px] text-muted-foreground mt-1 block">Cảnh báo khi tồn ≤ ngưỡng này</span>
             </label>
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.serial} onChange={(e) => up('serial', e.target.checked)} className="rounded border-input" />
-              Quản lý Serial
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">Trạng thái</span>
+              <select value={form.status} onChange={(e) => up('status', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                <option value="ACTIVE">Đang bán (ACTIVE)</option>
+                <option value="DISCONTINUED">Ngừng bán (DISCONTINUED)</option>
+                <option value="QUARANTINE">Cách ly (QUARANTINE)</option>
+              </select>
+              <span className="text-[10px] text-muted-foreground mt-1 block">LOW_STOCK / OUT_OF_STOCK tự động theo tồn</span>
             </label>
           </div>
+          <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Mô tả thêm…" />
 
-          <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Trạng thái</span>
-            <select value={form.status} onChange={(e) => up('status', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-              <option value="active">Đang bán</option>
-              <option value="inactive">Ngừng bán</option>
-            </select>
-          </label>
+          <div className="bg-muted/40 rounded-md p-3 space-y-2">
+            <div className="text-xs font-semibold text-muted-foreground uppercase">Quản lý nâng cao</div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.lot} onChange={(e) => up('lot', e.target.checked)} className="rounded border-input" />
+                Quản lý Lot
+              </label>
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.serial} onChange={(e) => up('serial', e.target.checked)} className="rounded border-input" />
+                Quản lý Serial
+              </label>
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.isExpiryRequired} onChange={(e) => up('isExpiryRequired', e.target.checked)} className="rounded border-input" />
+                <span>Bắt buộc HSD</span>
+              </label>
+            </div>
+            <div className="text-[10px] text-muted-foreground">Bật "Bắt buộc HSD" cho thực phẩm, dược phẩm, hóa chất — sẽ yêu cầu nhập Hạn sử dụng khi nhập kho.</div>
+          </div>
 
           {isEdit && product && (
-            <div className="bg-muted/40 rounded-lg p-3 text-sm space-y-1">
-              <Row label="Tổng nhập" value={<span className="tabular font-bold text-success">{formatNumberVN(product.totalIn ?? 0)}</span>} />
-              <Row label="Tổng xuất" value={<span className="tabular font-bold text-danger">{formatNumberVN(product.totalOut ?? 0)}</span>} />
-              <Row label="Tồn kho" value={<span className="tabular font-bold">{formatNumberVN(product.qty ?? 0)}</span>} />
-              <Row label="Barcode" value={<span className="mono">{product.barcode || '—'}</span>} />
+            <div className="bg-muted/40 rounded-lg p-3 text-sm space-y-2">
+              <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Sổ kho (Stock Ledger)</div>
+              <Row label="Tồn ban đầu" value={<span className="tabular font-medium text-muted-foreground">{formatNumberVN(product.opening ?? 0)}</span>} />
+              <Row label="(+) Tổng nhập" value={<span className="tabular font-bold text-success">{formatNumberVN(product.totalIn ?? 0)}</span>} />
+              <Row label="(−) Tổng xuất" value={<span className="tabular font-bold text-danger">{formatNumberVN(product.totalOut ?? 0)}</span>} />
+              <div className="border-t border-border pt-1.5 mt-1.5">
+                <Row label={<span className="font-semibold">= Tồn kho hiện tại</span>} value={<span className="tabular font-bold text-primary text-base">{formatNumberVN(product.qty ?? 0)}</span>} />
+              </div>
+              {!product.reconciled && (product.opening ?? 0) !== 0 && (
+                <div className="text-[10px] text-warning bg-warning/10 border border-warning/30 rounded p-1.5 mt-2">
+                  ⚠ Có {formatNumberVN(Math.abs(product.opening ?? 0))} đơn vị {(product.opening ?? 0) > 0 ? 'chưa có chứng từ nhập' : 'chưa có chứng từ xuất'} — gốc từ dữ liệu seed/legacy.
+                </div>
+              )}
+              {product.reconciled && (
+                <div className="text-[10px] text-success bg-success/10 border border-success/30 rounded p-1.5 mt-2">
+                  ✓ Sổ kho khớp tuyệt đối — mọi thay đổi đều có chứng từ.
+                </div>
+              )}
+              <div className="pt-1 border-t border-border mt-1">
+                <Row label="Barcode" value={<span className="mono text-xs">{product.barcode || '—'}</span>} />
+              </div>
             </div>
           )}
         </div>
@@ -437,7 +503,7 @@ function Field({ label, value, onChange, type = 'text', placeholder, disabled }:
   );
 }
 
-function Row({ label, value }: { label: string; value: ReactNode }) {
+function Row({ label, value }: { label: ReactNode; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>

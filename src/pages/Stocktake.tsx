@@ -87,22 +87,33 @@ export default function KiemKe() {
   const finish = async () => {
     if (!currentOrgId) return;
     try {
+      // Compute MATCH / OVER / SHORT result against target
+      const counted = scans.length;
+      const result = counted === target ? 'MATCH' : counted > target ? 'OVER' : 'SHORT';
+      const variance = counted - target;
+      const staffName = user?.displayName ?? user?.email ?? '';
+
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'stocktakes'), {
         orgId: currentOrgId,
         zone,
         target,
+        counted,
+        variance,
+        result,
         scans,
         createdBy: user?.uid,
+        createdByName: staffName,
+        countedAt: serverTimestamp(),
         createdAt: serverTimestamp(),
       });
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'FINISH_STOCKTAKE',
-        detail: `Hoàn tất kiểm kê zone ${zone} — ${scans.length}/${target} scans`,
+        detail: `Hoàn tất kiểm kê zone ${zone} — ${counted}/${target} (${result}, lệch ${variance >= 0 ? '+' : ''}${variance}), nhân viên: ${staffName}`,
         collectionName: 'stocktakes',
         docId: ref.id,
-        meta: { zone, target, scanned: scans.length, okCount: scans.filter((s) => s.ok).length },
+        meta: { zone, target, counted, variance, result, staff: staffName, okCount: scans.filter((s) => s.ok).length },
       });
-      alert('Đã lưu phiên kiểm kê.');
+      alert(`✅ Đã lưu kiểm kê — Kết quả: ${result === 'MATCH' ? 'KHỚP' : result === 'OVER' ? `THỪA (+${variance})` : `THIẾU (${variance})`}`);
       setScans([]);
     } catch (e) {
       console.error(e);
@@ -128,6 +139,17 @@ export default function KiemKe() {
             <div className="font-extrabold tabular text-2xl">
               {formatNumberVN(scans.length)}<span className="text-white/50 text-sm font-medium"> / {formatNumberVN(target)}</span>
             </div>
+            {scans.length > 0 && (
+              <div className={`text-[10px] font-bold mt-0.5 ${
+                scans.length === target ? 'text-success' :
+                scans.length > target ? 'text-warning' :
+                'text-danger'
+              }`}>
+                {scans.length === target ? '✓ MATCH' :
+                 scans.length > target ? `+${scans.length - target} OVER` :
+                 `${scans.length - target} SHORT`}
+              </div>
+            )}
           </div>
         </div>
 

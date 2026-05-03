@@ -40,6 +40,7 @@ export default function XuatKho() {
         total,
         status: 'PENDING',
         createdBy: user?.uid,
+        createdByName: user?.displayName ?? user?.email ?? '',
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
       });
@@ -55,6 +56,8 @@ export default function XuatKho() {
           await setDoc(invRef, {
             qty: Math.max(0, existing - it.qty),
             updatedAt: serverTimestamp(),
+            updatedBy: user?.uid,
+            lastOutboundAt: serverTimestamp(),
           }, { merge: true });
         }
       }

@@ -167,25 +167,61 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
     });
   }
 
-  // 4. Create inbound transactions (last 45 days)
-  log('Tạo 18 phiếu nhập kho mẫu...');
-  const inboundTxns: { id: string; items: any[]; warehouse: string; date: string }[] = [];
+  // ─── BALANCED LEDGER SEEDING ───────────────────────────────────
+  // Strategy: Build the ledger as a real-world WMS would — every change
+  // to inventory must come from an IN/OUT transaction. This guarantees
+  // Tồn = Σ Nhập − Σ Xuất (perfect reconciliation, opening = 0).
+  //
+  // Steps:
+  //   A) Generate IN transactions (these establish inventory)
+  //   B) Generate OUT transactions (capped to available qty per SKU/wh)
+  //   C) Apply BOTH to inventory documents (single source of truth)
+  //   D) Sync product.qty = total inventory across warehouses
+
+  const whCodes = ['KHO-TB', 'KHO-TD', 'KHO-BD'];
+  const invZones: Record<string, string[]> = {
+    'KHO-TB': ['A1', 'A2', 'A3', 'B1', 'B2'],
+    'KHO-TD': ['D1', 'D2', 'E1'],
+    'KHO-BD': ['COLD-1', 'COLD-2'],
+  };
+
+  // Per-warehouse running balance per SKU — drives both inventory writes
+  // and ensures OUT transactions never exceed available stock.
+  const stockBySkuWh: Record<string, number> = {};
+  const lotBySkuWh: Record<string, string | undefined> = {};
+  const expiryBySkuWh: Record<string, string | undefined> = {};
+  const zoneBySkuWh: Record<string, string> = {};
+  const key = (sku: string, wh: string) => `${sku}|${wh}`;
+
+  // 4. Inbound transactions — generate first, they establish stock
+  log('Tạo 18 phiếu nhập kho mẫu (chứng từ gốc)...');
   for (let i = 0; i < 18; i++) {
     const dayOffset = randomBetween(0, 45);
-    const wh = pick(['KHO-TB', 'KHO-TD', 'KHO-BD']);
+    const wh = pick(whCodes);
     const numItems = randomBetween(2, 5);
-    const items = [];
+    const items: any[] = [];
     const usedSkus = new Set<string>();
     for (let j = 0; j < numItems; j++) {
       let prod;
       do { prod = pick(sampleProducts); } while (usedSkus.has(prod.sku));
       usedSkus.add(prod.sku);
       const qty = randomBetween(10, 200);
-      items.push({ sku: prod.sku, name: prod.name, qty, cost: prod.cost, lot: prod.lot ? `LOT-${dayOffset}-${j}` : undefined });
+      const lot = prod.lot ? `LOT-${dayOffset}-${j}` : undefined;
+      const isFood = prod.category === 'Thực phẩm';
+      const expiry = isFood
+        ? new Date(Date.now() + randomBetween(30, 180) * 86400000).toISOString().slice(0, 10)
+        : undefined;
+      items.push({ sku: prod.sku, name: prod.name, qty, cost: prod.cost, lot, expiry });
+
+      // Apply to running stock
+      const k = key(prod.sku, wh);
+      stockBySkuWh[k] = (stockBySkuWh[k] ?? 0) + qty;
+      if (lot) lotBySkuWh[k] = lot;
+      if (expiry) expiryBySkuWh[k] = expiry;
+      if (!zoneBySkuWh[k]) zoneBySkuWh[k] = pick(invZones[wh] ?? ['A1']);
     }
     const total = items.reduce((s, it) => s + it.qty * it.cost, 0);
-    const date = daysAgo(dayOffset);
-    const ref = await addDoc(collection(db, 'organizations', orgId, 'transactions'), {
+    await addDoc(collection(db, 'organizations', orgId, 'transactions'), {
       orgId,
       type: 'IN',
       supplier: pick(suppliers),
@@ -194,29 +230,43 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
       note: i % 3 === 0 ? 'Hàng nhập đợt đầu tuần' : '',
       items,
       total,
-      status: i < 15 ? 'CONFIRMED' : 'PENDING',
+      status: 'CONFIRMED',
       createdBy: userId,
+      createdByName: 'Seed Data',
       createdAt: serverTimestamp(),
-      date,
+      date: daysAgo(dayOffset),
     });
-    inboundTxns.push({ id: ref.id, items, warehouse: wh, date });
   }
 
-  // 5. Create outbound transactions (last 40 days)
-  log('Tạo 14 phiếu xuất kho mẫu...');
+  // 5. Outbound transactions — capped to available stock per SKU/wh
+  log('Tạo 14 phiếu xuất kho mẫu (trừ theo tồn thực)...');
   for (let i = 0; i < 14; i++) {
     const dayOffset = randomBetween(0, 40);
     const wh = pick(['KHO-TB', 'KHO-TD']);
-    const numItems = randomBetween(1, 4);
-    const items = [];
+    // Find SKUs that actually have stock in this warehouse
+    const availableSkus = sampleProducts.filter((p) => (stockBySkuWh[key(p.sku, wh)] ?? 0) > 1);
+    if (availableSkus.length === 0) continue;
+    const numItems = Math.min(randomBetween(1, 4), availableSkus.length);
+    const items: any[] = [];
     const usedSkus = new Set<string>();
     for (let j = 0; j < numItems; j++) {
       let prod;
-      do { prod = pick(sampleProducts); } while (usedSkus.has(prod.sku));
+      let attempts = 0;
+      do {
+        prod = pick(availableSkus);
+        attempts++;
+      } while (usedSkus.has(prod.sku) && attempts < 10);
+      if (usedSkus.has(prod.sku)) continue;
       usedSkus.add(prod.sku);
-      const qty = randomBetween(1, 30);
+      const k = key(prod.sku, wh);
+      const avail = stockBySkuWh[k] ?? 0;
+      if (avail <= 0) continue;
+      // Take 1-30% of stock, but at least 1, at most 30
+      const qty = Math.max(1, Math.min(30, Math.min(avail, randomBetween(1, Math.max(1, Math.floor(avail * 0.3))))));
       items.push({ sku: prod.sku, name: prod.name, qty, price: prod.price });
+      stockBySkuWh[k] = avail - qty;
     }
+    if (items.length === 0) continue;
     const total = items.reduce((s, it) => s + it.qty * it.price, 0);
     await addDoc(collection(db, 'organizations', orgId, 'transactions'), {
       orgId,
@@ -228,71 +278,49 @@ export async function seedAllData(orgId: string, userId: string, onProgress?: (m
       note: i % 4 === 0 ? 'Xuất theo đơn hàng online' : '',
       items,
       total,
-      status: i < 11 ? 'CONFIRMED' : 'PENDING',
+      status: 'CONFIRMED',
       createdBy: userId,
+      createdByName: 'Seed Data',
       createdAt: serverTimestamp(),
       date: daysAgo(dayOffset),
     });
   }
 
-  // 6. Create inventory records & track totals to update product qty
-  log('Tạo dữ liệu tồn kho...');
-  const whCodes = ['KHO-TB', 'KHO-TD', 'KHO-BD'];
-  const invZones: Record<string, string[]> = {
-    'KHO-TB': ['A1', 'A2', 'A3', 'B1', 'B2'],
-    'KHO-TD': ['D1', 'D2', 'E1'],
-    'KHO-BD': ['COLD-1', 'COLD-2'],
-  };
-
-  // Track total qty per SKU to update products
+  // 6. Apply running balances to inventory — DERIVED from transactions
+  log('Áp dụng chứng từ vào tồn kho (sổ kho khớp)...');
   const skuTotalQty: Record<string, number> = {};
-
-  for (const prod of sampleProducts) {
-    const wh = pick(whCodes);
-    const zone = pick(invZones[wh] ?? ['A1']);
-    const qty = randomBetween(5, 500);
+  for (const k of Object.keys(stockBySkuWh)) {
+    const [sku, wh] = k.split('|');
+    const qty = stockBySkuWh[k];
+    if (qty === 0) continue; // Skip zero balances
+    const prod = sampleProducts.find((p) => p.sku === sku);
+    if (!prod) continue;
     const reorderPoint = randomBetween(10, 50);
-    const isFood = prod.category === 'Thực phẩm';
-    const expiry = isFood
-      ? new Date(Date.now() + randomBetween(7, 180) * 86400000).toISOString().slice(0, 10)
-      : undefined;
-
-    skuTotalQty[prod.sku] = (skuTotalQty[prod.sku] ?? 0) + qty;
-
-    await setDoc(doc(db, 'organizations', orgId, 'inventory', `${prod.sku}-${wh}`), {
-      sku: prod.sku,
+    skuTotalQty[sku] = (skuTotalQty[sku] ?? 0) + qty;
+    const payload: any = {
+      sku,
       name: prod.name,
       warehouse: wh,
-      zone,
+      zone: zoneBySkuWh[k] ?? 'A1',
       qty,
       reorderPoint,
-      lot: prod.lot ? `LOT-2025-${randomBetween(1, 99).toString().padStart(2, '0')}` : undefined,
-      serial: prod.serial ? `SN-${randomBetween(10000, 99999)}` : undefined,
-      expiry,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (lotBySkuWh[k]) payload.lot = lotBySkuWh[k];
+    if (expiryBySkuWh[k]) payload.expiry = expiryBySkuWh[k];
+    if (prod.serial) payload.serial = `SN-${randomBetween(10000, 99999)}`;
+    await setDoc(doc(db, 'organizations', orgId, 'inventory', `${sku}-${wh}`), payload);
   }
 
-  // Add a few items with LOW stock for alert testing
-  skuTotalQty['DT-001'] = (skuTotalQty['DT-001'] ?? 0) + 3;
-  await setDoc(doc(db, 'organizations', orgId, 'inventory', 'DT-001-KHO-TB-LOW'), {
-    sku: 'DT-001', name: 'Tai nghe Bluetooth Pro', warehouse: 'KHO-TB', zone: 'A1',
-    qty: 3, reorderPoint: 20, updatedAt: serverTimestamp(),
-  });
-
-  skuTotalQty['TP-001'] = (skuTotalQty['TP-001'] ?? 0) + 45;
-  await setDoc(doc(db, 'organizations', orgId, 'inventory', 'TP-001-KHO-BD-EXP'), {
-    sku: 'TP-001', name: 'Cà phê rang xay 500g', warehouse: 'KHO-BD', zone: 'COLD-1',
-    qty: 45, reorderPoint: 10, lot: 'LOT-2025-EXP',
-    expiry: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
-    updatedAt: serverTimestamp(),
-  });
-
-  // Update product qty to match total inventory
-  log('Đồng bộ tồn kho sản phẩm...');
-  for (const [sku, totalQty] of Object.entries(skuTotalQty)) {
-    await setDoc(doc(db, 'organizations', orgId, 'products', sku), {
+  // Update product qty (sum across all warehouses) + minStock + isExpiryRequired
+  log('Đồng bộ tồn kho sản phẩm + Min Stock...');
+  for (const prod of sampleProducts) {
+    const totalQty = skuTotalQty[prod.sku] ?? 0;
+    const isExpiryRequired = ['Thực phẩm', 'Mỹ phẩm'].includes(prod.category);
+    await setDoc(doc(db, 'organizations', orgId, 'products', prod.sku), {
       qty: totalQty,
+      minStock: randomBetween(10, 30),
+      isExpiryRequired,
       updatedAt: serverTimestamp(),
     }, { merge: true });
   }
