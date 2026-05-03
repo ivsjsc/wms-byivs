@@ -5,7 +5,7 @@ import { ImportDialog } from '../components/ImportDialog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { collection, deleteDoc, doc, onSnapshot, query, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { formatNumberVN } from '../lib/format';
 import { normalizeHeaders, PRODUCT_ALIASES, downloadTemplate, type ParsedRow } from '../lib/csvImport';
@@ -221,12 +221,12 @@ export default function HangHoa() {
 
       {/* Create Drawer */}
       {showCreate && (
-        <ProductDrawer orgId={currentOrgId} userId={user?.uid} onClose={() => setShowCreate(false)} />
+        <ProductDrawer orgId={currentOrgId} userId={user?.uid} rows={rows} onClose={() => setShowCreate(false)} />
       )}
 
       {/* Detail Drawer */}
       {selected && (
-        <ProductDrawer orgId={currentOrgId} userId={user?.uid} product={selected} onClose={() => setSelected(null)} />
+        <ProductDrawer orgId={currentOrgId} userId={user?.uid} product={selected} rows={rows} onClose={() => setSelected(null)} />
       )}
 
       {/* OCR Import Dialog */}
@@ -306,7 +306,7 @@ export default function HangHoa() {
   );
 }
 
-function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | null; userId?: string; product?: Product; onClose: () => void }) {
+function ProductDrawer({ orgId, userId, product, rows, onClose }: { orgId: string | null; userId?: string; product?: Product; rows: Product[]; onClose: () => void }) {
   const isEdit = !!product;
   const [form, setForm] = useState({
     sku: product?.sku ?? '',
@@ -324,8 +324,53 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
     serial: product?.serial ?? false,
   });
   const [busy, setBusy] = useState(false);
+  const [searchingSku, setSearchingSku] = useState(false);
 
   const up = (key: string, val: any) => setForm((p) => ({ ...p, [key]: val }));
+
+  // Auto-fill product data when SKU is entered
+  const handleSkuChange = async (sku: string) => {
+    up('sku', sku);
+    
+    // Only search if not in edit mode and SKU has value
+    if (!isEdit && sku.trim() && orgId) {
+      setSearchingSku(true);
+      try {
+        const productRef = doc(db, 'organizations', orgId, 'products', sku.trim());
+        const productSnap = await getDoc(productRef);
+        
+        if (productSnap.exists()) {
+          const existingProduct = productSnap.data() as Product;
+          // Auto-fill all fields with existing data
+          setForm(prev => ({
+            ...prev,
+            name: existingProduct.name || '',
+            barcode: existingProduct.barcode || '',
+            unit: existingProduct.unit || 'Cái',
+            category: existingProduct.category || '',
+            cost: existingProduct.cost || 0,
+            price: existingProduct.price || 0,
+            minStock: existingProduct.minStock || 10,
+            isExpiryRequired: existingProduct.isExpiryRequired ?? categoryRequiresExpiry(existingProduct.category),
+            notes: existingProduct.notes || '',
+            status: existingProduct.status || 'ACTIVE',
+            lot: existingProduct.lot || false,
+            serial: existingProduct.serial || false,
+          }));
+          
+          // Show notification that product was found and auto-filled
+          console.log(`✅ Đã tìm thấy sản phẩm "${sku}" và tự động điền thông tin`);
+        }
+      } catch (error) {
+        console.log('SKU not found or error:', error);
+        // SKU doesn't exist, keep form as is for new product
+      } finally {
+        setSearchingSku(false);
+      }
+    } else {
+      setSearchingSku(false);
+    }
+  };
 
   const save = async () => {
     if (!orgId || !form.sku || !form.name) return;
@@ -403,7 +448,19 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          <Field label="Mã SKU *" value={form.sku} onChange={(v) => up('sku', v)} disabled={isEdit} placeholder="vd: SP-001" />
+          <div className="relative">
+            <Field label="Mã SKU *" value={form.sku} onChange={(v) => handleSkuChange(v)} disabled={isEdit} placeholder="vd: SP-001" />
+            {searchingSku && (
+              <div className="absolute right-2 top-8">
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              </div>
+            )}
+            {!isEdit && form.sku && !searchingSku && (
+              <div className="absolute right-2 top-8 text-xs text-muted-foreground">
+                {rows.find(r => r.sku === form.sku) ? '✓ Đã có' : '✨ Mới'}
+              </div>
+            )}
+          </div>
           <Field label="Tên hàng *" value={form.name} onChange={(v) => up('name', v)} placeholder="Tên sản phẩm" />
           <Field label="Barcode" value={form.barcode} onChange={(v) => up('barcode', v)} placeholder="EAN-13, Code128…" />
           <div className="grid grid-cols-2 gap-3">
