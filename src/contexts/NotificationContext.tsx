@@ -10,13 +10,15 @@ import {
   collection,
   doc,
   onSnapshot,
-  orderBy,
   query,
-  serverTimestamp,
-  updateDoc,
   where,
-  writeBatch,
+  orderBy,
   limit,
+  serverTimestamp,
+  getDoc,
+  setDoc,
+  updateDoc,
+  writeBatch,
   startAfter,
   getDocs,
   Timestamp,
@@ -117,17 +119,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const loadPreferences = async () => {
       try {
         const prefsRef = doc(db, 'organizations', currentOrgId, 'users', user.uid, 'preferences', 'notifications');
-        const prefsSnap = await getDocs(collection(db, 'organizations', currentOrgId, 'users', user.uid, 'preferences'));
+        const prefsSnap = await getDoc(prefsRef);
         
         let userPrefs: NotificationPreferences | null = null;
         
-        prefsSnap.forEach((doc) => {
-          if (doc.id === 'notifications') {
-            userPrefs = doc.data() as NotificationPreferences;
-          }
-        });
-
-        if (!userPrefs) {
+        if (prefsSnap.exists()) {
+          userPrefs = prefsSnap.data() as NotificationPreferences;
+          setPreferences(userPrefs);
+        } else {
           // Create default preferences
           const defaultPrefs = getDefaultNotificationPreferences(role);
           if (defaultPrefs) {
@@ -138,11 +137,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
               categoryPreferences: defaultPrefs.categoryPreferences as any,
               typePreferences: defaultPrefs.typePreferences as any,
             };
-            await updateDoc(prefsRef, fullPrefs as any);
+            await setDoc(prefsRef, fullPrefs as any);
             setPreferences(fullPrefs);
           }
-        } else {
-          setPreferences(userPrefs);
         }
       } catch (error) {
         console.error('Error loading notification preferences:', error);
@@ -158,7 +155,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     setLoading(true);
     
-    const notificationsQuery = query(
+    const q = query(
       collection(db, 'organizations', currentOrgId, 'notifications'),
       where('userId', '==', user.uid),
       orderBy('createdAt', 'desc'),
@@ -166,7 +163,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     );
 
     const unsubscribe = onSnapshot(
-      notificationsQuery,
+      q,
       (snapshot) => {
         const newNotifications: NotificationData[] = [];
         let newLastVisible = null;
