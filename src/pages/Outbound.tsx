@@ -60,10 +60,10 @@ export default function XuatKho() {
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_OUTBOUND',
-        detail: `Tạo phiếu xuất #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, KH: ${info.customer}, kho: ${info.warehouse}`,
+        detail: `Tạo phiếu xuất #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, KH: ${info.customer}, kho: ${info.warehouse}, lý do: ${info.reason}`,
         collectionName: 'transactions',
         docId: ref.id,
-        meta: { type: 'OUT', itemCount: items.length, total, warehouse: info.warehouse, customer: info.customer },
+        meta: { type: 'OUT', itemCount: items.length, total, warehouse: info.warehouse, customer: info.customer, reason: info.reason, strategy: info.strategy },
       });
     } catch (e) {
       console.error(e);
@@ -129,7 +129,7 @@ export default function XuatKho() {
               <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
             )}
           </label>
-          <Select label="Lý do xuất" value={info.reason} options={['Bán hàng', 'Trả NCC', 'Tiêu hao', 'Điều chuyển']} onChange={(v) => setInfo({ ...info, reason: v })} />
+          <Select label="Lý do xuất" value={info.reason} options={['Bán hàng', 'Trả NCC', 'Tiêu hao', 'Điều chuyển', 'Hủy hàng / Hết hạn', 'Xuất mẫu / QC', 'Cho tặng / Khuyến mãi', 'Khác']} onChange={(v) => setInfo({ ...info, reason: v })} />
           <Select label="Chiến lược chọn lô" value={info.strategy} options={['FEFO', 'FIFO', 'Manual']} onChange={(v) => setInfo({ ...info, strategy: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
           <div className="md:col-span-2 flex justify-end">
