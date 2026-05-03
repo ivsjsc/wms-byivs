@@ -111,6 +111,20 @@ service cloud.firestore {
         allow delete: if isOwner(orgId);
       }
 
+      // ── Notifications ──
+      match /notifications/{notificationId} {
+        allow read, update: if isMember(orgId) && request.auth.uid == resource.data.userId;
+        allow create: if isMember(orgId) && request.auth.uid == request.resource.data.userId;
+        allow delete: if isMember(orgId) && (request.auth.uid == resource.data.userId || isAdmin(orgId));
+      }
+
+      // ── User Preferences ──
+      match /users/{userId}/preferences/{preferenceId} {
+        allow read, update: if isMember(orgId) && request.auth.uid == userId;
+        allow create: if isMember(orgId) && request.auth.uid == userId;
+        allow delete: if isMember(orgId) && request.auth.uid == userId;
+      }
+
       // ── Audit Logs (Immutable) ──
       match /auditLogs/{logId} {
         allow read: if isMember(orgId);

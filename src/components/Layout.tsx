@@ -33,6 +33,8 @@ import { useOnline } from '../lib/useOnline';
 import { useKeyboardShortcuts } from '../lib/useKeyboardShortcuts';
 import CommandPalette from './CommandPalette';
 import ShortcutsHelp from './ShortcutsHelp';
+import NotificationBell from './Notifications/NotificationBell';
+import NotificationSettings from './Notifications/NotificationSettings';
 import type { TranslationKey } from '../lib/i18n';
 
 const navItems: { key: TranslationKey; path: string; icon: any }[] = [
@@ -214,10 +216,8 @@ export default function Layout() {
             >
               <Keyboard className="h-4 w-4" />
             </button>
-            <button className="p-2 rounded-md hover:bg-muted relative" aria-label={t('topbar.notifications')}>
-              <Bell className="h-4 w-4" />
-              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
-            </button>
+            <NotificationBell />
+            <NotificationSettings />
             <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border">
               <div className="text-right leading-tight">
                 <div className="text-xs font-medium truncate max-w-[160px]">{user?.displayName ?? user?.email ?? 'Khách'}</div>
