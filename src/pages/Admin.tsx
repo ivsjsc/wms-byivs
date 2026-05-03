@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -112,8 +113,11 @@ const warehouseTypes = [
 export default function QuanTri() {
   const { currentOrgId, role, user } = useAuth();
   const [tab, setTab] = useState<'users' | 'warehouses' | 'logs' | 'backup'>('users');
+  
+  console.log('Admin: Main component - currentOrgId:', currentOrgId, 'role:', role, 'user:', user?.uid);
 
   if (role !== 'owner' && role !== 'admin') {
+    console.log('Admin: Access denied - role:', role);
     return (
       <div className="p-6">
         <h1 className="text-lg font-semibold">Cần quyền admin</h1>
@@ -124,6 +128,23 @@ export default function QuanTri() {
     );
   }
 
+  // Debug function to test database access
+  const testDatabaseAccess = async () => {
+    if (!currentOrgId) {
+      console.log('Admin: No currentOrgId for test');
+      return;
+    }
+    try {
+      console.log('Admin: Testing database access for orgId:', currentOrgId);
+      const testRef = doc(db, 'organizations', currentOrgId, 'subAccounts', 'test-user');
+      console.log('Admin: Test doc path:', testRef.path);
+      const testSnap = await getDoc(testRef);
+      console.log('Admin: Test doc exists:', testSnap.exists());
+    } catch (error) {
+      console.error('Admin: Database access test failed:', error);
+    }
+  };
+
   return (
     <div className="page-container space-y-4">
       <header>
@@ -133,6 +154,9 @@ export default function QuanTri() {
         <p className="text-sm text-muted-foreground">
           Người dùng, kho bãi, công ty & nhật ký hệ thống.
         </p>
+        <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded">
+          Test DB Access
+        </button>
       </header>
 
       <div className="flex gap-2 border-b border-border overflow-x-auto">
@@ -172,21 +196,33 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!orgId) return;
-    console.log('Admin: Fetching subAccounts for orgId:', orgId);
-    const unsub = onSnapshot(collection(db, 'organizations', orgId, 'subAccounts'), (snap) => {
+    console.log('Admin: TabUsers useEffect - orgId:', orgId, 'userId:', userId);
+    if (!orgId) {
+      console.log('Admin: No orgId provided, skipping fetch');
+      return;
+    }
+    console.log('Admin: Setting up subAccounts listener for orgId:', orgId);
+    const collectionRef = collection(db, 'organizations', orgId, 'subAccounts');
+    console.log('Admin: Collection path:', collectionRef.path);
+    const unsub = onSnapshot(collectionRef, (snap) => {
+      console.log('Admin: Received snapshot, size:', snap.size);
       const list: SubAccount[] = [];
       snap.forEach((d) => {
         console.log('Admin: Found subAccount:', d.id, d.data());
         list.push({ id: d.id, ...(d.data() as any) });
       });
       console.log('Admin: Total subAccounts found:', list.length);
+      console.log('Admin: Setting subs state:', list);
       setSubs(list);
     }, (error) => {
       console.error('Admin: Error fetching subAccounts:', error);
+      console.error('Admin: Error details:', error.code, error.message);
     });
-    return () => unsub();
-  }, [orgId]);
+    return () => {
+      console.log('Admin: Cleaning up subAccounts listener');
+      unsub();
+    };
+  }, [orgId, userId]);
 
   const create = async () => {
     if (!orgId || !form.username || !form.password) return;
