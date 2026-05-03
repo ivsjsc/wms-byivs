@@ -11,7 +11,7 @@ import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from 
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 
-interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; }
+interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; }
 
 const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
@@ -59,27 +59,33 @@ export default function NhapKho() {
         total,
         status: 'PENDING',
         createdBy: user?.uid,
+        createdByName: user?.displayName ?? user?.email ?? '',
         createdAt: serverTimestamp(),
         date: new Date().toISOString(),
       });
 
-      // Update inventory: add qty for each item
+      // Update inventory: add qty for each item — lot+expiry preserved per record
       for (const it of items) {
         if (!it.sku) continue;
-        const invId = `${it.sku}-${info.warehouse}`;
+        // If lot is specified, use sku-warehouse-lot key to keep lots separate (FEFO requires this)
+        const invId = it.lot ? `${it.sku}-${info.warehouse}-${it.lot}` : `${it.sku}-${info.warehouse}`;
         const invRef = doc(db, 'organizations', currentOrgId, 'inventory', invId);
         const invSnap = await getDoc(invRef);
         const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
-        await setDoc(invRef, {
+        const payload: any = {
           sku: it.sku,
           name: it.name,
           warehouse: info.warehouse,
           zone: invSnap.exists() ? invSnap.data().zone : 'A1',
           qty: existing + it.qty,
-          lot: it.lot ?? (invSnap.exists() ? invSnap.data().lot : undefined),
           reorderPoint: invSnap.exists() ? invSnap.data().reorderPoint : 10,
           updatedAt: serverTimestamp(),
-        }, { merge: true });
+          updatedBy: user?.uid,
+          lastInboundAt: serverTimestamp(),
+        };
+        if (it.lot) payload.lot = it.lot;
+        if (it.expiry) payload.expiry = it.expiry;
+        await setDoc(invRef, payload, { merge: true });
       }
 
       setSavedId(ref.id);
@@ -179,15 +185,17 @@ export default function NhapKho() {
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
                   <th className="py-2 pr-2">SKU</th>
                   <th className="py-2 pr-2">Tên hàng</th>
-                  <th className="py-2 pr-2 w-24 text-right">SL</th>
-                  <th className="py-2 pr-2 w-32 text-right">Giá vốn</th>
-                  <th className="py-2 pr-2 w-32 text-right">Thành tiền</th>
+                  <th className="py-2 pr-2 w-20 text-right">SL</th>
+                  <th className="py-2 pr-2 w-28 text-right">Giá vốn</th>
+                  <th className="py-2 pr-2 w-24">Lot</th>
+                  <th className="py-2 pr-2 w-32">Hạn SD</th>
+                  <th className="py-2 pr-2 w-28 text-right">Thành tiền</th>
                   <th className="py-2 w-10" />
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 && (
-                  <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
+                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
                 )}
                 {items.map((it, i) => (
                   <tr key={i} className="border-b border-border">
@@ -195,6 +203,8 @@ export default function NhapKho() {
                     <td className="py-1 pr-2"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
                     <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
                     <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
+                    <td className="py-1 pr-2"><input className="cell mono" placeholder="Lot..." value={it.lot ?? ''} onChange={(e) => updateItem(i, { lot: e.target.value })} /></td>
+                    <td className="py-1 pr-2"><input type="date" className="cell tabular" value={it.expiry ?? ''} onChange={(e) => updateItem(i, { expiry: e.target.value })} /></td>
                     <td className="py-1 pr-2 text-right tabular font-medium">{formatVND(it.qty * it.cost)}</td>
                     <td className="py-1"><button className="text-danger hover:opacity-80" onClick={() => removeItem(i)}><Trash2 className="h-4 w-4" /></button></td>
                   </tr>
