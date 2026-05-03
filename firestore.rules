@@ -107,7 +107,8 @@ service cloud.firestore {
 
       // ── Sub Accounts ──
       match /subAccounts/{username} {
-        allow read, create, update: if isAdmin(orgId);
+        allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == request.auth.uid);
+        allow create, update: if isAdmin(orgId);
         allow delete: if isOwner(orgId);
       }
 
@@ -128,7 +129,7 @@ service cloud.firestore {
       // ── User Profiles (Enhanced) ──
       match /userProfiles/{userId} {
         allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId));
-        allow create: if isAdmin(orgId);
+        allow create: if isAdmin(orgId) || request.auth.uid == userId;
         allow update: if isAdmin(orgId) || request.auth.uid == userId;
         allow delete: if isAdmin(orgId);
       }
