@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
+import { useWarehouses } from '../lib/useWarehouses';
 import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus, X, Save, Loader2, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
@@ -16,6 +17,7 @@ interface Order {
   customer?: string;
   phone?: string;
   address?: string;
+  warehouse?: string;
   total?: number;
   status?: string;
   date?: string;
@@ -30,6 +32,7 @@ const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED'
 export default function DonHang() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
+  const warehouses = useWarehouses(currentOrgId);
   const [rows, setRows] = useState<Order[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [showCreate, setShowCreate] = useState(false);
@@ -104,15 +107,15 @@ export default function DonHang() {
 
       <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 320px)" onRowClick={(r) => setDetail(r)} emptyText="Chưa có đơn hàng." />
 
-      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} onClose={() => setShowCreate(false)} />}
+      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} />}
       {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} />}
     </div>
   );
 }
 
 /* ---- Create drawer ---- */
-function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; userId?: string; onClose: () => void }) {
-  const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', notes: '' });
+function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void }) {
+  const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', warehouse: '', notes: '' });
   const [items, setItems] = useState<OrderItem[]>([{ sku: '', name: '', qty: 1, price: 0 }]);
   const [busy, setBusy] = useState(false);
 
@@ -169,6 +172,17 @@ function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; u
               </select>
             </label>
           </div>
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho xuất <span className="text-danger">*</span></span>
+            {warehouses.length > 0 ? (
+              <select value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                <option value="">— Chọn kho —</option>
+                {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+              </select>
+            ) : (
+              <input value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} placeholder="Nhập mã kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+            )}
+          </label>
           <Field label="Địa chỉ giao" value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
           <Field label="Ghi chú" value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} />
 
@@ -191,7 +205,7 @@ function OrderCreateDrawer({ orgId, userId, onClose }: { orgId: string | null; u
         </div>
         <div className="p-4 border-t border-border flex justify-end gap-2">
           <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
-          <button onClick={save} disabled={busy || !form.customer} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+          <button onClick={save} disabled={busy || !form.customer || !form.warehouse} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang tạo…</> : 'Tạo đơn'}
           </button>
         </div>
@@ -211,6 +225,45 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
     setBusy(true);
     try {
       await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { status: newStatus, updatedAt: serverTimestamp() });
+
+      const warehouse = order.warehouse;
+      const orderItems = order.items ?? [];
+
+      // Deduct inventory when SHIPPED (only if transitioning from non-shipped state)
+      if (newStatus === 'SHIPPED' && oldStatus !== 'SHIPPED' && oldStatus !== 'DONE' && warehouse) {
+        for (const it of orderItems) {
+          if (!it.sku) continue;
+          const invId = `${it.sku}-${warehouse}`;
+          const invRef = doc(db, 'organizations', orgId, 'inventory', invId);
+          const invSnap = await getDoc(invRef);
+          if (invSnap.exists()) {
+            const existing = invSnap.data().qty ?? 0;
+            await setDoc(invRef, {
+              qty: Math.max(0, existing - it.qty),
+              updatedAt: serverTimestamp(),
+            }, { merge: true });
+          }
+        }
+      }
+
+      // Reverse inventory if CANCELLED from a shipped/done state
+      if (newStatus === 'CANCELLED' && (oldStatus === 'SHIPPED' || oldStatus === 'DONE') && warehouse) {
+        for (const it of orderItems) {
+          if (!it.sku) continue;
+          const invId = `${it.sku}-${warehouse}`;
+          const invRef = doc(db, 'organizations', orgId, 'inventory', invId);
+          const invSnap = await getDoc(invRef);
+          const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
+          await setDoc(invRef, {
+            sku: it.sku,
+            name: it.name,
+            warehouse,
+            qty: existing + it.qty,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        }
+      }
+
       setStatus(newStatus);
       if (userId) {
         writeAuditLog(orgId, userId, {
@@ -218,7 +271,7 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
           detail: `Đơn #${order.id.slice(-8).toUpperCase()}: ${statusLabel[oldStatus] ?? oldStatus} → ${statusLabel[newStatus] ?? newStatus}`,
           collectionName: 'orders',
           docId: order.id,
-          meta: { oldStatus, newStatus },
+          meta: { oldStatus, newStatus, warehouse, itemCount: orderItems.length },
         });
       }
     } catch (e) {
@@ -245,6 +298,7 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
             <Info label="Khách hàng" value={order.customer ?? '—'} />
             <Info label="SĐT" value={order.phone ?? '—'} />
             <Info label="Nguồn" value={order.source ?? 'POS'} />
+            <Info label="Kho xuất" value={order.warehouse ?? '—'} />
             <Info label="Ngày tạo" value={formatDateTimeVN(order.date)} />
           </div>
           {order.address && <Info label="Địa chỉ giao" value={order.address} />}

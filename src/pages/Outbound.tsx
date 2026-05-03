@@ -3,12 +3,13 @@ import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'fireba
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle, Upload } from 'lucide-react';
+import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle, Upload, Camera } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
+import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 
 interface Item { sku: string; name: string; qty: number; price: number; serial?: string; }
 
@@ -23,6 +24,7 @@ export default function XuatKho() {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [showOcr, setShowOcr] = useState(false);
 
   const total = items.reduce((s, it) => s + it.qty * it.price, 0);
 
@@ -139,7 +141,7 @@ export default function XuatKho() {
       )}
 
       {step === 1 && (
-        <ItemEditor items={items} setItems={setItems} onBack={() => setStep(0)} onNext={() => setStep(2)} total={total} />
+        <ItemEditor items={items} setItems={setItems} onBack={() => setStep(0)} onNext={() => setStep(2)} total={total} onOcr={() => setShowOcr(true)} />
       )}
 
       {step === 2 && (
@@ -167,11 +169,24 @@ export default function XuatKho() {
           </div>
         </div>
       )}
+
+      {/* OCR Import Dialog */}
+      <OcrImportDialog
+        open={showOcr}
+        onClose={() => setShowOcr(false)}
+        onImport={async (ocrRows: OcrRow[]) => {
+          const imported: Item[] = ocrRows
+            .filter((r) => r.sku)
+            .map((r) => ({ sku: r.sku, name: r.name, qty: r.qty || 1, price: r.cost || 0 }));
+          setItems((prev) => [...prev, ...imported]);
+          return imported.length;
+        }}
+      />
     </div>
   );
 }
 
-function ItemEditor({ items, setItems, onBack, onNext, total }: { items: Item[]; setItems: (fn: (arr: Item[]) => Item[]) => void; onBack: () => void; onNext: () => void; total: number }) {
+function ItemEditor({ items, setItems, onBack, onNext, total, onOcr }: { items: Item[]; setItems: (fn: (arr: Item[]) => Item[]) => void; onBack: () => void; onNext: () => void; total: number; onOcr: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const add = () => setItems((arr) => [...arr, { sku: '', name: '', qty: 1, price: 0 }]);
   const update = (i: number, p: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...p } : it)));
@@ -196,6 +211,9 @@ function ItemEditor({ items, setItems, onBack, onNext, total }: { items: Item[];
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Danh sách hàng xuất</h2>
         <div className="flex gap-2">
+          <button onClick={onOcr} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-sm font-medium">
+            <Camera className="h-4 w-4" /> Chụp ảnh
+          </button>
           <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
             <Upload className="h-4 w-4" /> Import CSV
           </button>
