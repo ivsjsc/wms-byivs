@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload, Camera } from 'lucide-react';
+import { Plus, Filter, FileSpreadsheet, Tag, Package, X, Save, Loader2, Upload, Camera, Download, ArrowUpCircle } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { ImportDialog } from '../components/ImportDialog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
@@ -18,6 +18,8 @@ interface Product {
   unit?: string;
   category?: string;
   qty?: number;
+  totalIn?: number;
+  totalOut?: number;
   cost?: number;
   price?: number;
   status?: string;
@@ -41,16 +43,20 @@ export default function HangHoa() {
   const [showOcr, setShowOcr] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
 
-  // Listen to both products AND inventory, compute real qty from inventory
+  // Listen to products, inventory, AND transactions to compute Nhập/Xuất/Tồn
   useEffect(() => {
     if (!currentOrgId) return;
     let products: Product[] = [];
     let invMap: Record<string, number> = {}; // sku → total qty from inventory
+    let inMap: Record<string, number> = {};  // sku → total inbound qty
+    let outMap: Record<string, number> = {}; // sku → total outbound qty
 
     const merge = () => {
       const merged = products.map((p) => ({
         ...p,
         qty: invMap[p.sku] ?? p.qty ?? 0,
+        totalIn: inMap[p.sku] ?? 0,
+        totalOut: outMap[p.sku] ?? 0,
       }));
       merged.sort((a, b) => a.sku.localeCompare(b.sku));
       setRows(merged);
@@ -72,7 +78,47 @@ export default function HangHoa() {
       merge();
     }, (err) => console.error('Inventory snapshot error:', err.code, err.message));
 
-    return () => { unsub1(); unsub2(); };
+    // Listen to transactions (IN/OUT) to compute totals
+    const unsub3 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'transactions')), (snap) => {
+      inMap = {};
+      outMap = {};
+      snap.forEach((d) => {
+        const data = d.data();
+        const type = data.type as string;
+        const items = data.items as Array<{ sku: string; qty: number }> | undefined;
+        if (!items) return;
+        for (const it of items) {
+          if (!it.sku) continue;
+          if (type === 'IN') {
+            inMap[it.sku] = (inMap[it.sku] ?? 0) + (it.qty ?? 0);
+          } else if (type === 'OUT') {
+            outMap[it.sku] = (outMap[it.sku] ?? 0) + (it.qty ?? 0);
+          }
+        }
+      });
+      merge();
+    }, (err) => console.error('Transactions snapshot error:', err.code, err.message));
+
+    // Also listen to orders (SHIPPED/DONE = outbound)
+    const unsub4 = onSnapshot(query(collection(db, 'organizations', currentOrgId, 'orders')), (snap) => {
+      // Add order outbound to outMap (only shipped/done orders)
+      // We need to merge with existing transaction outMap, so rebuild
+      // Actually, let's track order-based out separately
+      snap.forEach((d) => {
+        const data = d.data();
+        const st = data.status as string;
+        if (st !== 'SHIPPED' && st !== 'DONE') return;
+        const items = data.items as Array<{ sku: string; qty: number }> | undefined;
+        if (!items) return;
+        for (const it of items) {
+          if (!it.sku) continue;
+          outMap[it.sku] = (outMap[it.sku] ?? 0) + (it.qty ?? 0);
+        }
+      });
+      merge();
+    }, (err) => console.error('Orders snapshot error:', err.code, err.message));
+
+    return () => { unsub1(); unsub2(); unsub3(); unsub4(); };
   }, [currentOrgId]);
 
   const categories = ['all', ...new Set(rows.map((r) => r.category).filter(Boolean) as string[])];
@@ -87,17 +133,19 @@ export default function HangHoa() {
     { key: 'img', header: '', width: 56, render: () => <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground"><Package className="h-4 w-4" /></div> },
     { key: 'sku', header: 'Mã SKU', width: 140, render: (r) => <span className="mono text-foreground">{r.sku}</span> },
     { key: 'name', header: 'Tên hàng', render: (r) => <span className="font-medium truncate">{r.name ?? '—'}</span> },
-    { key: 'barcode', header: 'Barcode', width: 160, render: (r) => <span className="mono text-muted-foreground">{r.barcode ?? '—'}</span> },
-    { key: 'unit', header: 'Đơn vị', width: 90, render: (r) => r.unit ?? '—' },
-    { key: 'category', header: 'Nhóm', width: 110, render: (r) => r.category ? <span className="tag tag-muted">{r.category}</span> : <span className="text-muted-foreground">—</span> },
-    { key: 'qty', header: 'Tồn', width: 100, align: 'right', render: (r) => <span className="tabular font-medium">{formatNumberVN(r.qty ?? 0)}</span> },
-    { key: 'status', header: 'Trạng thái', width: 110, render: (r) => <span className={`tag ${r.status === 'inactive' ? 'tag-muted' : 'tag-success'}`}>{r.status === 'inactive' ? 'Ngưng' : 'Đang bán'}</span> },
+    { key: 'barcode', header: 'Barcode', width: 140, render: (r) => <span className="mono text-muted-foreground">{r.barcode ?? '—'}</span> },
+    { key: 'unit', header: 'ĐVT', width: 70, render: (r) => r.unit ?? '—' },
+    { key: 'category', header: 'Nhóm', width: 100, render: (r) => r.category ? <span className="tag tag-muted">{r.category}</span> : <span className="text-muted-foreground">—</span> },
+    { key: 'totalIn', header: 'Nhập', width: 80, align: 'right', render: (r) => <span className="tabular text-success font-medium">{r.totalIn ? formatNumberVN(r.totalIn) : '—'}</span> },
+    { key: 'totalOut', header: 'Xuất', width: 80, align: 'right', render: (r) => <span className="tabular text-danger font-medium">{r.totalOut ? formatNumberVN(r.totalOut) : '—'}</span> },
+    { key: 'qty', header: 'Tồn', width: 80, align: 'right', render: (r) => <span className={`tabular font-bold ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
+    { key: 'status', header: 'TT', width: 90, render: (r) => <span className={`tag ${r.status === 'inactive' ? 'tag-muted' : 'tag-success'}`}>{r.status === 'inactive' ? 'Ngưng' : 'Bán'}</span> },
   ];
 
   const exportCSV = () => {
     const BOM = '﻿';
-    const headers = ['SKU', 'Tên', 'Barcode', 'Đơn vị', 'Nhóm', 'Tồn kho', 'Giá vốn', 'Giá bán', 'Trạng thái'];
-    const csvRows = filtered.map((r) => [r.sku, r.name, r.barcode ?? '', r.unit ?? '', r.category ?? '', String(r.qty ?? 0), String(r.cost ?? 0), String(r.price ?? 0), r.status ?? 'active'].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+    const headers = ['SKU', 'Tên', 'Barcode', 'Đơn vị', 'Nhóm', 'Nhập', 'Xuất', 'Tồn kho', 'Giá vốn', 'Giá bán', 'Trạng thái'];
+    const csvRows = filtered.map((r) => [r.sku, r.name, r.barcode ?? '', r.unit ?? '', r.category ?? '', String(r.totalIn ?? 0), String(r.totalOut ?? 0), String(r.qty ?? 0), String(r.cost ?? 0), String(r.price ?? 0), r.status ?? 'active'].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
     const blob = new Blob([BOM + headers.join(',') + '\n' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -193,18 +241,11 @@ export default function HangHoa() {
           expectedColumns={['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán']}
           onDownloadTemplate={() => downloadTemplate('mau-hang-hoa.csv', ['SKU', 'Tên hàng', 'Barcode', 'Đơn vị', 'Nhóm', 'Giá vốn', 'Giá bán'], [['SP-001', 'Sản phẩm mẫu', '8901234567890', 'Cái', 'Điện tử', '100000', '150000']])}
           onImport={async (rows) => {
-            console.log('Import rows:', rows);
             if (!currentOrgId) throw new Error('Chưa chọn tổ chức.');
             let count = 0;
             for (const row of rows) {
-              console.log('Processing row:', row);
               const mapped = normalizeHeaders(row, PRODUCT_ALIASES);
-              console.log('Mapped:', mapped);
-              if (!mapped.sku) {
-                console.warn('Skipping row without SKU:', row);
-                continue;
-              }
-              console.log('Import: Writing to path:', `organizations/${currentOrgId}/products/${mapped.sku}`);
+              if (!mapped.sku) continue;
               await setDoc(doc(db, 'organizations', currentOrgId, 'products', mapped.sku), {
                 name: mapped.name ?? '',
                 barcode: mapped.barcode ?? '',
@@ -217,9 +258,7 @@ export default function HangHoa() {
                 updatedAt: serverTimestamp(),
               }, { merge: true });
               count++;
-              console.log(`Imported ${count}: ${mapped.sku}`);
             }
-            console.log(`Total imported: ${count}`);
             if (count > 0 && user) {
               writeAuditLog(currentOrgId, user.uid, {
                 action: 'IMPORT_PRODUCTS',
@@ -364,6 +403,8 @@ function ProductDrawer({ orgId, userId, product, onClose }: { orgId: string | nu
 
           {isEdit && product && (
             <div className="bg-muted/40 rounded-lg p-3 text-sm space-y-1">
+              <Row label="Tổng nhập" value={<span className="tabular font-bold text-success">{formatNumberVN(product.totalIn ?? 0)}</span>} />
+              <Row label="Tổng xuất" value={<span className="tabular font-bold text-danger">{formatNumberVN(product.totalOut ?? 0)}</span>} />
               <Row label="Tồn kho" value={<span className="tabular font-bold">{formatNumberVN(product.qty ?? 0)}</span>} />
               <Row label="Barcode" value={<span className="mono">{product.barcode || '—'}</span>} />
             </div>

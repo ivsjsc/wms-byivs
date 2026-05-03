@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useWarehouses } from '../lib/useWarehouses';
-import { ShoppingCart, RefreshCw, Package, Box, Truck, Plus, X, Save, Loader2, FileSpreadsheet, Trash2 } from 'lucide-react';
+import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
@@ -23,6 +23,7 @@ interface Order {
   date?: string;
   items?: OrderItem[];
   notes?: string;
+  createdBy?: string;
 }
 
 const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger' };
@@ -35,8 +36,10 @@ export default function DonHang() {
   const warehouses = useWarehouses(currentOrgId);
   const [rows, setRows] = useState<Order[]>([]);
   const [filter, setFilter] = useState<string>('all');
+  const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Order | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -49,12 +52,45 @@ export default function DonHang() {
     return () => unsub();
   }, [currentOrgId]);
 
-  const filtered = rows.filter((r) => filter === 'all' || r.status === filter);
+  // Auto-hide toast after 4s
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Filter by status + search by SKU, customer, order ID
+  const filtered = rows.filter((r) => {
+    const statusOk = filter === 'all' || r.status === filter;
+    if (!statusOk) return false;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    // Search in order ID
+    if (r.id.toLowerCase().includes(q)) return true;
+    // Search in customer name
+    if (r.customer?.toLowerCase().includes(q)) return true;
+    // Search in phone
+    if (r.phone?.toLowerCase().includes(q)) return true;
+    // Search in warehouse
+    if (r.warehouse?.toLowerCase().includes(q)) return true;
+    // Search in item SKUs and names
+    if (r.items?.some((it) => it.sku.toLowerCase().includes(q) || it.name?.toLowerCase().includes(q))) return true;
+    return false;
+  });
 
   const exportCSV = () => {
     const BOM = '﻿';
-    const headers = ['Mã đơn', 'Nguồn', 'Khách hàng', 'SĐT', 'Tổng tiền', 'Ngày', 'Trạng thái'];
-    const csvRows = rows.map((r) => [r.id.slice(-8).toUpperCase(), r.source ?? 'POS', r.customer ?? '', r.phone ?? '', String(r.total ?? 0), r.date ?? '', statusLabel[r.status ?? ''] ?? ''].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+    const headers = ['Mã đơn', 'Nguồn', 'Khách hàng', 'SĐT', 'Kho xuất', 'Tổng tiền', 'Ngày', 'Trạng thái', 'SKU', 'Sản phẩm', 'SL', 'Đơn giá'];
+    const csvRows: string[] = [];
+    for (const r of rows) {
+      if (!r.items || r.items.length === 0) {
+        csvRows.push([r.id.slice(-8).toUpperCase(), r.source ?? 'POS', r.customer ?? '', r.phone ?? '', r.warehouse ?? '', String(r.total ?? 0), r.date ?? '', statusLabel[r.status ?? ''] ?? '', '', '', '', ''].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+      } else {
+        for (const it of r.items) {
+          csvRows.push([r.id.slice(-8).toUpperCase(), r.source ?? 'POS', r.customer ?? '', r.phone ?? '', r.warehouse ?? '', String(r.total ?? 0), r.date ?? '', statusLabel[r.status ?? ''] ?? '', it.sku, it.name, String(it.qty), String(it.price)].map((c) => `"${c.replace(/"/g, '""')}"`).join(','));
+        }
+      }
+    }
     const blob = new Blob([BOM + headers.join(',') + '\n' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -64,12 +100,13 @@ export default function DonHang() {
 
   const cols: VTColumn<Order>[] = [
     { key: 'id', header: 'Mã đơn', width: 120, render: (r) => <span className="mono">#{r.id.slice(-8).toUpperCase()}</span> },
-    { key: 'src', header: 'Nguồn', width: 100, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
+    { key: 'src', header: 'Nguồn', width: 90, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
     { key: 'cust', header: 'Khách hàng', render: (r) => r.customer ?? '—' },
+    { key: 'wh', header: 'Kho xuất', width: 100, render: (r) => r.warehouse ? <span className="mono text-xs">{r.warehouse}</span> : <span className="text-muted-foreground">—</span> },
     { key: 'items', header: 'SP', width: 60, align: 'right', render: (r) => <span className="tabular">{r.items?.length ?? 0}</span> },
     { key: 'total', header: 'Tổng tiền', width: 130, align: 'right', render: (r) => <span className="tabular font-medium">{formatVND(r.total ?? 0)}</span> },
     { key: 'date', header: 'Ngày', width: 140, render: (r) => formatDateTimeVN(r.date) },
-    { key: 'status', header: 'Trạng thái', width: 120, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
+    { key: 'status', header: 'Trạng thái', width: 110, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
   ];
 
   return (
@@ -89,6 +126,27 @@ export default function DonHang() {
         </div>
       </header>
 
+      {/* Toast notification */}
+      {toast && (
+        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium ${toast.type === 'success' ? 'bg-success/10 border border-success/30 text-success' : 'bg-danger/10 border border-danger/30 text-danger'}`}>
+          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Search bar */}
+      <div className="bg-card border border-border rounded-lg p-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm theo mã đơn, khách hàng, SĐT, kho, mã SKU sản phẩm…"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
+          />
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
         {[
           { k: 'all', label: 'Tất cả', icon: ShoppingCart },
@@ -105,10 +163,10 @@ export default function DonHang() {
         ))}
       </div>
 
-      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 320px)" onRowClick={(r) => setDetail(r)} emptyText="Chưa có đơn hàng." />
+      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 380px)" onRowClick={(r) => setDetail(r)} emptyText={search ? `Không tìm thấy đơn hàng cho "${search}"` : 'Chưa có đơn hàng.'} />
 
       {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} />}
-      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} />}
+      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} onToast={setToast} />}
     </div>
   );
 }
@@ -138,10 +196,10 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
       if (userId) {
         writeAuditLog(orgId, userId, {
           action: 'CREATE_ORDER',
-          detail: `Tạo đơn hàng #${ref.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${items.filter((it) => it.sku).length} dòng`,
+          detail: `Tạo đơn hàng #${ref.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${items.filter((it) => it.sku).length} dòng, kho: ${form.warehouse}`,
           collectionName: 'orders',
           docId: ref.id,
-          meta: { customer: form.customer, source: form.source, total },
+          meta: { customer: form.customer, source: form.source, total, warehouse: form.warehouse },
         });
       }
       onClose();
@@ -215,20 +273,39 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
 }
 
 /* ---- Detail drawer ---- */
-function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; orgId: string | null; userId?: string; onClose: () => void }) {
+function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: Order; orgId: string | null; userId?: string; onClose: () => void; onToast: (t: { type: 'success' | 'error'; msg: string }) => void }) {
   const [status, setStatus] = useState(order.status ?? 'NEW');
   const [busy, setBusy] = useState(false);
+  const [itemSearch, setItemSearch] = useState('');
+
+  const filteredItems = (order.items ?? []).filter((it) => {
+    if (!itemSearch) return true;
+    const q = itemSearch.toLowerCase();
+    return it.sku.toLowerCase().includes(q) || it.name?.toLowerCase().includes(q);
+  });
 
   const updateStatus = async (newStatus: string) => {
     if (!orgId) return;
     const oldStatus = status;
     setBusy(true);
+
+    // Step 1: Update the order status
     try {
       await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { status: newStatus, updatedAt: serverTimestamp() });
+      setStatus(newStatus);
+    } catch (e) {
+      console.error(e);
+      onToast({ type: 'error', msg: `Cập nhật trạng thái thất bại: ${(e as Error).message}` });
+      setBusy(false);
+      return;
+    }
 
-      const warehouse = order.warehouse;
-      const orderItems = order.items ?? [];
+    // Step 2: Update inventory (separate try/catch — status already saved)
+    const warehouse = order.warehouse;
+    const orderItems = order.items ?? [];
+    let inventoryWarning = '';
 
+    try {
       // Deduct inventory when SHIPPED (only if transitioning from non-shipped state)
       if (newStatus === 'SHIPPED' && oldStatus !== 'SHIPPED' && oldStatus !== 'DONE' && warehouse) {
         for (const it of orderItems) {
@@ -263,8 +340,13 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
           }, { merge: true });
         }
       }
+    } catch (e) {
+      console.error('Inventory update warning:', e);
+      inventoryWarning = ' (Lưu ý: cập nhật tồn kho có lỗi, kiểm tra lại)';
+    }
 
-      setStatus(newStatus);
+    // Step 3: Audit log
+    try {
       if (userId) {
         writeAuditLog(orgId, userId, {
           action: 'UPDATE_ORDER_STATUS',
@@ -274,12 +356,13 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
           meta: { oldStatus, newStatus, warehouse, itemCount: orderItems.length },
         });
       }
-    } catch (e) {
-      console.error(e);
-      alert('Cập nhật trạng thái thất bại.');
-    } finally {
-      setBusy(false);
-    }
+    } catch { /* audit log failure is non-critical */ }
+
+    onToast({
+      type: inventoryWarning ? 'error' : 'success',
+      msg: `Đơn #${order.id.slice(-8).toUpperCase()}: ${statusLabel[oldStatus]} → ${statusLabel[newStatus]}${inventoryWarning}`,
+    });
+    setBusy(false);
   };
 
   return (
@@ -300,13 +383,28 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
             <Info label="Nguồn" value={order.source ?? 'POS'} />
             <Info label="Kho xuất" value={order.warehouse ?? '—'} />
             <Info label="Ngày tạo" value={formatDateTimeVN(order.date)} />
+            <Info label="Trạng thái" value={statusLabel[status] ?? status} />
           </div>
           {order.address && <Info label="Địa chỉ giao" value={order.address} />}
           {order.notes && <Info label="Ghi chú" value={order.notes} />}
 
           <div className="border-t border-border pt-3">
-            <div className="text-xs font-semibold text-muted-foreground uppercase mb-2">Sản phẩm ({order.items?.length ?? 0})</div>
-            {(order.items ?? []).map((it, i) => (
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-xs font-semibold text-muted-foreground uppercase">Sản phẩm ({order.items?.length ?? 0})</div>
+            </div>
+            {/* Item search */}
+            {(order.items?.length ?? 0) > 3 && (
+              <div className="relative mb-2">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                  placeholder="Tìm SKU / tên sản phẩm trong đơn…"
+                  className="w-full h-8 pl-7 pr-2 rounded-md border border-input bg-background text-xs focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
+                />
+              </div>
+            )}
+            {filteredItems.map((it, i) => (
               <div key={i} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
                 <div>
                   <div className="font-medium">{it.name || it.sku}</div>
@@ -318,6 +416,9 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
                 </div>
               </div>
             ))}
+            {itemSearch && filteredItems.length === 0 && (
+              <div className="text-center py-3 text-muted-foreground text-xs">Không tìm thấy "{itemSearch}" trong đơn</div>
+            )}
             <div className="flex justify-between pt-2 font-semibold">
               <span>Tổng cộng</span>
               <span className="tabular text-primary">{formatVND(order.total ?? 0)}</span>
@@ -334,6 +435,7 @@ function OrderDetailDrawer({ order, orgId, userId, onClose }: { order: Order; or
                   disabled={busy || status === s}
                   className={`h-8 px-3 rounded-md text-xs font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'border border-input bg-card hover:bg-muted disabled:opacity-50'}`}
                 >
+                  {busy ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
                   {statusLabel[s]}
                 </button>
               ))}
