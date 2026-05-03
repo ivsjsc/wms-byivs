@@ -14,7 +14,9 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useNotifications } from '../contexts/NotificationContext';
 import { createSubAccount, type Role } from '../lib/auth';
+import { NotificationService } from '../services/notificationService';
 import {
   Users,
   Plus,
@@ -194,6 +196,8 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', role: 'thukho' as Role, warehouseAccess: '' });
   const [busy, setBusy] = useState(false);
+  const { createNotification } = useNotifications();
+  const { user } = useAuth();
 
   useEffect(() => {
     console.log('Admin: TabUsers useEffect - orgId:', orgId, 'userId:', userId);
@@ -254,6 +258,16 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
         });
       }
       alert('Đã tạo tài khoản nội bộ.');
+      
+      // Create notification for successful user creation
+      if (orgId && userId) {
+        await createNotification('task_assigned', {
+          taskName: `Tài khoản mới: ${form.username}`,
+          taskId: `user-${form.username}`,
+          assignedBy: user?.displayName || user?.email || 'Admin',
+          priority: 'medium',
+        });
+      }
     } catch (e: any) {
       console.error('Admin: Error creating subAccount:', e);
       alert(e?.message ?? 'Tạo tài khoản thất bại.');
