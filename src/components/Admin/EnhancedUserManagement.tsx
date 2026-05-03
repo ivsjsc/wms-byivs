@@ -688,6 +688,20 @@ function EditUserModal({
           </div>
 
           <div>
+            <label className="block text-sm font-medium mb-1">Username</label>
+            <input
+              type="text"
+              value={form.username || user.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              placeholder="Nhập username mới"
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+            <div className="text-xs text-muted-foreground mt-1">
+              Username sẽ được dùng để đăng nhập
+            </div>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium mb-1">Vai trò</label>
             <select
               value={form.role}

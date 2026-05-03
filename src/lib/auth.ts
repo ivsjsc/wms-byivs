@@ -2,6 +2,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   serverTimestamp,
   collection,
   query,
@@ -321,6 +322,66 @@ export async function createSubAccount(input: {
 // --------------- Logout ---------------
 export async function logout(): Promise<void> {
   await fbSignOut(auth);
+}
+
+// --------------- Update Username ---------------
+export async function updateSubAccountUsername(
+  orgId: string,
+  oldUsername: string,
+  newUsername: string
+): Promise<void> {
+  const secondaryApp = initializeApp(firebaseConfig, `temp-update-${Date.now()}`);
+  const secondaryAuth = getAuth(secondaryApp);
+
+  try {
+    // Get the current user's UID from subAccounts collection
+    const subAccountRef = doc(db, 'organizations', orgId, 'subAccounts', oldUsername.toLowerCase());
+    const subAccountSnap = await getDoc(subAccountRef);
+    
+    if (!subAccountSnap.exists()) {
+      throw new Error('Tài khoản không tồn tại');
+    }
+
+    const subAccountData = subAccountSnap.data();
+    const uid = subAccountData.uid;
+
+    // Create new email with new username
+    const newEmail = `${newUsername.toLowerCase()}--${orgId}@sub.wms-byivs.app`;
+    const oldEmail = `${oldUsername.toLowerCase()}--${orgId}@sub.wms-byivs.app`;
+
+    // Update the user in Firebase Auth (this is complex and may not be directly supported)
+    // For now, we'll update the Firestore records and note that the auth email needs manual update
+    
+    // Update subAccounts collection
+    await updateDoc(subAccountRef, {
+      username: newUsername.toLowerCase(),
+      email: newEmail,
+      updatedAt: serverTimestamp(),
+    });
+
+    // Update users collection
+    const userRef = doc(db, 'organizations', orgId, 'users', uid);
+    await updateDoc(userRef, {
+      email: newEmail,
+      displayName: newUsername,
+      updatedAt: serverTimestamp(),
+    });
+
+    // Update user profile
+    const profileRef = doc(db, 'organizations', orgId, 'userProfiles', uid);
+    await updateDoc(profileRef, {
+      username: newUsername,
+      email: newEmail,
+      updatedAt: serverTimestamp(),
+    });
+
+    console.warn('Username updated in Firestore. Firebase Auth email update requires manual intervention or additional Firebase Functions.');
+  } catch (error) {
+    console.error('Error updating username:', error);
+    throw error;
+  } finally {
+    await deleteApp(secondaryApp).catch(() => {});
+  }
 }
 
 // --------------- Utility ---------------

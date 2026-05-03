@@ -126,6 +126,7 @@ export interface UserCreateRequest {
 
 export interface UserUpdateRequest {
   displayName?: string;
+  username?: string;
   role?: Role;
   status?: UserStatus;
   warehouseAccess?: string[];

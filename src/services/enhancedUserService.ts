@@ -14,7 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { createSubAccount } from '../lib/auth';
+import { createSubAccount, updateSubAccountUsername } from '../lib/auth';
 import {
   EnhancedUser,
   UserCreateRequest,
@@ -117,6 +117,28 @@ export class EnhancedUserService {
         updatedByName: updaterName,
         updatedAt: serverTimestamp(),
       };
+
+      // Track username changes
+      if (request.username && request.username !== currentUser.username) {
+        try {
+          // Update username in all collections
+          await updateSubAccountUsername(orgId, currentUser.username, request.username);
+          
+          await AuditService.logUserManagement(
+            orgId,
+            'UPDATE_USER',
+            userId,
+            currentUser.displayName,
+            updaterId,
+            updaterName,
+            updaterEmail,
+            updaterRole
+          );
+        } catch (error) {
+          console.error('Error updating username:', error);
+          throw new Error('Không thể cập nhật username. Vui lòng thử lại sau.');
+        }
+      }
 
       // Track role changes
       if (request.role && request.role !== currentUser.role) {
