@@ -97,8 +97,13 @@ service cloud.firestore {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
         allow create: if isAdmin(orgId) && validOrg(incoming(), orgId)
           || (uid() == userId && isOwnerByUid(orgId));
-        allow update: if isAdmin(orgId) && validOrg(incoming(), orgId);
-        allow delete: if isOwner(orgId);
+        allow update: if (uid() == userId || isAdmin(orgId)) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+      
+      // ── users list access for admins ──
+      match /users {
+        allow list: if isAdmin(orgId);
       }
 
       // ── subAccounts ──
@@ -121,6 +126,11 @@ service cloud.firestore {
         allow update: if isMember(orgId) && resource.data.userId == uid()
           && incoming().userId == resource.data.userId && validOrg(incoming(), orgId);
         allow delete: if isMember(orgId) && (resource.data.userId == uid() || isAdmin(orgId));
+      }
+      
+      // ── notifications list access ──
+      match /notifications {
+        allow list: if isMember(orgId);
       }
 
       // ── User Preferences ──

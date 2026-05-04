@@ -267,6 +267,12 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
     if (!orgId || !form.username || !form.password) return;
     setBusy(true);
     try {
+      // Check if username already exists
+      const existingUser = subs.find(sub => sub.username.toLowerCase() === form.username.toLowerCase());
+      if (existingUser) {
+        throw new Error(`Tài khoản "${form.username}" đã tồn tại trong tổ chức này.`);
+      }
+      
       console.log('Admin: Creating subAccount with data:', {
         orgId,
         username: form.username,
