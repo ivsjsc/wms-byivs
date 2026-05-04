@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useWarehouses } from '../lib/useWarehouses';
-import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
@@ -26,9 +26,9 @@ interface Order {
   createdBy?: string;
 }
 
-const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger' };
-const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ' };
-const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED'];
+const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger', RETURNED: 'tag-warning' };
+const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ', RETURNED: 'Trả hàng' };
+const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED', 'RETURNED'];
 
 export default function DonHang() {
   const { currentOrgId, user } = useAuth();
@@ -147,13 +147,15 @@ export default function DonHang() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
         {[
           { k: 'all', label: 'Tất cả', icon: ShoppingCart },
           { k: 'NEW', label: 'Mới', icon: Package },
           { k: 'PICKING', label: 'Đang nhặt', icon: Box },
           { k: 'PACKING', label: 'Đóng gói', icon: Box },
           { k: 'SHIPPED', label: 'Đã giao', icon: Truck },
+          { k: 'CANCELLED', label: 'Đã hủy', icon: X },
+          { k: 'RETURNED', label: 'Trả hàng', icon: RotateCcw },
         ].map(({ k, label, icon: Icon }) => (
           <button key={k} onClick={() => setFilter(k)} className={`p-3 rounded-lg border text-sm flex items-center gap-2 ${filter === k ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border bg-card hover:bg-muted'}`}>
             <Icon className="h-4 w-4" />
@@ -325,6 +327,24 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
 
       // Reverse inventory if CANCELLED from a shipped/done state
       if (newStatus === 'CANCELLED' && (oldStatus === 'SHIPPED' || oldStatus === 'DONE') && warehouse) {
+        for (const it of orderItems) {
+          if (!it.sku) continue;
+          const invId = `${it.sku}-${warehouse}`;
+          const invRef = doc(db, 'organizations', orgId, 'inventory', invId);
+          const invSnap = await getDoc(invRef);
+          const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
+          await setDoc(invRef, {
+            sku: it.sku,
+            name: it.name,
+            warehouse,
+            qty: existing + it.qty,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        }
+      }
+
+      // Return inventory if RETURNED from a shipped/done state
+      if (newStatus === 'RETURNED' && (oldStatus === 'SHIPPED' || oldStatus === 'DONE') && warehouse) {
         for (const it of orderItems) {
           if (!it.sku) continue;
           const invId = `${it.sku}-${warehouse}`;
