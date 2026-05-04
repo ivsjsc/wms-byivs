@@ -48,6 +48,7 @@ import {
 import { formatDateVN, formatDateTimeVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
 import { exportOrgData, importOrgData, downloadBackupJSON, readBackupJSON } from '../lib/backup';
+import { injectOrgId } from '../lib/firebaseHelpers';
 
 /* ---------- types ---------- */
 interface SubAccount {
