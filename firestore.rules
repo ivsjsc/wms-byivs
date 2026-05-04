@@ -107,6 +107,11 @@ service cloud.firestore {
         allow create, update: if isAdmin(orgId) && validOrg(incoming(), orgId);
         allow delete: if isOwner(orgId);
       }
+      
+      // ── subAccounts list access for admins ──
+      match /subAccounts {
+        allow list: if isAdmin(orgId);
+      }
 
       // ── notifications ──
       match /notifications/{notificationId} {
