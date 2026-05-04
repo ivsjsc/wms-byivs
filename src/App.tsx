@@ -22,6 +22,17 @@ const Reports = lazy(() => import('./pages/Reports'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Help = lazy(() => import('./pages/Help'));
 
+// WMS Automation Pages
+const InventoryAutomation = lazy(() => import('./pages/InventoryAutomation'));
+const FinancialAutomation = lazy(() => import('./pages/FinancialAutomation'));
+const PartnerManagement = lazy(() => import('./pages/PartnerManagement'));
+const BinLocationMapping = lazy(() => import('./pages/BinLocationMapping'));
+const ShippingIntegration = lazy(() => import('./pages/ShippingIntegration'));
+const QualityControl = lazy(() => import('./pages/QualityControl'));
+const ERPIntegration = lazy(() => import('./pages/ERPIntegration'));
+const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner'));
+const InventoryAnalytics = lazy(() => import('./pages/InventoryAnalytics'));
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center p-12">
@@ -61,6 +72,17 @@ export default function App() {
               <Route path="bao-cao" element={<Reports />} />
               <Route path="quan-tri" element={<Protected allow={['owner', 'admin']}><Admin /></Protected>} />
               <Route path="help" element={<Help />} />
+
+              {/* WMS Automation Routes */}
+              <Route path="inventory-automation" element={<InventoryAutomation />} />
+              <Route path="financial-automation" element={<FinancialAutomation />} />
+              <Route path="partner-management" element={<PartnerManagement />} />
+              <Route path="bin-location-mapping" element={<BinLocationMapping />} />
+              <Route path="shipping-integration" element={<ShippingIntegration />} />
+              <Route path="quality-control" element={<QualityControl />} />
+              <Route path="erp-integration" element={<ERPIntegration />} />
+              <Route path="workflow-designer" element={<WorkflowDesigner />} />
+              <Route path="inventory-analytics" element={<InventoryAnalytics />} />
 
               {/* Legacy redirects */}
               <Route path="inventory" element={<Navigate to="/ton-kho" replace />} />
