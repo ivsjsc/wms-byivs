@@ -11,6 +11,8 @@ export type AuditAction =
   // Transactions
   | 'CREATE_INBOUND'
   | 'CREATE_OUTBOUND'
+  | 'UPDATE_TRANSACTION'
+  | 'LOCK_TRANSACTION'
   // Products
   | 'CREATE_PRODUCT'
   | 'UPDATE_PRODUCT'

@@ -44,7 +44,145 @@
 
 ---
 
-## 📋 Danh sách Trang & Tính năng Cốt lõi
+## � Development Setup
+
+### Prerequisites
+- Node.js 18+
+- npm or yarn
+- Firebase CLI (`npm install -g firebase-tools`)
+- Git
+
+### Local Development
+
+1. **Clone repository**
+   ```bash
+   git clone <repository-url>
+   cd wms-byivs
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Environment setup**
+   ```bash
+   cp .env.example .env.local
+   # Edit .env.local with your Firebase configuration
+   ```
+
+4. **Start development server**
+   ```bash
+   npm run dev
+   # Application runs on http://localhost:3000
+   ```
+
+### Testing
+
+#### Firestore Rules Testing
+```bash
+# Run Firestore rules tests (5 critical test cases)
+npm run test:rules
+
+# Run tests in watch mode
+npm run test:watch
+
+# Run tests with coverage
+npm run test:ci
+```
+
+#### Test Cases Coverage
+The Firestore rules tests cover:
+1. ✅ Organization member access control
+2. ✅ Required orgId field validation  
+3. ✅ Transaction orgId immutability
+4. ✅ Locked transaction field restrictions
+5. ✅ Non-member access denial
+
+#### Linting
+```bash
+npm run lint
+```
+
+### Build & Deploy
+
+#### Local Build
+```bash
+npm run build
+npm run preview
+```
+
+#### Production Deploy (CI/CD)
+The application uses GitHub Actions for automated deployment:
+
+1. **Push to main branch** triggers:
+   - Firestore rules testing
+   - Application build
+   - Firebase Hosting deployment
+   - Firestore rules deployment
+
+2. **Setup required secrets** in GitHub repository:
+   - `FIREBASE_TOKEN`: Firebase CI token
+   - `FIREBASE_SERVICE_ACCOUNT`: Service account JSON
+
+#### Manual Deploy
+```bash
+# Deploy to Firebase Hosting
+firebase deploy --only hosting
+
+# Deploy Firestore Rules
+firebase deploy --only firestore:rules
+```
+
+---
+
+## 📋 Merge Process & Checklist
+
+### Before Merging to Main
+
+1. **Create feature branch**
+   ```bash
+   git checkout -b feat/your-feature-name
+   ```
+
+2. **Development requirements**
+   - [ ] All new components use role-based permissions
+   - [ ] Form validation includes orgId injection
+   - [ ] Error messages are user-friendly
+   - [ ] UI respects locked transaction states
+   - [ ] Code follows existing patterns
+
+3. **Testing requirements**
+   - [ ] `npm run test:rules` passes 100%
+   - [ ] `npm run lint` shows no errors
+   - [ ] `npm run build` succeeds
+   - [ ] Manual testing of new features
+
+4. **Commit requirements**
+   - Use conventional commits: `feat:`, `fix:`, `docs:`, etc.
+   - Include issue number if applicable
+   - Keep commits focused and atomic
+
+### Pull Request Process
+
+1. **Create PR** from feature branch to `main`
+2. **CI checks** must pass:
+   - Firestore rules tests
+   - Build verification
+   - Lint checks
+3. **Code review** by at least one team member
+4. **Merge** only after all checks pass
+
+### Post-Merge
+
+1. **Deployment** happens automatically via GitHub Actions
+2. **Monitor** deployment status
+3. **Verify** functionality on production
+4. **Tag release** if needed
+
+---
+
+## �📋 Danh sách Trang & Tính năng Cốt lõi
 | Route | Chức năng | Ghi chú nghiệp vụ |
 |-------|-----------|-------------------|
 | `/login` | Google SSO, đăng nhập username, chọn org | Card giữa màn hình, nhớ org lần cuối |
