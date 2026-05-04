@@ -1,4 +1,5 @@
-module.exports = {
+/** @type {import('jest').Config} */
+export default {
   // Test environment
   testEnvironment: 'node',
   
@@ -12,10 +13,8 @@ module.exports = {
   moduleFileExtensions: ['js', 'ts', 'json'],
   
   // Transform patterns
-  transform: {
-    '^.+\\.js$': 'babel-jest',
-    '^.+\\.ts$': 'ts-jest'
-  },
+  transform: {},
+  extensionsToTreatAsEsm: ['.js'],
   
   // Module name mapping for Firebase
   moduleNameMapping: {
