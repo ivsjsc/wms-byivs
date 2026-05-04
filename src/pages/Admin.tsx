@@ -200,7 +200,36 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
   const [form, setForm] = useState({ username: '', password: '', role: 'thukho' as Role, warehouseAccess: '' });
   const [busy, setBusy] = useState(false);
   const { createNotification } = useNotifications();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+
+  // Fix user permissions if needed
+  const fixUserPermissions = async () => {
+    if (!orgId || !userId || role !== 'owner') return;
+    
+    try {
+      const userRef = doc(db, 'organizations', orgId, 'users', userId);
+      const userSnap = await getDoc(userRef);
+      
+      if (!userSnap.exists()) {
+        console.log('Admin: Creating missing user document for owner');
+        await setDoc(userRef, {
+          uid: userId,
+          email: user?.email,
+          displayName: user?.displayName || 'Owner',
+          role: 'owner',
+          permissions: ['*'],
+          warehouseAccess: [],
+          accountType: 'owner',
+          orgs: [orgId],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        console.log('Admin: User document created successfully');
+      }
+    } catch (error) {
+      console.error('Admin: Error fixing user permissions:', error);
+    }
+  };
 
   useEffect(() => {
     console.log('Admin: TabUsers useEffect - orgId:', orgId, 'userId:', userId);
@@ -208,6 +237,9 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
       console.log('Admin: No orgId provided, skipping fetch');
       return;
     }
+    
+    // Fix user permissions if needed
+    fixUserPermissions();
     console.log('Admin: Setting up subAccounts listener for orgId:', orgId);
     const collectionRef = collection(db, 'organizations', orgId, 'subAccounts');
     console.log('Admin: Collection path:', collectionRef.path);
