@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc, limit } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
@@ -21,6 +21,7 @@ interface Order {
   total?: number;
   status?: string;
   date?: string;
+  createdAt?: any;
   items?: OrderItem[];
   notes?: string;
   createdBy?: string;
@@ -43,10 +44,18 @@ export default function DonHang() {
 
   useEffect(() => {
     if (!currentOrgId) return;
-    const q = query(collection(db, 'organizations', currentOrgId, 'orders'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, 'organizations', currentOrgId, 'orders'), limit(100));
     const unsub = onSnapshot(q, (snap) => {
       const list: Order[] = [];
       snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
+      
+      // Sort client-side by createdAt (newest first)
+      list.sort((a, b) => {
+        const aTime = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt || 0);
+        const bTime = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt || 0);
+        return bTime.getTime() - aTime.getTime();
+      });
+      
       setRows(list);
     });
     return () => unsub();

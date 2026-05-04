@@ -158,7 +158,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const q = query(
       collection(db, 'organizations', currentOrgId, 'notifications'),
       where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc'),
       limit(50)
     );
 
@@ -176,6 +175,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             createdAt: data.createdAt,
           });
           newLastVisible = doc;
+        });
+
+        // Sort client-side by createdAt (newest first)
+        newNotifications.sort((a, b) => {
+          const aTime = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
+          const bTime = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
+          return bTime.getTime() - aTime.getTime();
         });
 
         setNotifications(newNotifications);
@@ -332,8 +338,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const moreQuery = query(
         collection(db, 'organizations', currentOrgId, 'notifications'),
         where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc'),
-        startAfter(lastVisible),
         limit(50)
       );
 
@@ -347,6 +351,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           id: doc.id,
           createdAt: data.createdAt,
         });
+      });
+
+      // Sort client-side by createdAt (newest first)
+      newNotifications.sort((a, b) => {
+        const aTime = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
+        const bTime = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
+        return bTime.getTime() - aTime.getTime();
       });
 
       setNotifications(prev => [...prev, ...newNotifications]);

@@ -1,7 +1,7 @@
 {
-  "name": "WMS by IVS",
-  "short_name": "WMS",
-  "description": "Hệ thống quản lý kho thông minh — đa mô hình, chuẩn Việt Nam.",
+  "name": "WMS by IVS - Hệ thống Quản lý Kho",
+  "short_name": "WMS IVS",
+  "description": "Hệ thống quản lý kho thông minh với automation - đa mô hình, chuẩn Việt Nam.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,6 +11,7 @@
   "lang": "vi-VN",
   "dir": "ltr",
   "categories": ["business", "productivity", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/icons/icon-72.png", "sizes": "72x72", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png", "purpose": "any" },
@@ -23,8 +24,27 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Kiểm kê", "url": "/kiem-ke", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Nhập kho", "url": "/nhap-kho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Xuất kho", "url": "/xuat-kho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Dashboard", "url": "/dashboard", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Tổng quan hệ thống" },
+    { "name": "Tồn kho", "url": "/inventory-automation", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Quản lý tồn kho tự động" },
+    { "name": "Nhập kho", "url": "/nhap-kho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Nhập hàng hóa" },
+    { "name": "Xuất kho", "url": "/xuat-kho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Xuất hàng hóa" },
+    { "name": "Đơn hàng", "url": "/don-hang", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Quản lý đơn hàng" },
+    { "name": "Kiểm kê", "url": "/kiem-ke", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }], "description": "Kiểm kê kho" }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-1.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "WMS Dashboard trên desktop"
+    },
+    {
+      "src": "/screenshots/mobile-1.png", 
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "WMS trên mobile"
+    }
   ]
 }

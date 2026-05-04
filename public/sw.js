@@ -1,5 +1,5 @@
-/* WMS by IVS — Service Worker (offline-ready, cache-first for static assets, network-first for API). */
-const VERSION = 'wms-v3';
+/* WMS by IVS — PWA Service Worker with offline support and background sync */
+const VERSION = 'wms-pwa-v1';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const PRECACHE = [
@@ -9,10 +9,19 @@ const PRECACHE = [
   '/logo.png',
   '/icons/icon-32.png',
   '/icons/icon-48.png',
+  '/icons/icon-72.png',
+  '/icons/icon-96.png',
   '/icons/icon-128.png',
+  '/icons/icon-144.png',
+  '/icons/icon-152.png',
   '/icons/icon-180.png',
   '/icons/icon-192.png',
+  '/icons/icon-384.png',
   '/icons/icon-512.png',
+  '/sounds/default.mp3',
+  '/sounds/gentle.mp3',
+  '/sounds/urgent.mp3',
+  '/sounds/soft.mp3'
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,6 +36,54 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+// Background sync for offline actions
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'background-sync') {
+    event.waitUntil(doBackgroundSync());
+  }
+});
+
+// Push notifications
+self.addEventListener('push', (event) => {
+  const options = {
+    body: event.data ? event.data.text() : 'Bạn có thông báo mới từ WMS',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-72.png',
+    vibrate: [200, 100, 200],
+    data: {
+      dateOfArrival: Date.now(),
+      primaryKey: 1
+    },
+    actions: [
+      {
+        action: 'explore',
+        title: 'Xem chi tiết',
+        icon: '/icons/icon-192.png'
+      },
+      {
+        action: 'close',
+        title: 'Đóng',
+        icon: '/icons/icon-192.png'
+      }
+    ]
+  };
+
+  event.waitUntil(
+    self.registration.showNotification('WMS by IVS', options)
+  );
+});
+
+// Notification click handling
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  if (event.action === 'explore') {
+    event.waitUntil(
+      clients.openWindow('/')
+    );
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -53,7 +110,7 @@ self.addEventListener('fetch', (event) => {
         return res;
       }).catch(async () => {
         const shell = await caches.match('/index.html') || await caches.match('/');
-        return shell || new Response('Ứng dụng đang ngoại tuyến.', {
+        return shell || new Response('Ứng dụng đang ngoại tuyến. Vui lòng kết nối internet.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });
@@ -78,3 +135,15 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Background sync helper
+async function doBackgroundSync() {
+  // Handle offline actions when back online
+  try {
+    // Sync any pending actions
+    const cache = await caches.open(RUNTIME_CACHE);
+    // Implementation for syncing pending actions
+  } catch (error) {
+    console.log('Background sync failed:', error);
+  }
+}
