@@ -34,63 +34,63 @@ const navigationModules = [
     id: 'inventory',
     name: 'Quản lý Tồn kho',
     icon: Warehouse,
-    href: '/inventory',
+    href: '/inventory-automation',
     description: 'Nhập/xuất kho tự động'
   },
   {
     id: 'financial',
     name: 'Tài chính',
     icon: TrendingUp,
-    href: '/financial',
+    href: '/financial-automation',
     description: 'Chi phí & lợi nhuận'
   },
   {
     id: 'partners',
     name: 'Đối tác',
     icon: Users,
-    href: '/partners',
+    href: '/partner-management',
     description: 'NCC & Khách hàng'
   },
   {
     id: 'locations',
     name: 'Vị trí kho',
     icon: MapPin,
-    href: '/locations',
+    href: '/bin-location-mapping',
     description: 'Bin Location Mapping'
   },
   {
     id: 'shipping',
     name: 'Vận chuyển',
     icon: Truck,
-    href: '/shipping',
+    href: '/shipping-integration',
     description: 'Tích hợp vận chuyển'
   },
   {
     id: 'quality',
     name: 'QA/QC',
     icon: Shield,
-    href: '/quality',
+    href: '/quality-control',
     description: 'Kiểm tra chất lượng'
   },
   {
     id: 'integration',
     name: 'Tích hợp',
     icon: Settings,
-    href: '/integration',
+    href: '/erp-integration',
     description: 'ERP/Accounting'
   },
   {
     id: 'workflow',
     name: 'Workflow',
     icon: FileText,
-    href: '/workflow',
+    href: '/workflow-designer',
     description: 'Quy trình tùy chỉnh'
   },
   {
     id: 'analytics',
     name: 'Phân tích',
     icon: BarChart3,
-    href: '/analytics',
+    href: '/inventory-analytics',
     description: 'Inventory Turnover'
   }
 ];
