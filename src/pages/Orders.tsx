@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useWarehouses } from '../lib/useWarehouses';
-import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw } from 'lucide-react';
+import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw, Clock } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
@@ -26,9 +26,9 @@ interface Order {
   createdBy?: string;
 }
 
-const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger', RETURNED: 'tag-warning' };
-const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ', RETURNED: 'Trả hàng' };
-const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED', 'RETURNED'];
+const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger', RETURNED: 'tag-warning', PENDING_STOCK: 'tag-warning' };
+const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ', RETURNED: 'Trả hàng', PENDING_STOCK: 'Chờ bổ sung' };
+const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED', 'RETURNED', 'PENDING_STOCK'];
 
 export default function DonHang() {
   const { currentOrgId, user } = useAuth();
@@ -147,7 +147,7 @@ export default function DonHang() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
         {[
           { k: 'all', label: 'Tất cả', icon: ShoppingCart },
           { k: 'NEW', label: 'Mới', icon: Package },
@@ -156,6 +156,7 @@ export default function DonHang() {
           { k: 'SHIPPED', label: 'Đã giao', icon: Truck },
           { k: 'CANCELLED', label: 'Đã hủy', icon: X },
           { k: 'RETURNED', label: 'Trả hàng', icon: RotateCcw },
+          { k: 'PENDING_STOCK', label: 'Chờ bổ sung', icon: Clock },
         ].map(({ k, label, icon: Icon }) => (
           <button key={k} onClick={() => setFilter(k)} className={`p-3 rounded-lg border text-sm flex items-center gap-2 ${filter === k ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border bg-card hover:bg-muted'}`}>
             <Icon className="h-4 w-4" />
@@ -286,10 +287,74 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
     return it.sku.toLowerCase().includes(q) || it.name?.toLowerCase().includes(q);
   });
 
+  // Check inventory availability for order items
+  const checkInventoryAvailability = async (items: OrderItem[], warehouse: string): Promise<{ available: boolean; insufficientItems: { sku: string; name: string; requested: number; available: number }[] }> => {
+    const insufficientItems: { sku: string; name: string; requested: number; available: number }[] = [];
+    
+    for (const item of items) {
+      if (!item.sku) continue;
+      const invId = `${item.sku}-${warehouse}`;
+      const invRef = doc(db, 'organizations', orgId, 'inventory', invId);
+      const invSnap = await getDoc(invRef);
+      const availableQty = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
+      
+      if (item.qty > availableQty) {
+        insufficientItems.push({
+          sku: item.sku,
+          name: item.name || item.sku,
+          requested: item.qty,
+          available: availableQty
+        });
+      }
+    }
+    
+    return {
+      available: insufficientItems.length === 0,
+      insufficientItems
+    };
+  };
+
   const updateStatus = async (newStatus: string) => {
     if (!orgId) return;
     const oldStatus = status;
     setBusy(true);
+
+    // Inventory synchronization logic based on requirements
+    const warehouse = order.warehouse;
+    const orderItems = order.items ?? [];
+    
+    // Check inventory availability for status transitions that require stock validation
+    if (newStatus === 'PICKING' && warehouse && orderItems.length > 0) {
+      const stockCheck = await checkInventoryAvailability(orderItems, warehouse);
+      
+      if (!stockCheck.available) {
+        // Set status to PENDING_STOCK if insufficient inventory
+        try {
+          await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { 
+            status: 'PENDING_STOCK', 
+            updatedAt: serverTimestamp(),
+            insufficientItems: stockCheck.insufficientItems
+          });
+          setStatus('PENDING_STOCK');
+          
+          const insufficientList = stockCheck.insufficientItems.map(item => 
+            `${item.sku}: cần ${item.requested}, có ${item.available}`
+          ).join(', ');
+          
+          onToast({ 
+            type: 'error', 
+            msg: `Không đủ tồn kho. ${insufficientList}` 
+          });
+          setBusy(false);
+          return;
+        } catch (e) {
+          console.error(e);
+          onToast({ type: 'error', msg: `Cập nhật trạng thái thất bại: ${(e as Error).message}` });
+          setBusy(false);
+          return;
+        }
+      }
+    }
 
     // Step 1: Update the order status
     try {
@@ -303,8 +368,6 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
     }
 
     // Step 2: Update inventory (separate try/catch — status already saved)
-    const warehouse = order.warehouse;
-    const orderItems = order.items ?? [];
     let inventoryWarning = '';
 
     try {
@@ -360,6 +423,39 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
           }, { merge: true });
         }
       }
+
+      // Handle CANCELLED from PENDING_STOCK - no inventory changes needed
+      if (newStatus === 'CANCELLED' && oldStatus === 'PENDING_STOCK') {
+        // No inventory changes as stock was never deducted
+        console.log('Order cancelled from pending stock status - no inventory changes');
+      }
+
+      // Handle transition from PENDING_STOCK to PICKING when stock becomes available
+      if (newStatus === 'PICKING' && oldStatus === 'PENDING_STOCK' && warehouse) {
+        // Re-check inventory availability before proceeding
+        const stockCheck = await checkInventoryAvailability(orderItems, warehouse);
+        
+        if (!stockCheck.available) {
+          // Revert to PENDING_STOCK if still insufficient
+          await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), { 
+            status: 'PENDING_STOCK', 
+            updatedAt: serverTimestamp(),
+            insufficientItems: stockCheck.insufficientItems
+          });
+          setStatus('PENDING_STOCK');
+          
+          const insufficientList = stockCheck.insufficientItems.map(item => 
+            `${item.sku}: cần ${item.requested}, có ${item.available}`
+          ).join(', ');
+          
+          onToast({ 
+            type: 'error', 
+            msg: `Vẫn không đủ tồn kho. ${insufficientList}` 
+          });
+          setBusy(false);
+          return;
+        }
+      }
     } catch (e) {
       console.error('Inventory update warning:', e);
       inventoryWarning = ' (Lưu ý: cập nhật tồn kho có lỗi, kiểm tra lại)';
@@ -407,6 +503,24 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
           </div>
           {order.address && <Info label="Địa chỉ giao" value={order.address} />}
           {order.notes && <Info label="Ghi chú" value={order.notes} />}
+          
+          {/* Show insufficient items if status is PENDING_STOCK */}
+          {status === 'PENDING_STOCK' && (order as any).insufficientItems && (
+            <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4 text-warning" />
+                <span className="text-xs font-semibold text-warning uppercase">Không đủ tồn kho</span>
+              </div>
+              <div className="space-y-1">
+                {((order as any).insufficientItems || []).map((item: any, i: number) => (
+                  <div key={i} className="text-xs flex justify-between">
+                    <span>{item.sku}</span>
+                    <span className="text-warning">Cần {item.requested} / Có {item.available}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="border-t border-border pt-3">
             <div className="flex items-center justify-between mb-2">
