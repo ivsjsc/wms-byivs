@@ -56,7 +56,7 @@ service cloud.firestore {
     function canManageStock(orgId) { return memberRole(orgId) in ROLES().STOCK; }
 
     // ─── Validation helpers ─────────────────────
-    function hasFields(d, fields) { return fields.hasAll(d.keys()) || fields.all(f => f in d); }
+    function hasFields(d, fields) { return fields.size() == 0 || (fields[0] in d && fields[1] in d && fields[2] in d); }
     function validOrg(d, orgId) { return d.orgId == orgId; }
     function unchangedOrg() { return incoming().orgId == existing().orgId; }
 
