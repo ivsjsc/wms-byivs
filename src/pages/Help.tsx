@@ -23,20 +23,34 @@ interface Section {
 const sections: Section[] = [
   {
     id: 'overview', icon: BookOpen,
-    title_vi: 'Tổng quan hệ thống',
-    title_en: 'System Overview',
+    title_vi: 'Tổng quan hệ thống v2.0',
+    title_en: 'System Overview v2.0',
     content_vi: [
-      'WMS by IVS là hệ thống quản lý kho thông minh, hỗ trợ đầy đủ quy trình: nhập kho, xuất kho, điều chuyển, kiểm kê, quản lý đơn hàng, logistics và báo cáo.',
-      'Hệ thống hoạt động trên nền tảng web, tương thích mọi thiết bị (máy tính, tablet, điện thoại). Dữ liệu được đồng bộ realtime qua Firebase Cloud.',
-      'Hỗ trợ đa tổ chức (multi-tenant) — mỗi tổ chức có dữ liệu riêng biệt, phân quyền theo vai trò.',
+      'WMS by IVS v2.0 là hệ thống quản lý kho thông minh thế hệ mới, được refactor hoàn toàn với UI/UX hiện đại và bảo mật nâng cao.',
+      'Hỗ trợ đầy đủ quy trình: nhập kho, xuất kho, điều chuyển, kiểm kê, quản lý đơn hàng, logistics và báo cáo.',
+      'Giao diện song song Desktop/Mobile, role-based UI, và các tính năng mới: Stocktake Wizard, Transaction Locking, Barcode Scanning.',
+      'Hệ thống hoạt động trên nền tảng web, tương thích mọi thiết bị. Dữ liệu được đồng bộ realtime qua Firebase Cloud với security rules nâng cao.',
+      'Hỗ trợ đa tổ chức (multi-tenant) — mỗi tổ chức có dữ liệu riêng biệt, phân quyền chi tiết theo 6 vai trò.',
     ],
     content_en: [
-      'WMS by IVS is a smart warehouse management system supporting full workflows: inbound, outbound, transfer, stocktake, order management, logistics and reporting.',
-      'The system works on web, compatible with all devices (desktop, tablet, mobile). Data syncs in realtime via Firebase Cloud.',
-      'Supports multi-tenant — each organization has separate data with role-based access control.',
+      'WMS by IVS v2.0 is next-generation smart warehouse management system, completely refactored with modern UI/UX and enhanced security.',
+      'Supports full workflows: inbound, outbound, transfer, stocktake, order management, logistics and reporting.',
+      'Parallel Desktop/Mobile interface, role-based UI, and new features: Stocktake Wizard, Transaction Locking, Barcode Scanning.',
+      'Web-based system compatible with all devices. Real-time data sync via Firebase Cloud with enhanced security rules.',
+      'Multi-tenant support — each organization has separate data with detailed permissions across 6 roles.',
     ],
-    tips_vi: ['Ứng dụng hỗ trợ PWA — có thể cài đặt lên màn hình chính như app native.', 'Dữ liệu vẫn đọc được khi mất mạng nhờ Firestore offline cache.'],
-    tips_en: ['The app supports PWA — installable on home screen like a native app.', 'Data is still readable offline thanks to Firestore offline cache.'],
+    tips_vi: [
+      'Phiên bản v2.0 có UI/UX được thiết kế lại hoàn toàn.',
+      'PWA support — cài đặt như app native trên điện thoại.',
+      'Firestore offline cache — vẫn đọc được dữ liệu khi mất mạng.',
+      'Role-based menus — chỉ hiển thị tính năng phù hợp với vai trò.'
+    ],
+    tips_en: [
+      'Version 2.0 features completely redesigned UI/UX.',
+      'PWA support — install as native app on phones.',
+      'Firestore offline cache — data readable when offline.',
+      'Role-based menus — only shows relevant features for your role.'
+    ],
   },
   {
     id: 'dashboard', icon: LayoutDashboard,
@@ -356,6 +370,105 @@ const sections: Section[] = [
       'Recommendation: backup weekly, store files in a safe location.',
     ],
   },
+  {
+    id: 'ui-improvements', icon: Monitor,
+    title_vi: 'Cải tiến Giao diện (UI/UX v2.0)',
+    title_en: 'UI/UX Improvements (v2.0)',
+    content_vi: [
+      'Giao diện được thiết kế lại theo hướng song song Desktop và Mobile.',
+      'Role-based UI: Menu và tính năng tự động ẩn/hiện theo vai trò người dùng.',
+      'Dashboard mới: Hiển thị thống kê theo từng kho với biểu đồ trực quan.',
+      'Form validation: Kiểm tra dữ liệu đầu vào realtime với thông báo lỗi tiếng Việt.',
+      'Locked transactions: Chỉnh sửa các phiếu đã khóa chỉ cho phép cập nhật ghi chú.',
+      'Error handling: Thông báo lỗi thân thiện, dễ hiểu với người dùng Việt.',
+      'Responsive design: Tối ưu hoàn hảo trên mọi kích thước màn hình.',
+    ],
+    content_en: [
+      'Redesigned interface with parallel Desktop and Mobile support.',
+      'Role-based UI: Menu and features auto-hide/show based on user role.',
+      'New Dashboard: Warehouse-specific statistics with intuitive charts.',
+      'Form validation: Real-time input validation with Vietnamese error messages.',
+      'Locked transactions: Locked receipts only allow note updates.',
+      'Error handling: User-friendly, easy-to-understand error messages.',
+      'Responsive design: Perfectly optimized for all screen sizes.',
+    ],
+    tips_vi: [
+      'Menu sẽ tự động điều chỉnh theo vai trò của bạn.',
+      'Các lỗi được hiển thị bằng tiếng Việt để dễ hiểu.',
+      'Giao diện mobile được tối ưu với bottom bar tiện lợi.'
+    ],
+    tips_en: [
+      'Menu automatically adjusts to your role.',
+      'Errors are displayed in Vietnamese for better understanding.',
+      'Mobile interface optimized with convenient bottom bar.'
+    ],
+  },
+  {
+    id: 'security', icon: Shield,
+    title_vi: 'Bảo mật & Phân quyền',
+    title_en: 'Security & Permissions',
+    content_vi: [
+      'Firestore Security Rules: Bảo vệ dữ liệu ở tầng database với các quy tắc nghiêm ngặt.',
+      'Role-based Access Control (RBAC): Phân quyền chi tiết theo 6 vai trò.',
+      'Org-level isolation: Mỗi tổ chức có dữ liệu hoàn toàn riêng biệt.',
+      'Audit logging: Mọi thao tác đều được ghi lại với timestamp và user info.',
+      'Field-level security: Một số trường quan trọng không thể sửa sau khi tạo.',
+      'Permission inheritance: Vai trò con tự động kế thừa quyền của vai trò cha.',
+    ],
+    content_en: [
+      'Firestore Security Rules: Data protection at database level with strict rules.',
+      'Role-based Access Control (RBAC): Detailed permissions across 6 roles.',
+      'Org-level isolation: Each organization has completely separate data.',
+      'Audit logging: All actions recorded with timestamp and user info.',
+      'Field-level security: Some critical fields cannot be edited after creation.',
+      'Permission inheritance: Child roles automatically inherit parent role permissions.',
+    ],
+    tips_vi: [
+      'Owner có toàn quyền, Admin gần như toàn quyền nhưng không thể xóa tổ chức.',
+      'Audit log không thể sửa/xóa - đảm bảo tính minh bạch tuyệt đối.',
+      'Dữ liệu được mã hóa và bảo vệ bởi Firebase Security Rules.'
+    ],
+    tips_en: [
+      'Owner has full access, Admin has near-full access but cannot delete organization.',
+      'Audit logs cannot be edited/deleted - ensuring absolute transparency.',
+      'Data is encrypted and protected by Firebase Security Rules.'
+    ],
+  },
+  {
+    id: 'new-features', icon: Zap,
+    title_vi: 'Tính năng Mới v2.0',
+    title_en: 'New Features v2.0',
+    content_vi: [
+      'Stocktake Wizard: Quy trình 3 bước (chọn kho → quét hàng → báo cáo chênh lệch).',
+      'Transaction Locking: Khóa các phiếu quan trọng để tránh chỉnh sửa sai sót.',
+      'Barcode Scanning: Quét barcode bằng camera điện thoại cho tốc độ nhập liệu nhanh.',
+      'Advanced Search: Tìm kiếm toàn bộ hệ thống với Ctrl+K.',
+      'Real-time Notifications: Thông báo tức thì cho các tác vụ quan trọng.',
+      'Enhanced Product Management: Tab thông tin và giá theo vai trò.',
+      'Warehouse-based Analytics: Thống kê chi tiết theo từng kho.',
+      'Mobile-First Design: Giao diện tối ưu hoàn hảo cho thiết bị di động.',
+    ],
+    content_en: [
+      'Stocktake Wizard: 3-step process (select warehouse → scan items → variance report).',
+      'Transaction Locking: Lock important receipts to prevent accidental edits.',
+      'Barcode Scanning: Scan barcodes with phone camera for fast data entry.',
+      'Advanced Search: System-wide search with Ctrl+K.',
+      'Real-time Notifications: Instant notifications for important tasks.',
+      'Enhanced Product Management: Info and pricing tabs by role.',
+      'Warehouse-based Analytics: Detailed statistics per warehouse.',
+      'Mobile-First Design: Perfectly optimized interface for mobile devices.',
+    ],
+    tips_vi: [
+      'Sử dụng Ctrl+K để tìm kiếm nhanh bất cứ thứ gì.',
+      'Stocktake Wizard hoạt động tốt nhất trên điện thoại.',
+      'Các phiếu đã khóa sẽ hiển thị icon 🔒 để nhận biết.'
+    ],
+    tips_en: [
+      'Use Ctrl+K to quickly search for anything.',
+      'Stocktake Wizard works best on mobile phones.',
+      'Locked receipts show 🔒 icon for easy identification.'
+    ],
+  },
 ];
 
 /* ─── Component ─────────────────────────────────────── */
@@ -538,6 +651,30 @@ export default function Help() {
           a_vi="Liên hệ hãng tàu / forwarder ngay để tránh phát sinh phí lưu container. Kiểm tra trạng thái thông quan tại trang Logistic."
           a_en="Contact shipping line / forwarder immediately to avoid detention charges. Check customs clearance status in Logistics page."
         />
+        <FAQ
+          q_vi="Làm thế nào để khóa một phiếu giao dịch?"
+          q_en="How to lock a transaction receipt?"
+          a_vi="Mở phiếu chi tiết → nhấn nút 🔒 Khóa. Phiếu đã khóa chỉ cho phép cập nhật ghi chú, không thể sửa các trường khác."
+          a_en="Open receipt details → press 🔒 Lock button. Locked receipts only allow note updates, other fields cannot be edited."
+        />
+        <FAQ
+          q_vi="Tại sao tôi không thấy một số menu?"
+          q_en="Why can't I see some menus?"
+          a_vi="Menu được hiển thị theo vai trò của bạn. Liên hệ Admin hoặc Owner để được cấp quyền truy cập các tính năng cần thiết."
+          a_en="Menus are displayed based on your role. Contact Admin or Owner to get permissions for required features."
+        />
+        <FAQ
+          q_vi="Làm thế nào để sử dụng Stocktake Wizard?"
+          q_en="How to use Stocktake Wizard?"
+          a_vi="Vào Kiểm kê → chọn kho → quét barcode hoặc nhập mã hàng → nhập số lượng thực tế → hoàn tất để xem báo cáo chênh lệch."
+          a_en="Go to Stocktake → select warehouse → scan barcode or enter product code → enter actual quantity → finish to see variance report."
+        />
+        <FAQ
+          q_vi="Làm sao để tìm kiếm nhanh trong hệ thống?"
+          q_en="How to search quickly in the system?"
+          a_vi="Nhấn Ctrl+K bất kỳ lúc nào để mở hộp tìm kiếm toàn cầu. Tìm kiếm theo SKU, tên sản phẩm, mã phiếu, tên khách hàng."
+          a_en="Press Ctrl+K anytime to open global search box. Search by SKU, product name, receipt code, customer name."
+        />
       </div>
 
       {/* Support */}
@@ -568,7 +705,7 @@ export default function Help() {
 
       {/* Footer */}
       <div className="text-center text-xs text-muted-foreground py-4">
-        WMS by IVS — {lang === 'vi' ? 'Phiên bản' : 'Version'} 1.0 — {lang === 'vi' ? 'Cập nhật' : 'Updated'} 2026-05-03
+        WMS by IVS — {lang === 'vi' ? 'Phiên bản' : 'Version'} 2.0 — {lang === 'vi' ? 'Cập nhật' : 'Updated'} 2026-05-04
       </div>
     </div>
   );
