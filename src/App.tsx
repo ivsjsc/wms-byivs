@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
@@ -7,6 +7,7 @@ import { LangProvider } from './contexts/LangContext';
 import { Protected } from './components/Protected';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import PWAInstall from './components/PWAInstall';
 
 // Lazy-load all protected routes for code splitting
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -41,13 +42,48 @@ function PageLoader() {
   );
 }
 
+// Service Worker Registration
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then((registration) => {
+          console.log('SW registered: ', registration);
+          
+          // Check for updates
+          registration.addEventListener('updatefound', () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  // New version available
+                  if (window.confirm('Phiên bản mới có sẵn! Tải lại để cập nhật?')) {
+                    window.location.reload();
+                  }
+                }
+              });
+            }
+          });
+        })
+        .catch((registrationError) => {
+          console.log('SW registration failed: ', registrationError);
+        });
+    });
+  }
+}
+
 export default function App() {
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
   return (
     <ThemeProvider>
     <LangProvider>
     <BrowserRouter>
       <AuthProvider>
         <NotificationProvider>
+          <PWAInstall />
           <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />
