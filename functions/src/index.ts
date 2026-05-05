@@ -145,7 +145,9 @@ export const createSubAccount = onCall({
   }
 });
 
-export const issueSubAccountToken = onCall(async (request) => {
+export const issueSubAccountToken = onCall({
+  cors: true,
+}, async (request) => {
   const orgId = assertString(request.data?.orgId, 'orgId');
   const username = assertString(request.data?.username, 'username').toLowerCase();
   const password = assertString(request.data?.password, 'password', 128);

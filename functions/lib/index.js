@@ -126,7 +126,9 @@ export const createSubAccount = onCall({
         throw new HttpsError('internal', 'Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại.');
     }
 });
-export const issueSubAccountToken = onCall(async (request) => {
+export const issueSubAccountToken = onCall({
+    cors: true,
+}, async (request) => {
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
     const password = assertString(request.data?.password, 'password', 128);
