@@ -1,4 +1,5 @@
 --- .gitignore (原始)
+--- .gitignore (原始)
 ```gitignore
 # Dependencies
 node_modules/
@@ -190,3 +191,5 @@ Thumbs.db
 *.tar.xz
 *.tar.zst
 ```
+
++++ .gitignore 
