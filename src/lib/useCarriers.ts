@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type CarrierServiceType =
@@ -33,6 +33,7 @@ export interface Carrier {
   contractStartDate?: string;
   contractEndDate?: string;
   notes?: string;
+  ownerId?: string;
   createdAt?: any;
   updatedAt?: any;
 }
@@ -67,5 +68,48 @@ export function useCarriers(orgId: string | null) {
       .slice(0, limit);
   };
 
-  return { carriers, search };
+  const createCarrier = async (carrierData: Omit<Carrier, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    // Generate code if not provided
+    const carrierCode = carrierData.code || `CR-${String(Date.now()).slice(-4)}`;
+    
+    const newCarrier = {
+      ...carrierData,
+      code: carrierCode,
+      ownerId: userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      shipments: 0,
+      avgCost: 0,
+      avgDeliveryDays: 0
+    };
+    
+    const docRef = doc(db, 'organizations', orgId, 'carriers', carrierCode);
+    await setDoc(docRef, newCarrier);
+    return { id: carrierCode, ...newCarrier };
+  };
+
+  const updateCarrier = async (carrierId: string, carrierData: Partial<Carrier>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const docRef = doc(db, 'organizations', orgId, 'carriers', carrierId);
+    const existingDoc = await getDoc(docRef);
+    
+    if (!existingDoc.exists()) {
+      throw new Error('Carrier not found');
+    }
+    
+    const existing = existingDoc.data() as Carrier;
+    if (existing.ownerId !== userId) {
+      throw new Error('Permission denied: You can only update your own carriers');
+    }
+    
+    await updateDoc(docRef, {
+      ...carrierData,
+      updatedAt: new Date()
+    });
+  };
+
+  return { carriers, search, createCarrier, updateCarrier };
 }

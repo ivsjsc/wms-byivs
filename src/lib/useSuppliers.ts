@@ -76,16 +76,22 @@ export function useSuppliers(orgId: string | null) {
   const createSupplier = async (supplierData: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
     
+    // Generate code if not provided
+    const supplierCode = supplierData.code || `NCC-${String(Date.now()).slice(-4)}`;
+    
     const newSupplier = {
       ...supplierData,
+      code: supplierCode,
       ownerId: userId,
       createdAt: new Date(),
-      updatedAt: new Date()
+      updatedAt: new Date(),
+      totalPurchase: 0,
+      txnCount: 0
     };
     
-    const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierData.code);
+    const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierCode);
     await setDoc(docRef, newSupplier);
-    return { id: supplierData.code, ...newSupplier };
+    return { id: supplierCode, ...newSupplier };
   };
 
   const updateSupplier = async (supplierId: string, supplierData: Partial<Supplier>, userId: string) => {

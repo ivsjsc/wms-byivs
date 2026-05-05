@@ -13,7 +13,8 @@ interface CarrierDrawerProps {
 }
 
 export default function CarrierDrawer({ carrier, open, onClose, onSave }: CarrierDrawerProps) {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
+  const { createCarrier, updateCarrier } = useCarriers(currentOrgId);
   const [activeTab, setActiveTab] = useState<'profile' | 'performance' | 'integration' | 'history'>('profile');
   const [formData, setFormData] = useState<Partial<Carrier>>({
     code: carrier?.code || '',
@@ -39,30 +40,13 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentOrgId) return;
+    if (!currentOrgId || !user?.uid) return;
 
     try {
-      const carrierData = {
-        ...formData,
-        updatedAt: serverTimestamp()
-      };
-
       if (carrier?.id) {
-        await updateDoc(doc(db, 'organizations', currentOrgId, 'carriers', carrier.id), carrierData);
+        await updateCarrier(carrier.id, formData, user.uid);
       } else {
-        const newCode = formData.code || `CR-${String(Date.now()).slice(-4)}`;
-        await setDoc(doc(db, 'organizations', currentOrgId, 'carriers', newCode), {
-          ...carrierData,
-          code: newCode,
-          id: newCode,
-          createdBy: currentOrgId,
-          createdAt: serverTimestamp(),
-          totalShipments: 0,
-          onTimeRate: 0,
-          avgDeliveryDays: 0,
-          damageRate: 0,
-          avgCost: 0
-        });
+        await createCarrier(formData as Carrier, user.uid);
       }
       onSave();
     } catch (error) {

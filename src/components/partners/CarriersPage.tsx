@@ -7,8 +7,8 @@ import CarrierDrawer from './CarrierDrawer';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function CarriersPage() {
-  const { currentOrgId } = useAuth();
-  const { carriers } = useCarriers(currentOrgId);
+  const { currentOrgId, user } = useAuth();
+  const { carriers, createCarrier, updateCarrier } = useCarriers(currentOrgId);
   const loading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCarrier, setSelectedCarrier] = useState<Carrier | null>(null);
