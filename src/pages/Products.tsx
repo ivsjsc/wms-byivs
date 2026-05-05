@@ -239,6 +239,7 @@ export default function HangHoa() {
           for (const r of ocrRows) {
             if (!r.sku) continue;
             await setDoc(doc(db, 'organizations', currentOrgId, 'products', r.sku), {
+              orgId: currentOrgId,
               name: r.name ?? '',
               barcode: r.barcode ?? '',
               unit: r.unit ?? 'Cái',
@@ -277,6 +278,7 @@ export default function HangHoa() {
               const mapped = normalizeHeaders(row, PRODUCT_ALIASES);
               if (!mapped.sku) continue;
               await setDoc(doc(db, 'organizations', currentOrgId, 'products', mapped.sku), {
+                orgId: currentOrgId,
                 name: mapped.name ?? '',
                 barcode: mapped.barcode ?? '',
                 unit: mapped.unit ?? 'Cái',
@@ -377,6 +379,7 @@ function ProductDrawer({ orgId, userId, product, rows, onClose }: { orgId: strin
     setBusy(true);
     try {
       const data = {
+        orgId,
         name: form.name,
         barcode: form.barcode,
         unit: form.unit,
