@@ -14,6 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { normalizeVietnamese } from './useProductSearch';
 
 interface Product {
   id: string;
@@ -165,9 +166,23 @@ export function useProducts(orgId: string | null) {
         const data = doc.data();
         list.push({
           id: doc.id,
-          ...data,
-          nameLower: data.name?.toLowerCase() || '',
-        });
+          sku: data.sku ?? '',
+          name: data.name ?? '',
+          nameLower: normalizeVietnamese(data.name || ''),
+          unit: data.unit,
+          cost: data.cost,
+          price: data.price,
+          category: data.category,
+          stock: data.stock ?? data.qty,
+          barcode: data.barcode,
+          description: data.description,
+          image: data.image,
+          active: data.active,
+          keywords: data.keywords,
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt,
+          _cachedAt: Date.now(),
+        } as Product);
       });
       setProducts(list);
       setLoading(false);

@@ -1,0 +1,152 @@
+import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { setGlobalOptions } from 'firebase-functions/v2/options';
+initializeApp();
+setGlobalOptions({ region: 'asia-southeast1', maxInstances: 10 });
+const db = getFirestore();
+const roles = ['owner', 'admin', 'ketoankho', 'thukho', 'nhanviensale', 'khach3pl'];
+function assertString(value, field, max = 128) {
+    if (typeof value !== 'string') {
+        throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
+    }
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > max || !/^[a-zA-Z0-9_.@-]+$/.test(trimmed)) {
+        throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
+    }
+    return trimmed;
+}
+function assertRole(value) {
+    if (typeof value !== 'string' || !roles.includes(value)) {
+        throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
+    }
+    return value;
+}
+function hashPassword(password) {
+    if (password.length < 8 || password.length > 128) {
+        throw new HttpsError('invalid-argument', 'Mật khẩu phải có 8-128 ký tự.');
+    }
+    const salt = randomBytes(16).toString('base64url');
+    const hash = pbkdf2Sync(password, salt, 310000, 32, 'sha256').toString('base64url');
+    return `pbkdf2_sha256$310000$${salt}$${hash}`;
+}
+function verifyPassword(password, stored) {
+    if (typeof stored !== 'string')
+        return false;
+    const [algo, roundsRaw, salt, expected] = stored.split('$');
+    const rounds = Number(roundsRaw);
+    if (algo !== 'pbkdf2_sha256' || !Number.isInteger(rounds) || !salt || !expected)
+        return false;
+    const actual = pbkdf2Sync(password, salt, rounds, 32, 'sha256').toString('base64url');
+    const a = Buffer.from(actual);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+}
+function subUid(orgId, username) {
+    const digest = createHash('sha256').update(`${orgId}:${username}`).digest('hex').slice(0, 24);
+    return `sub_${digest}`;
+}
+async function requireOrgAdmin(orgId, uid) {
+    const snap = await db.doc(`organizations/${orgId}/users/${uid}`).get();
+    const role = snap.get('role');
+    if (role !== 'owner' && role !== 'admin') {
+        throw new HttpsError('permission-denied', 'Cần quyền owner/admin.');
+    }
+}
+export const createSubAccount = onCall({
+    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app'],
+}, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
+    }
+    try {
+        const orgId = assertString(request.data?.orgId, 'orgId');
+        const username = assertString(request.data?.username, 'username').toLowerCase();
+        const password = assertString(request.data?.password, 'password', 128);
+        const role = assertRole(request.data?.role);
+        const warehouseAccess = Array.isArray(request.data?.warehouseAccess)
+            ? request.data.warehouseAccess.map((id) => assertString(id, 'warehouseAccess', 128))
+            : [];
+        // Validate admin permissions
+        await requireOrgAdmin(orgId, request.auth.uid);
+        // Check if username already exists
+        const existingSubAccount = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
+        if (existingSubAccount.exists) {
+            throw new HttpsError('already-exists', `Tài khoản "${username}" đã tồn tại trong tổ chức này.`);
+        }
+        const uid = subUid(orgId, username);
+        // Create sub-account in multiple collections
+        await Promise.all([
+            // subAccounts collection
+            db.doc(`organizations/${orgId}/subAccounts/${username}`).set({
+                username,
+                uid,
+                role,
+                warehouseAccess,
+                active: true,
+                createdBy: request.auth.uid,
+                createdAt: FieldValue.serverTimestamp(),
+                updatedAt: FieldValue.serverTimestamp(),
+            }, { merge: true }),
+            // subAccountSecrets collection (password hash)
+            db.doc(`subAccountSecrets/${orgId}_${username}`).set({
+                orgId,
+                username,
+                passwordHash: hashPassword(password),
+                updatedAt: FieldValue.serverTimestamp(),
+            }, { merge: true }),
+            // users collection
+            db.doc(`organizations/${orgId}/users/${uid}`).set({
+                username,
+                role,
+                permissions: [],
+                warehouseAccess,
+                accountType: 'subAccount',
+                createdBy: request.auth.uid,
+                createdAt: FieldValue.serverTimestamp(),
+            }, { merge: true }),
+            // userIndex collection
+            db.doc(`userIndex/${uid}`).set({
+                uid,
+                username,
+                orgs: [orgId],
+                updatedAt: FieldValue.serverTimestamp(),
+            }, { merge: true })
+        ]);
+        return { uid, success: true, message: 'Tạo tài khoản thành công.' };
+    }
+    catch (error) {
+        console.error('createSubAccount error:', error);
+        // Re-throw HttpsError as-is, wrap other errors
+        if (error instanceof HttpsError) {
+            throw error;
+        }
+        throw new HttpsError('internal', 'Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại.');
+    }
+});
+export const issueSubAccountToken = onCall(async (request) => {
+    const orgId = assertString(request.data?.orgId, 'orgId');
+    const username = assertString(request.data?.username, 'username').toLowerCase();
+    const password = assertString(request.data?.password, 'password', 128);
+    const snap = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
+    const secret = await db.doc(`subAccountSecrets/${orgId}_${username}`).get();
+    const passwordHash = secret.get('passwordHash') || snap.get('passwordHash');
+    if (!snap.exists || snap.get('active') === false || !verifyPassword(password, passwordHash)) {
+        throw new HttpsError('unauthenticated', 'Username hoặc mật khẩu không đúng.');
+    }
+    const uid = String(snap.get('uid') || subUid(orgId, username));
+    const role = assertRole(snap.get('role'));
+    const warehouseAccess = Array.isArray(snap.get('warehouseAccess')) ? snap.get('warehouseAccess') : [];
+    const token = await getAuth().createCustomToken(uid, {
+        orgId,
+        role,
+        warehouseAccess,
+        accountType: 'subAccount',
+    });
+    await snap.ref.update({
+        lastLoginAt: FieldValue.serverTimestamp(),
+    });
+    return { token, orgId, role };
+});
