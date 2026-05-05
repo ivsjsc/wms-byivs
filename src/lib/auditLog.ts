@@ -18,6 +18,7 @@ export type AuditAction =
   | 'UPDATE_PRODUCT'
   | 'DELETE_PRODUCT'
   | 'IMPORT_PRODUCTS'
+  | 'SELECT_PRODUCT_SKU'
   // Orders
   | 'CREATE_ORDER'
   | 'UPDATE_ORDER_STATUS'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ProductOption } from '../lib/useProducts';
-import { Package } from 'lucide-react';
+import { Package, Plus } from 'lucide-react';
 
 interface Props {
   value: string;
@@ -127,8 +127,28 @@ export default function SkuAutocomplete({
         </div>
       )}
       {open && matches.length === 0 && value.trim() && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg px-3 py-2 text-xs text-muted-foreground">
-          Không tìm thấy SKU "{value}". Có thể nhập SKU mới.
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg">
+          <div className="px-3 py-2 text-xs text-muted-foreground">
+            Không tìm thấy SKU "{value}". Có thể:
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              // Create a new product with the entered SKU
+              const newProduct: ProductOption = {
+                sku: value.trim(),
+                name: '',
+                unit: '',
+                category: '',
+              };
+              onSelect(newProduct);
+              setOpen(false);
+            }}
+            className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-primary/10 text-primary border-t border-border"
+          >
+            <Plus className="h-3 w-3" />
+            Tạo sản phẩm mới với SKU: {value.trim()}
+          </button>
         </div>
       )}
     </div>
