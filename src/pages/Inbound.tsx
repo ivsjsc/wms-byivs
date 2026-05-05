@@ -18,17 +18,11 @@ import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
 import { useNavigate } from 'react-router-dom';
 
 // Helper component for form fields
-interface FieldProps {
-  label: string;
-  children: React.ReactNode;
-  required?: boolean;
-}
-
-function Field({ label, children, required = false }: FieldProps) {
+function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="block">
       <span className="text-xs font-medium text-foreground/80 mb-1 block">
-        {label} {required && <span className="text-red-500">*</span>}
+        {label} {required && <span className="text-danger">*</span>}
       </span>
       {children}
     </label>
@@ -36,12 +30,7 @@ function Field({ label, children, required = false }: FieldProps) {
 }
 
 // Helper component for info display
-interface InfoProps {
-  label: string;
-  value: string | number;
-}
-
-function Info({ label, value }: InfoProps) {
+function Info({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex justify-between py-1">
       <span className="text-[10px] text-muted-foreground uppercase">{label}</span>
@@ -50,7 +39,16 @@ function Info({ label, value }: InfoProps) {
   );
 }
 
-interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; unit?: string; category?: string; }
+interface Item { 
+  sku: string; 
+  name: string; 
+  qty: number; 
+  cost: number; 
+  lot?: string; 
+  expiry?: string; 
+  unit?: string; 
+  category?: string; 
+}
 
 const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
@@ -76,10 +74,18 @@ export default function NhapKho() {
       const rows = await readFileAsCSV(file);
       const imported: Item[] = rows.map((row) => {
         const m = normalizeHeaders(row, ITEM_ALIASES);
-        return { sku: m.sku ?? '', name: m.name ?? '', qty: Number(m.qty) || 1, cost: Number(m.cost) || 0, lot: m.lot };
+        return { 
+          sku: m.sku ?? '', 
+          name: m.name ?? '', 
+          qty: Number(m.qty) || 1, 
+          cost: Number(m.cost) || 0, 
+          lot: m.lot 
+        };
       }).filter((it) => it.sku);
       setItems((prev) => [...prev, ...imported]);
-    } catch { alert('Không đọc được file CSV.'); }
+    } catch { 
+      alert('Không đọc được file CSV.'); 
+    }
     e.target.value = '';
   };
 
@@ -125,8 +131,8 @@ export default function NhapKho() {
         orgId: currentOrgId,
         type: 'IN',
         ...info,
-        supplierCode: supplierObj.code,
-        supplierName: supplierObj.name,
+        supplierCode: supplierObj?.code,
+        supplierName: supplierObj?.name,
         items,
         total,
         status: 'PENDING',
@@ -139,7 +145,6 @@ export default function NhapKho() {
       // 2. Update inventory: add qty for each item — lot+expiry preserved per record
       for (const it of items) {
         if (!it.sku) continue;
-        // If lot is specified, use sku-warehouse-lot key to keep lots separate (FEFO requires this)
         const invId = it.lot ? `${it.sku}-${info.warehouse}-${it.lot}` : `${it.sku}-${info.warehouse}`;
         const invRef = doc(db, 'organizations', currentOrgId, 'inventory', invId);
         const invSnap = await getDoc(invRef);
@@ -170,8 +175,8 @@ export default function NhapKho() {
           userName: user?.displayName ?? user?.email ?? '',
           transactionId: ref.id,
           invoiceNumber: info.invoice || `HD-${ref.id.slice(-6).toUpperCase()}`,
-          supplierCode: supplierObj.code,
-          supplierName: supplierObj.name,
+          supplierCode: supplierObj?.code,
+          supplierName: supplierObj?.name,
           warehouse: info.warehouse,
           items,
           total,
@@ -185,19 +190,19 @@ export default function NhapKho() {
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_INBOUND',
-        detail: `Tạo phiếu nhập #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, NCC: ${supplierObj.name} (${supplierObj.code}), kho: ${info.warehouse}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}`,
+        detail: `Tạo phiếu nhập #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, NCC: ${supplierObj?.name} (${supplierObj?.code}), kho: ${info.warehouse}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}`,
         collectionName: 'transactions',
         docId: ref.id,
-        meta: { type: 'IN', itemCount: items.length, total, warehouse: info.warehouse, supplierCode: supplierObj.code, supplierName: supplierObj.name, invoiceId },
+        meta: { type: 'IN', itemCount: items.length, total, warehouse: info.warehouse, supplierCode: supplierObj?.code, supplierName: supplierObj?.name, invoiceId },
       });
 
       if (invoiceId) {
         writeAuditLog(currentOrgId, user!.uid, {
           action: 'CREATE_INVOICE',
-          detail: `Tạo HĐ mua #${invoiceId.slice(-8).toUpperCase()} cho NCC ${supplierObj.name} — ${formatVND(total)}`,
+          detail: `Tạo HĐ mua #${invoiceId.slice(-8).toUpperCase()} cho NCC ${supplierObj?.name} — ${formatVND(total)}`,
           collectionName: 'invoices',
           docId: invoiceId,
-          meta: { type: 'PURCHASE', partnerCode: supplierObj.code, total },
+          meta: { type: 'PURCHASE', partnerCode: supplierObj?.code, total },
         });
       }
     } catch (e) {
@@ -218,7 +223,15 @@ export default function NhapKho() {
           <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
             <Printer className="h-4 w-4" /> In phiếu A5
           </button>
-          <button onClick={() => { setSavedId(null); setItems([]); setInfo({ supplier: '', warehouse: '', invoice: '', note: '' }); setStep(0); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm">
+          <button 
+            onClick={() => { 
+              setSavedId(null); 
+              setItems([]); 
+              setInfo({ supplier: '', warehouse: '', invoice: '', note: '' }); 
+              setStep(0); 
+            }} 
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm"
+          >
             Tạo phiếu mới
           </button>
         </div>
@@ -237,17 +250,22 @@ export default function NhapKho() {
       <ol className="flex items-center gap-2 text-sm">
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
-            <span className={`h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold ${i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{i + 1}</span>
+            <span className={`h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold ${i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+              {i + 1}
+            </span>
             <span className={i <= step ? 'font-medium text-foreground' : 'text-muted-foreground'}>{s}</span>
             {i < steps.length - 1 && <span className="w-6 h-px bg-border mx-1" />}
           </li>
         ))}
       </ol>
 
+      {/* STEP 0: Information */}
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.supplier')} <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">
+              {t('inbound.supplier')} <span className="text-danger">*</span>
+            </span>
             <SupplierAutocomplete
               value={info.supplier}
               onChange={(v) => setInfo({ ...info, supplier: v || '' })}
@@ -265,29 +283,59 @@ export default function NhapKho() {
             )}
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.warehouse')} <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">
+              {t('inbound.warehouse')} <span className="text-danger">*</span>
+            </span>
             {warehouses.length > 0 ? (
-              <select value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+              <select 
+                value={info.warehouse} 
+                onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} 
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+              >
                 <option value="">— Chọn kho —</option>
-                {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+                {warehouses.filter((w) => w.active).map((w) => (
+                  <option key={w.id} value={w.code}>{w.name} ({w.code})</option>
+                ))}
               </select>
             ) : (
-              <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho (hoặc tạo kho ở Quản trị)" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+              <input 
+                value={info.warehouse} 
+                onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} 
+                placeholder="Nhập tên kho (hoặc tạo kho ở Quản trị)" 
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
+              />
             )}
           </label>
-          <Field label="Số hoá đơn" value={info.invoice} onChange={(v) => setInfo({ ...info, invoice: v })} />
-          <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
+          
+          {/* Fixed: Use Field with children containing input */}
+          <Field label="Số hoá đơn">
+            <input 
+              value={info.invoice} 
+              onChange={(e) => setInfo({ ...info, invoice: e.target.value })} 
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
+              placeholder="Nhập số hoá đơn"
+            />
+          </Field>
+          
+          <Field label="Ghi chú">
+            <input 
+              value={info.note} 
+              onChange={(e) => setInfo({ ...info, note: e.target.value })} 
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
+              placeholder="Ghi chú thêm..."
+            />
+          </Field>
+          
           <div className="md:col-span-2 flex justify-end">
             <button 
               disabled={!canContinueStep0()} 
               onClick={() => {
                 if (!canContinueStep0()) {
-                  // Show specific error message based on what's missing
                   if (!info.warehouse) {
                     alert('⚠ Vui lòng chọn kho nhận.');
                   } else if (!info.supplier || !supplierObj) {
                     alert('⚠ Vui lòng chọn Nhà cung cấp từ danh sách.');
-                  } else if (supplierObj.orgId !== currentOrgId) {
+                  } else if (supplierObj?.orgId !== currentOrgId) {
                     alert('⚠ Nhà cung cấp không thuộc tổ chức hiện tại.');
                   } else {
                     alert('⚠ Vui lòng điền đầy đủ thông tin bắt buộc.');
@@ -304,6 +352,7 @@ export default function NhapKho() {
         </div>
       )}
 
+      {/* STEP 1: Add Items */}
       {step === 1 && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -338,7 +387,11 @@ export default function NhapKho() {
               </thead>
               <tbody>
                 {items.length === 0 && (
-                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
+                  <tr>
+                    <td colSpan={9} className="text-center py-8 text-muted-foreground">
+                      Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.
+                    </td>
+                  </tr>
                 )}
                 {items.map((it, i) => {
                   const product = lookup(it.sku);
@@ -351,7 +404,6 @@ export default function NhapKho() {
                           value={it.sku}
                           onChange={(v) => updateItem(i, { sku: v })}
                           onSelect={(p) => {
-                            // Auto-fill all available product data
                             updateItem(i, {
                               sku: p.sku,
                               name: p.name || it.name,
@@ -359,8 +411,6 @@ export default function NhapKho() {
                               unit: p.unit,
                               category: p.category,
                             });
-                            
-                            // Log the SKU selection for audit purposes
                             if (currentOrgId && user?.uid) {
                               writeAuditLog(currentOrgId, user.uid, {
                                 action: 'SELECT_PRODUCT_SKU',
@@ -384,33 +434,94 @@ export default function NhapKho() {
                           <div className="text-[10px] text-warning mt-0.5">⚠ Yêu cầu HSD</div>
                         )}
                       </td>
-                      <td className="py-1 pr-2 align-top"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
-                      <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
-                      <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
                       <td className="py-1 pr-2 align-top">
                         <input 
-                          className="cell text-center" 
+                          className="cell w-full px-2 py-1 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
+                          value={it.name} 
+                          onChange={(e) => updateItem(i, { name: e.target.value })} 
+                        />
+                      </td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          type="number" 
+                          min={0} 
+                          className="cell text-right tabular w-full px-2 py-1 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
+                          value={it.qty} 
+                          onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} 
+                        />
+                      </td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          type="number" 
+                          min={0} 
+                          className="cell text-right tabular w-full px-2 py-1 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
+                          value={it.cost} 
+                          onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} 
+                        />
+                      </td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          className="cell text-center w-full px-2 py-1 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
                           value={it.unit || ''} 
                           onChange={(e) => updateItem(i, { unit: e.target.value })} 
                           placeholder="ĐVT"
                         />
                       </td>
-                      <td className="py-1 pr-2 align-top"><input className="cell mono" placeholder="Lot..." value={it.lot ?? ''} onChange={(e) => updateItem(i, { lot: e.target.value })} /></td>
-                      <td className="py-1 pr-2 align-top"><input type="date" className={`cell tabular ${missingExpiry ? 'border-warning' : ''}`} value={it.expiry ?? ''} onChange={(e) => updateItem(i, { expiry: e.target.value })} /></td>
-                      <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">{formatVND(it.qty * it.cost)}</td>
-                      <td className="py-1 align-top"><button className="text-danger hover:opacity-80 mt-1" onClick={() => removeItem(i)}><Trash2 className="h-4 w-4" /></button></td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          className="cell mono w-full px-2 py-1 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" 
+                          placeholder="Lot..." 
+                          value={it.lot ?? ''} 
+                          onChange={(e) => updateItem(i, { lot: e.target.value })} 
+                        />
+                      </td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          type="date" 
+                          className={`cell tabular w-full px-2 py-1 rounded border ${missingExpiry ? 'border-warning' : 'border-input'} bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none`} 
+                          value={it.expiry ?? ''} 
+                          onChange={(e) => updateItem(i, { expiry: e.target.value })} 
+                        />
+                      </td>
+                      <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">
+                        {formatVND(it.qty * it.cost)}
+                      </td>
+                      <td className="py-1 align-top">
+                        <button className="text-danger hover:opacity-80 mt-1" onClick={() => removeItem(i)}>
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="flex items-center justify-between border-t border-border pt-3">
+            <div className="text-sm text-muted-foreground">
+              Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm">
+                Tổng: <b className="text-primary tabular">{formatVND(total)}</b>
+              </span>
+              <button onClick={() => setStep(0)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">
+                Quay lại
+              </button>
+              <button 
+                disabled={items.length === 0} 
+                onClick={() => setStep(2)} 
+                className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              >
+                Tiếp tục
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center justify-between border-t border-border pt-3">
-          <div className="text-sm text-muted-foreground">Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng</div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm">Tổng: <b className="text-primary tabular">{formatVND(total)}</b></span>
-            <button onClick={() => setStep(0)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-            <button disabled={items.length === 0} onClick={() => setStep(2)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Tiếp tục</button>
+      )}
+
+      {/* STEP 2: Confirmation - Fixed: Added proper conditional wrapper */}
+      {step === 2 && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-4">
           <h2 className="font-semibold">Xác nhận</h2>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -423,7 +534,9 @@ export default function NhapKho() {
             <b>{items.length}</b> dòng — Tổng <b className="text-primary tabular">{formatVND(total)}</b>
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+            <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">
+              Quay lại
+            </button>
             <button 
               onClick={submit} 
               disabled={busy || !canSubmit} 
@@ -447,26 +560,6 @@ export default function NhapKho() {
           return imported.length;
         }}
       />
-    </div>
-  );
-}
-
-function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
-  return (
-    <label className="block">
-      <span className="text-xs font-medium text-foreground/80 mb-1 block">
-        {label} {required && <span className="text-danger">*</span>}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex justify-between py-1">
-      <span className="text-[10px] text-muted-foreground uppercase">{label}</span>
-      <span className="text-xs font-medium">{value}</span>
     </div>
   );
 }
