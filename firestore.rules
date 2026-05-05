@@ -96,10 +96,16 @@ service cloud.firestore {
 
       // ── users ──
       match /users/{userId} {
-        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId) && incoming().uid == userId;
-        allow update: if (uid() == userId || isAdmin(orgId)) && validOrg(incoming(), orgId) && incoming().uid == userId;
-        allow delete: if isAdmin(orgId);
+        // Cho phép admin/owner đọc toàn bộ danh sách user
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+        // Cho phép user đọc thông tin của chính mình
+        allow read: if request.auth.uid == userId;
+        // Cho phép admin/owner tạo user mới
+        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        // Cho phép admin/owner update user
+        allow update: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        // Chỉ owner được xóa user
+        allow delete: if isOwner(orgId);
       }
       
       // ── users list access for admins ──
@@ -151,7 +157,10 @@ service cloud.firestore {
 
       // ── Audit Logs (Enhanced) ──
       match /auditLogs/{logId} {
-        allow read: if isMember(orgId) && (isAdmin(orgId) || resource.data.userId == uid());
+        // Mở quyền read cho admin/owner toàn bộ logs
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+        // Cho phép user đọc log của chính mình
+        allow read: if resource.data.userId == uid();
         allow create: if isMember(orgId) && validOrg(incoming(), orgId)
           && incoming().userId == uid() && incoming().timestamp == request.time;
         allow update, delete: if false;

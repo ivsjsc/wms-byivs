@@ -312,9 +312,29 @@ export class EnhancedUserService {
   static async getUsers(
     orgId: string,
     filter: UserFilter = {},
-    limitCount: number = 50
+    limitCount: number = 50,
+    currentUserRole?: Role,
+    currentUserId?: string
   ): Promise<EnhancedUser[]> {
     try {
+      // Role-based access control
+      if (currentUserRole && currentUserId) {
+        // If not admin/owner, only fetch user's own data
+        if (currentUserRole !== 'admin' && currentUserRole !== 'owner') {
+          const userRef = doc(db, 'organizations', orgId, 'userProfiles', currentUserId);
+          const userSnap = await getDoc(userRef);
+          
+          if (!userSnap.exists()) {
+            return [];
+          }
+          
+          return [{
+            id: userSnap.id,
+            ...userSnap.data(),
+          }] as EnhancedUser[];
+        }
+      }
+
       let q = query(
         collection(db, 'organizations', orgId, 'userProfiles'),
         orderBy('createdAt', 'desc'),
@@ -389,6 +409,10 @@ export class EnhancedUserService {
       return users;
     } catch (error) {
       console.error('Error fetching users:', error);
+      // Throw error with clear message for permission issues
+      if (error?.message?.includes('Missing or insufficient permissions')) {
+        throw new Error('Bạn không có quyền xem danh sách người dùng');
+      }
       return [];
     }
   }
