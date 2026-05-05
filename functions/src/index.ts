@@ -64,7 +64,7 @@ async function requireOrgAdmin(orgId: string, uid: string): Promise<void> {
 }
 
 export const createSubAccount = onCall({
-  cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
+  cors: true,
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -136,12 +136,26 @@ export const createSubAccount = onCall({
   } catch (error: any) {
     console.error('createSubAccount error:', error);
     
-    // Re-throw HttpsError as-is, wrap other errors
+    // Detailed error logging
     if (error instanceof HttpsError) {
+      console.error('HTTP Error details:', {
+        code: error.code,
+        message: error.message,
+        details: error.details
+      });
       throw error;
     }
     
-    throw new HttpsError('internal', 'Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại.');
+    // Handle specific error cases
+    if (error.message?.includes('permission-denied')) {
+      throw new HttpsError('permission-denied', 'Không có quyền tạo tài khoản. Vui lòng liên hệ admin.');
+    }
+    
+    if (error.message?.includes('user-not-found')) {
+      throw new HttpsError('not-found', 'Không tìm thấy người dùng. Vui lòng kiểm tra lại thông tin.');
+    }
+    
+    throw new HttpsError('internal', 'Không thể tạo tài khoản. Vui lòng thử lại.');
   }
 });
 
