@@ -228,23 +228,64 @@ service cloud.firestore {
 
       // ── Suppliers (master data) ──
       match /suppliers/{supplierId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
+        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
+        allow read: if isSignedIn() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId));
+        
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() && 
+          validOrg(incoming(), orgId) && 
+          incoming().ownerId == uid();
+        
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() && 
+          resource.data.ownerId == uid() && 
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+        
+        // Delete: chỉ admin được xóa
         allow delete: if isAdmin(orgId);
       }
 
       // ── Customers (master data) ──
       match /customers/{customerId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
+        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
+        allow read: if isSignedIn() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId));
+        
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() && 
+          validOrg(incoming(), orgId) && 
+          incoming().ownerId == uid();
+        
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() && 
+          resource.data.ownerId == uid() && 
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+        
+        // Delete: chỉ admin được xóa
         allow delete: if isAdmin(orgId);
       }
 
       // ── Carriers (master data) ──
       match /carriers/{carrierId} {
-        allow read: if isMember(orgId);
-        // API keys editable by admin only
-        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
+        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
+        allow read: if isSignedIn() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId));
+        
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() && 
+          validOrg(incoming(), orgId) && 
+          incoming().ownerId == uid();
+        
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() && 
+          resource.data.ownerId == uid() && 
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+        
+        // Delete: chỉ admin được xóa
         allow delete: if isAdmin(orgId);
       }
     }
