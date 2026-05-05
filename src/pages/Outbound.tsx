@@ -8,10 +8,27 @@ import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { useProducts } from '../lib/useProducts';
+import { useCustomers } from '../lib/useCustomers';
+import { useCarriers } from '../lib/useCarriers';
+import { createSalesInvoiceAndUpdateCustomerDebt } from '../lib/useInvoices';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
+import CustomerAutocomplete from '../components/partners/CustomerAutocomplete';
+import CarrierAutocomplete from '../components/partners/CarrierAutocomplete';
+
+// Outbound reasons - Updated according to requirements
+const OUTBOUND_REASONS = [
+  { value: 'bán hàng', requiresCustomer: true, requiresCarrier: true, label: 'Bán hàng' },
+  { value: 'chuyển kho', requiresCustomer: true, requiresCarrier: true, label: 'Chuyển kho' },
+  { value: 'hủy hàng', requiresCustomer: false, requiresCarrier: true, label: 'Hủy hàng' },
+  { value: 'hết hạn', requiresCustomer: false, requiresCarrier: true, label: 'Hết hạn' },
+];
+
+function getReasonRules(reason: string) {
+  return OUTBOUND_REASONS.find((r) => r.value === reason) ?? OUTBOUND_REASONS[0];
+}
 
 interface Item { sku: string; name: string; qty: number; price: number; serial?: string; }
 
@@ -22,8 +39,10 @@ export default function XuatKho() {
   const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
+  const { customers } = useCustomers(currentOrgId);
+  const { carriers } = useCarriers(currentOrgId);
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [info, setInfo] = useState({ customer: '', warehouse: '', reason: 'Bán hàng', strategy: 'FEFO', note: '' });
+  const [info, setInfo] = useState({ customer: '', carrier: '', warehouse: '', reason: 'bán hàng', strategy: 'FEFO', note: '' });
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -52,24 +71,68 @@ export default function XuatKho() {
 
   const total = items.reduce((s, it) => s + it.qty * it.price, 0);
 
+  // Conditional validation based on reason
+  const reasonRules = getReasonRules(info.reason);
+  const customerObj = customers.find((c) => c.code === info.customer);
+  const carrierObj = carriers.find((c) => c.code === info.carrier);
+  
+  // Validate orgId matches current organization
+  const customerValid = !reasonRules.requiresCustomer || (!!customerObj && customerObj.orgId === currentOrgId);
+  const carrierValid = !reasonRules.requiresCarrier || (!!carrierObj && carrierObj.orgId === currentOrgId);
+  const canSubmit = customerValid && carrierValid && !!info.warehouse && items.length > 0;
+
   const submit = async () => {
     if (!currentOrgId) return;
+
+    // Validation
+    if (reasonRules.requiresCustomer && !customerObj) {
+      alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Khách hàng từ danh sách.`);
+      return;
+    }
+    if (reasonRules.requiresCustomer && customerObj && customerObj.orgId !== currentOrgId) {
+      alert(`⚠ Khách hàng không thuộc tổ chức hiện tại.`);
+      return;
+    }
+    if (reasonRules.requiresCarrier && !carrierObj) {
+      alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Đơn vị vận chuyển.`);
+      return;
+    }
+    if (reasonRules.requiresCarrier && carrierObj && carrierObj.orgId !== currentOrgId) {
+      alert(`⚠ Đơn vị vận chuyển không thuộc tổ chức hiện tại.`);
+      return;
+    }
+    if (!info.warehouse) {
+      alert('⚠ Vui lòng chọn kho xuất.');
+      return;
+    }
+    if (items.length === 0) {
+      alert('⚠ Vui lòng thêm ít nhất 1 dòng hàng.');
+      return;
+    }
+
     setBusy(true);
     try {
+      // 1. Create transaction with snapshot of partner info
+      const txDate = new Date().toISOString();
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
         orgId: currentOrgId,
         type: 'OUT',
         ...info,
+        customerCode: customerObj?.code ?? null,
+        customerName: customerObj?.name ?? (info.customer || null),
+        carrierCode: carrierObj?.code ?? null,
+        carrierName: carrierObj?.name ?? null,
         items,
         total,
         status: 'PENDING',
+        isDisposal: !reasonRules.requiresCustomer && (info.reason.includes('Hủy') || info.reason.includes('Hết hạn') || info.reason === 'Tiêu hao'),
         createdBy: user?.uid,
         createdByName: user?.displayName ?? user?.email ?? '',
         createdAt: serverTimestamp(),
-        date: new Date().toISOString(),
+        date: txDate,
       });
 
-      // Update inventory: subtract qty for each item
+      // 2. Update inventory: subtract qty for each item
       for (const it of items) {
         if (!it.sku) continue;
         const invId = `${it.sku}-${info.warehouse}`;
@@ -78,6 +141,7 @@ export default function XuatKho() {
         if (invSnap.exists()) {
           const existing = invSnap.data().qty ?? 0;
           await setDoc(invRef, {
+            orgId: currentOrgId,
             qty: Math.max(0, existing - it.qty),
             updatedAt: serverTimestamp(),
             updatedBy: user?.uid,
@@ -86,14 +150,93 @@ export default function XuatKho() {
         }
       }
 
+      // 3. Data synchronization based on export type
+      let invoiceId: string | null = null;
+      const isSalesExport = info.reason === 'bán hàng';
+      const isTransferExport = info.reason === 'chuyển kho';
+      const isDisposalExport = info.reason === 'hủy hàng' || info.reason === 'hết hạn';
+
+      if (customerObj && reasonRules.requiresCustomer && (isSalesExport || isTransferExport)) {
+        try {
+          invoiceId = await createSalesInvoiceAndUpdateCustomerDebt({
+            orgId: currentOrgId,
+            userId: user?.uid ?? '',
+            userName: user?.displayName ?? user?.email ?? '',
+            transactionId: ref.id,
+            invoiceNumber: `HDB-${ref.id.slice(-6).toUpperCase()}`,
+            customerCode: customerObj.code,
+            customerName: customerObj.name,
+            carrierCode: carrierObj?.code,
+            carrierName: carrierObj?.name,
+            warehouse: info.warehouse,
+            items,
+            total,
+            date: txDate,
+          });
+        } catch (e) {
+          console.warn('Sales invoice / debt sync failed (non-critical):', e);
+        }
+      }
+
+      // 4. Additional disposal logging for hủy hàng/hết hạn
+      if (isDisposalExport) {
+        try {
+          // Create disposal log entry
+          await addDoc(collection(db, 'organizations', currentOrgId, 'disposalLogs'), {
+            orgId: currentOrgId,
+            transactionId: ref.id,
+            reason: info.reason,
+            items: items.map(it => ({
+              sku: it.sku,
+              name: it.name,
+              qty: it.qty,
+              value: it.qty * it.price
+            })),
+            totalValue: total,
+            disposalDate: txDate,
+            createdBy: user?.uid,
+            createdByName: user?.displayName ?? user?.email ?? '',
+            createdAt: serverTimestamp(),
+          });
+        } catch (e) {
+          console.warn('Disposal log creation failed (non-critical):', e);
+        }
+      }
+
+      // 5. Audit log — emphasize disposal reasons
       setSavedId(ref.id);
+      const customerLabel = customerObj ? `${customerObj.name} (${customerObj.code})` : (isDisposalExport ? '— (xuất nội bộ)' : info.customer || '—');
+      const carrierLabel = carrierObj ? `${carrierObj.name} (${carrierObj.code})` : '—';
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_OUTBOUND',
-        detail: `Tạo phiếu xuất #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, KH: ${info.customer}, kho: ${info.warehouse}, lý do: ${info.reason}`,
+        detail: `Tạo phiếu xuất #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, KH: ${customerLabel}, Vận chuyển: ${carrierLabel}, kho: ${info.warehouse}, lý do: ${info.reason}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}`,
         collectionName: 'transactions',
         docId: ref.id,
-        meta: { type: 'OUT', itemCount: items.length, total, warehouse: info.warehouse, customer: info.customer, reason: info.reason, strategy: info.strategy },
+        meta: {
+          type: 'OUT',
+          itemCount: items.length,
+          total,
+          warehouse: info.warehouse,
+          customerCode: customerObj?.code,
+          customerName: customerObj?.name,
+          carrierCode: carrierObj?.code,
+          carrierName: carrierObj?.name,
+          reason: info.reason,
+          strategy: info.strategy,
+          isDisposal: isDisposalExport,
+          invoiceId,
+        },
       });
+
+      if (invoiceId) {
+        writeAuditLog(currentOrgId, user!.uid, {
+          action: 'CREATE_INVOICE',
+          detail: `Tạo HĐ bán #${invoiceId.slice(-8).toUpperCase()} cho KH ${customerObj!.name} — ${formatVND(total)}`,
+          collectionName: 'invoices',
+          docId: invoiceId,
+          meta: { type: 'SALES', partnerCode: customerObj!.code, total },
+        });
+      }
     } catch (e) {
       console.error(e);
       alert('Lưu phiếu xuất thất bại.');
@@ -112,7 +255,7 @@ export default function XuatKho() {
           <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
             <Printer className="h-4 w-4" /> In phiếu A5
           </button>
-          <button onClick={() => { setSavedId(null); setItems([]); setInfo({ customer: '', warehouse: '', reason: 'Bán hàng', strategy: 'FEFO', note: '' }); setStep(0); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm">
+          <button onClick={() => { setSavedId(null); setItems([]); setInfo({ customer: '', carrier: '', warehouse: '', reason: 'bán hàng', strategy: 'FEFO', note: '' }); setStep(0); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm">
             Tạo phiếu mới
           </button>
         </div>
@@ -146,7 +289,45 @@ export default function XuatKho() {
 
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Khách hàng" value={info.customer} onChange={(v) => setInfo({ ...info, customer: v })} required />
+          {/* Reason — drives validation */}
+          <label className="block md:col-span-2">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Lý do xuất <span className="text-danger">*</span></span>
+            <select
+              value={info.reason}
+              onChange={(e) => setInfo({ ...info, reason: e.target.value })}
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            >
+              {OUTBOUND_REASONS.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </select>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">
+              {reasonRules.requiresCustomer ? '✓ Cần KH' : '— KH không bắt buộc'}
+              {' · '}
+              {reasonRules.requiresCarrier ? '✓ Cần Carrier' : '— Carrier không bắt buộc'}
+            </span>
+          </label>
+
+          {/* Customer — required only for sales */}
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">
+              Khách hàng {reasonRules.requiresCustomer && <span className="text-danger">*</span>}
+              {!reasonRules.requiresCustomer && <span className="text-muted-foreground"> (tuỳ chọn)</span>}
+            </span>
+            <CustomerAutocomplete
+              value={info.customer}
+              onChange={(v) => setInfo({ ...info, customer: v || '' })}
+              placeholder={reasonRules.requiresCustomer ? 'Chọn KH từ danh sách' : 'Không bắt buộc cho lý do này'}
+              strict={reasonRules.requiresCustomer}
+              required={reasonRules.requiresCustomer}
+              disabled={!reasonRules.requiresCustomer}
+            />
+            {reasonRules.requiresCustomer && info.customer && !customerObj && (
+              <span className="text-[10px] text-danger mt-0.5 block">⚠ KH không có trong danh sách. Tạo KH ở trang Đối tác.</span>
+            )}
+          </label>
+
+          {/* Warehouse */}
           <label className="block">
             <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho xuất <span className="text-danger">*</span></span>
             {warehouses.length > 0 ? (
@@ -158,11 +339,44 @@ export default function XuatKho() {
               <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
             )}
           </label>
-          <Select label="Lý do xuất" value={info.reason} options={['Bán hàng', 'Trả NCC', 'Tiêu hao', 'Điều chuyển', 'Hủy hàng / Hết hạn', 'Xuất mẫu / QC', 'Cho tặng / Khuyến mãi', 'Khác']} onChange={(v) => setInfo({ ...info, reason: v })} />
+
+          {/* Carrier */}
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">
+              Đơn vị vận chuyển {reasonRules.requiresCarrier && <span className="text-danger">*</span>}
+              {!reasonRules.requiresCarrier && <span className="text-muted-foreground"> (tuỳ chọn)</span>}
+            </span>
+            <CarrierAutocomplete
+              value={info.carrier}
+              onChange={(v) => setInfo({ ...info, carrier: v || '' })}
+              placeholder={reasonRules.requiresCarrier ? 'Chọn carrier từ danh sách' : 'Không bắt buộc'}
+              strict={reasonRules.requiresCarrier}
+              required={reasonRules.requiresCarrier}
+            />
+          </label>
+
           <Select label="Chiến lược chọn lô" value={info.strategy} options={['FEFO', 'FIFO', 'Manual']} onChange={(v) => setInfo({ ...info, strategy: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
+
+          {/* Disposal banner */}
+          {(info.reason === 'hủy hàng' || info.reason === 'hết hạn') && (
+            <div className="md:col-span-2 bg-warning/10 border border-warning/30 text-warning rounded-md p-3 text-sm flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <div>
+                <b>Xuất nội bộ — không tạo công nợ KH.</b><br />
+                Phiếu sẽ trừ tồn kho và ghi audit log với lý do "${info.reason}". Không tạo hoá đơn bán hàng.
+              </div>
+            </div>
+          )}
+
           <div className="md:col-span-2 flex justify-end">
-            <button disabled={!info.customer || !info.warehouse} onClick={() => setStep(1)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch">Tiếp tục</button>
+            <button
+              disabled={!customerValid || !carrierValid || !info.warehouse}
+              onClick={() => setStep(1)}
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
+            >
+              Tiếp tục
+            </button>
           </div>
         </div>
       )}
@@ -185,8 +399,9 @@ export default function XuatKho() {
           </div>
           <h2 className="font-semibold">Xác nhận</h2>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <Info label="Khách hàng" value={info.customer} />
+            <Info label="Khách hàng" value={customerObj ? `${customerObj.name} (${customerObj.code})` : (reasonRules.requiresCustomer ? info.customer || '—' : '— (xuất nội bộ)')} />
             <Info label="Kho xuất" value={info.warehouse} />
+            <Info label="Đơn vị vận chuyển" value={carrierObj ? `${carrierObj.name} (${carrierObj.code})` : '—'} />
             <Info label="Lý do" value={info.reason} />
             <Info label="Chiến lược" value={info.strategy} />
             <Info label="Ghi chú" value={info.note || '—'} />
@@ -196,7 +411,7 @@ export default function XuatKho() {
           </div>
           <div className="flex justify-end gap-2">
             <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-            <button onClick={submit} disabled={busy} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            <button onClick={submit} disabled={busy || !canSubmit} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
               {busy ? 'Đang lưu…' : 'Lưu phiếu xuất'}
             </button>
           </div>

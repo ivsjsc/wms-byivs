@@ -270,19 +270,26 @@ service cloud.firestore {
       match /carriers/{carrierId} {
         // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
         allow read: if isMember(orgId);
-        
+
         // Create: user đã đăng nhập, có orgId và đúng ownerId
-        allow create: if isSignedIn() && 
-          validOrg(incoming(), orgId) && 
+        allow create: if isSignedIn() &&
+          validOrg(incoming(), orgId) &&
           (incoming().ownerId == uid() || incoming().ownerId == null);
-        
+
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
-        allow update: if isSignedIn() && 
+        allow update: if isSignedIn() &&
           (resource.data.ownerId == uid() || isAdmin(orgId)) &&
           incoming().ownerId == uid() &&
           validOrg(incoming(), orgId);
-        
+
         // Delete: chỉ admin được xóa
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Invoices (PURCHASE / SALES) ──
+      match /invoices/{invoiceId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
       }
     }

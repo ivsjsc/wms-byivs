@@ -10,6 +10,9 @@ interface SupplierAutocompleteProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  /** When true: only allow selecting existing suppliers (no free-text creation) */
+  strict?: boolean;
+  required?: boolean;
 }
 
 export default function SupplierAutocomplete({
@@ -17,7 +20,9 @@ export default function SupplierAutocomplete({
   onChange,
   placeholder = 'Chọn hoặc nhập mới NCC',
   className,
-  disabled = false
+  disabled = false,
+  strict = false,
+  required = false,
 }: SupplierAutocompleteProps) {
   const { currentOrgId } = useAuth();
   const { suppliers, search } = useSuppliers(currentOrgId);
@@ -76,11 +81,13 @@ export default function SupplierAutocomplete({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       setIsOpen(false);
-    } else if (e.key === 'Enter' && inputValue && suggestions.length === 0) {
+    } else if (e.key === 'Enter' && inputValue && suggestions.length === 0 && !strict) {
       onChange?.(inputValue);
       setIsOpen(false);
     }
   };
+
+  const isValid = value && suppliers.find(s => s.code === value);
 
   return (
     <div ref={containerRef} className={cn('relative', className)}>
@@ -96,7 +103,8 @@ export default function SupplierAutocomplete({
           placeholder={placeholder}
           disabled={disabled}
           className={cn(
-            'w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
+            'w-full pl-10 pr-10 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
+            strict && required && !isValid ? 'border-red-300' : 'border-gray-300',
             disabled && 'bg-gray-50 cursor-not-allowed'
           )}
         />
@@ -138,7 +146,7 @@ export default function SupplierAutocomplete({
               )}
             </button>
           ))}
-          {inputValue && !suggestions.some(s => 
+          {!strict && inputValue && !suggestions.some(s =>
             s.code.toLowerCase() === inputValue.toLowerCase() ||
             s.name.toLowerCase().includes(inputValue.toLowerCase())
           ) && (

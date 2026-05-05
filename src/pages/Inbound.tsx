@@ -8,6 +8,8 @@ import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
 import { useProducts } from '../lib/useProducts';
+import { useSuppliers } from '../lib/useSuppliers';
+import { createPurchaseInvoiceAndUpdateSupplierDebt } from '../lib/useInvoices';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
@@ -23,6 +25,7 @@ export default function NhapKho() {
   const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
+  const { suppliers } = useSuppliers(currentOrgId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [info, setInfo] = useState({ supplier: '', warehouse: '', invoice: '', note: '' });
@@ -51,24 +54,45 @@ export default function NhapKho() {
   const updateItem = (i: number, patch: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
   const removeItem = (i: number) => setItems((arr) => arr.filter((_, idx) => idx !== i));
 
+  // Validation: enforce supplier exists in master data
+  const supplierObj = suppliers.find((s) => s.code === info.supplier);
+  const supplierValid = !!supplierObj;
+  const canSubmit = supplierValid && info.warehouse && items.length > 0;
+
   const submit = async () => {
     if (!currentOrgId) return;
+    if (!supplierValid) {
+      alert('⚠ Nhà cung cấp không hợp lệ. Vui lòng chọn từ danh sách hoặc tạo NCC mới ở Đối tác.');
+      return;
+    }
+    if (!info.warehouse) {
+      alert('⚠ Vui lòng chọn kho nhận.');
+      return;
+    }
+    if (items.length === 0) {
+      alert('⚠ Vui lòng thêm ít nhất 1 dòng hàng.');
+      return;
+    }
     setBusy(true);
     try {
+      // 1. Create transaction
+      const txDate = new Date().toISOString();
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
         orgId: currentOrgId,
         type: 'IN',
         ...info,
+        supplierCode: supplierObj.code,
+        supplierName: supplierObj.name,
         items,
         total,
         status: 'PENDING',
         createdBy: user?.uid,
         createdByName: user?.displayName ?? user?.email ?? '',
         createdAt: serverTimestamp(),
-        date: new Date().toISOString(),
+        date: txDate,
       });
 
-      // Update inventory: add qty for each item — lot+expiry preserved per record
+      // 2. Update inventory: add qty for each item — lot+expiry preserved per record
       for (const it of items) {
         if (!it.sku) continue;
         // If lot is specified, use sku-warehouse-lot key to keep lots separate (FEFO requires this)
@@ -77,6 +101,7 @@ export default function NhapKho() {
         const invSnap = await getDoc(invRef);
         const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
         const payload: any = {
+          orgId: currentOrgId,
           sku: it.sku,
           name: it.name,
           warehouse: info.warehouse,
@@ -92,14 +117,45 @@ export default function NhapKho() {
         await setDoc(invRef, payload, { merge: true });
       }
 
+      // 3. Create PURCHASE invoice + update supplier.totalPurchase + supplier.outstandingDebt
+      let invoiceId: string | null = null;
+      try {
+        invoiceId = await createPurchaseInvoiceAndUpdateSupplierDebt({
+          orgId: currentOrgId,
+          userId: user?.uid ?? '',
+          userName: user?.displayName ?? user?.email ?? '',
+          transactionId: ref.id,
+          invoiceNumber: info.invoice || `HD-${ref.id.slice(-6).toUpperCase()}`,
+          supplierCode: supplierObj.code,
+          supplierName: supplierObj.name,
+          warehouse: info.warehouse,
+          items,
+          total,
+          date: txDate,
+        });
+      } catch (e) {
+        console.warn('Invoice/debt sync failed (non-critical):', e);
+      }
+
+      // 4. Audit log
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_INBOUND',
-        detail: `Tạo phiếu nhập #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, NCC: ${info.supplier}, kho: ${info.warehouse}`,
+        detail: `Tạo phiếu nhập #${ref.id.slice(-8).toUpperCase()} — ${items.length} dòng, NCC: ${supplierObj.name} (${supplierObj.code}), kho: ${info.warehouse}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}`,
         collectionName: 'transactions',
         docId: ref.id,
-        meta: { type: 'IN', itemCount: items.length, total, warehouse: info.warehouse, supplier: info.supplier },
+        meta: { type: 'IN', itemCount: items.length, total, warehouse: info.warehouse, supplierCode: supplierObj.code, supplierName: supplierObj.name, invoiceId },
       });
+
+      if (invoiceId) {
+        writeAuditLog(currentOrgId, user!.uid, {
+          action: 'CREATE_INVOICE',
+          detail: `Tạo HĐ mua #${invoiceId.slice(-8).toUpperCase()} cho NCC ${supplierObj.name} — ${formatVND(total)}`,
+          collectionName: 'invoices',
+          docId: invoiceId,
+          meta: { type: 'PURCHASE', partnerCode: supplierObj.code, total },
+        });
+      }
     } catch (e) {
       console.error(e);
       alert('Lưu phiếu nhập thất bại. Kiểm tra mạng / quyền Firestore.');
@@ -151,8 +207,16 @@ export default function NhapKho() {
             <SupplierAutocomplete
               value={info.supplier}
               onChange={(v) => setInfo({ ...info, supplier: v || '' })}
-              placeholder="Chọn hoặc nhập mới NCC"
+              placeholder="Chọn NCC từ danh sách"
+              strict
+              required
             />
+            {info.supplier && !supplierValid && (
+              <span className="text-[10px] text-danger mt-0.5 block">⚠ NCC không có trong danh sách. Vui lòng chọn từ dropdown hoặc tạo NCC mới ở trang Đối tác.</span>
+            )}
+            {!info.supplier && (
+              <span className="text-[10px] text-muted-foreground mt-0.5 block">Bắt buộc chọn NCC từ danh sách.</span>
+            )}
           </label>
           <label className="block">
             <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.warehouse')} <span className="text-danger">*</span></span>
@@ -168,7 +232,7 @@ export default function NhapKho() {
           <Field label="Số hoá đơn" value={info.invoice} onChange={(v) => setInfo({ ...info, invoice: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
           <div className="md:col-span-2 flex justify-end">
-            <button disabled={!info.supplier || !info.warehouse} onClick={() => setStep(1)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch">Tiếp tục</button>
+            <button disabled={!supplierValid || !info.warehouse} onClick={() => setStep(1)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch">Tiếp tục</button>
           </div>
         </div>
       )}
@@ -270,7 +334,7 @@ export default function NhapKho() {
           </div>
           <div className="flex justify-end gap-2">
             <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-            <button onClick={submit} disabled={busy} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            <button onClick={submit} disabled={busy || !canSubmit} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
               {busy ? 'Đang lưu…' : 'Lưu phiếu nhập'}
             </button>
           </div>
