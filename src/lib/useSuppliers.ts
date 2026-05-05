@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type SupplierStatus = 'ACTIVE' | 'PAUSED' | 'BLACKLIST';
@@ -27,6 +27,7 @@ export interface Supplier {
   totalPurchase?: number;
   lastPurchaseDate?: string;
   txnCount?: number;
+  ownerId?: string;
   createdAt?: any;
   updatedAt?: any;
 }
@@ -72,5 +73,59 @@ export function useSuppliers(orgId: string | null) {
       .slice(0, limit);
   };
 
-  return { suppliers, search, lookup };
+  const createSupplier = async (supplierData: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const newSupplier = {
+      ...supplierData,
+      ownerId: userId,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierData.code);
+    await setDoc(docRef, newSupplier);
+    return { id: supplierData.code, ...newSupplier };
+  };
+
+  const updateSupplier = async (supplierId: string, supplierData: Partial<Supplier>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierId);
+    const existingDoc = await getDoc(docRef);
+    
+    if (!existingDoc.exists()) {
+      throw new Error('Supplier not found');
+    }
+    
+    const existing = existingDoc.data() as Supplier;
+    if (existing.ownerId !== userId) {
+      throw new Error('Permission denied: You can only update your own suppliers');
+    }
+    
+    await updateDoc(docRef, {
+      ...supplierData,
+      updatedAt: new Date()
+    });
+  };
+
+  const deleteSupplier = async (supplierId: string, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierId);
+    const existingDoc = await getDoc(docRef);
+    
+    if (!existingDoc.exists()) {
+      throw new Error('Supplier not found');
+    }
+    
+    const existing = existingDoc.data() as Supplier;
+    if (existing.ownerId !== userId) {
+      throw new Error('Permission denied: You can only delete your own suppliers');
+    }
+    
+    await deleteDoc(docRef);
+  };
+
+  return { suppliers, search, lookup, createSupplier, updateSupplier, deleteSupplier };
 }

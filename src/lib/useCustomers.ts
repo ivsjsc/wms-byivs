@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type CustomerType = 'INDIVIDUAL' | 'BUSINESS';
@@ -30,6 +30,7 @@ export interface Customer {
   orderCount?: number;
   avgOrderValue?: number;
   lastOrderDate?: string;
+  ownerId?: string;
   createdAt?: any;
   updatedAt?: any;
 }
