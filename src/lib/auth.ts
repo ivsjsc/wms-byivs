@@ -22,6 +22,8 @@ import {
   signOut as fbSignOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
+  functions,
   type User,
 } from './firebase';
 
@@ -260,26 +262,41 @@ export async function loginWithEmail(
   }
 }
 
-// --------------- Sub-account login (client-side) ---------------
+// --------------- Sub-account login (via Firebase Function) ---------------
 export async function loginWithUsername(
   orgId: string,
   username: string,
   password: string
 ): Promise<void> {
-  const email = syntheticEmail(username, orgId);
   try {
-    await signInWithEmailAndPassword(auth, email, password);
+    // Call Firebase Function to get custom token with claims
+    const { httpsCallable } = await import('./firebase');
+    const issueTokenFn = httpsCallable(functions, 'issueSubAccountToken');
+    
+    const result = await issueTokenFn({
+      orgId,
+      username,
+      password,
+    });
+
+    const { token } = result.data as { token: string; orgId: string; role: string };
+
+    // Sign in with custom token (includes orgId, role, warehouseAccess claims)
+    await signInWithCustomToken(auth, token);
   } catch (e: any) {
     // Translate Firebase error codes to Vietnamese
     if (e?.code === 'auth/user-not-found' || e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential') {
       throw new Error('Tên đăng nhập hoặc mật khẩu không đúng.');
+    }
+    if (e?.code === 'permission-denied') {
+      throw new Error('Bạn không có quyền đăng nhập vào tổ chức này.');
     }
     throw e;
   }
   setLastOrgId(orgId);
 }
 
-// --------------- Sub-account creation (client-side via secondary app) ---------------
+// --------------- Sub-account creation (via Firebase Function) ---------------
 export async function createSubAccount(input: {
   orgId: string;
   username: string;
@@ -293,51 +310,33 @@ export async function createSubAccount(input: {
     throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
   }
 
-  const email = syntheticEmail(username, orgId);
-
-  // Use a secondary Firebase App so the admin stays logged in
-  const secondaryApp = initializeApp(firebaseConfig, `temp-create-${Date.now()}`);
-  const secondaryAuth = getAuth(secondaryApp);
-
   try {
-    // Create the Firebase Auth user on the secondary app
-    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
-    const newUid = cred.user.uid;
-
-    // Sign out from secondary immediately (admin stays logged in on primary)
-    await fbSignOut(secondaryAuth);
-
-    // Write Firestore docs using the admin's primary auth connection
-    // Admin has isAdmin(orgId) access for these writes
-    await setDoc(doc(db, 'organizations', orgId, 'subAccounts', username.toLowerCase()), {
-      username: username.toLowerCase(),
-      uid: newUid,
-      email,
+    // Call Firebase Function to create sub-account with custom claims
+    const { httpsCallable } = await import('./firebase');
+    const createSubAccountFn = httpsCallable(functions, 'createSubAccount');
+    
+    const result = await createSubAccountFn({
+      orgId,
+      username,
+      password,
       role,
       warehouseAccess,
-      active: true,
-      createdBy: auth.currentUser?.uid,
-      createdAt: serverTimestamp(),
     });
 
-    await setDoc(doc(db, 'organizations', orgId, 'users', newUid), {
-      email,
-      displayName: username,
-      role,
-      permissions: role === 'owner' ? ['*'] : [],
-      warehouseAccess,
-      accountType: 'subAccount',
-      orgs: [orgId],
-      createdBy: auth.currentUser?.uid,
-      createdAt: serverTimestamp(),
-    });
+    // The function will handle all the necessary writes and custom claims
+    console.log('Sub-account created successfully:', result.data);
   } catch (e: any) {
-    if (e?.code === 'auth/email-already-in-use') {
+    // Handle Firebase Function errors
+    if (e?.code === 'permission-denied') {
+      throw new Error('Bạn không có quyền tạo người dùng trong tổ chức này.');
+    }
+    if (e?.code === 'already-exists' || e?.message?.includes('đã tồn tại')) {
       throw new Error(`Tài khoản "${username}" đã tồn tại trong tổ chức này.`);
     }
+    if (e?.code === 'invalid-argument') {
+      throw new Error(e?.message || 'Dữ liệu không hợp lệ.');
+    }
     throw e;
-  } finally {
-    await deleteApp(secondaryApp).catch(() => {});
   }
 }
 
