@@ -1,24 +1,27 @@
+```
 # Dependencies
 node_modules/
 
-# Build outputs
+# Build artifacts
 dist/
 build/
-target/
+*.js.map
+*.tsbuildinfo
 
-# Logs
-*.log
-
-# Environment variables
+# Environment
 .env
 .env.local
-*.env.*
+.env.*
 
-# IDE files
+# Editors
 .vscode/
 .idea/
 *.swp
 *.swo
+
+# Logs and temp files
+*.log
+*.tmp
 
 # Python
 __pycache__/
@@ -30,11 +33,21 @@ env/
 venv/
 .venv/
 pip-log.txt
-pip-selfcheck.json
-.pytest_cache/
-.mypy_cache/
+pip-delete-this-directory.txt
+.tox/
 .coverage
-coverage/
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.out
+*.pid
+*.seed
+*.session
+.hypothesis/
+.DS_Store
+Thumbs.db
 
 # Node.js
 npm-debug.log*
@@ -42,28 +55,13 @@ yarn-debug.log*
 yarn-error.log*
 node_modules/
 jspm_packages/
-
-# Compiled JavaScript
-*.js.map
-*.ts.map
-
-# Temporary files
-*.tmp
-*.temp
-.DS_Store
-Thumbs.db
-
-# Archives
-*.zip
-*.tar.gz
-*.tar.bz2
-*.tar.xz
-*.7z
-*.rar
-*.gz
-*.bz2
-*.xz
-*.zst
-
-# Coverage directory used by tools like istanbul
+*.tsbuildinfo
+.nyc_output
 coverage/
+.nyc_output/
+coverage/
+lib-cov
+remap
+.eslintcache
+.prettierignore
+```
