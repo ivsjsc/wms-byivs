@@ -238,6 +238,28 @@ export async function listMemberships(uid: string): Promise<OrgMembership[]> {
   return out;
 }
 
+// --------------- Email login (client-side) ---------------
+export async function loginWithEmail(
+  email: string,
+  password: string
+): Promise<void> {
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (e: any) {
+    // Translate Firebase error codes to Vietnamese
+    if (e?.code === 'auth/user-not-found' || e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential') {
+      throw new Error('Email hoặc mật khẩu không đúng.');
+    }
+    if (e?.code === 'auth/invalid-email') {
+      throw new Error('Email không hợp lệ.');
+    }
+    if (e?.code === 'auth/too-many-requests') {
+      throw new Error('Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau.');
+    }
+    throw e;
+  }
+}
+
 // --------------- Sub-account login (client-side) ---------------
 export async function loginWithUsername(
   orgId: string,
