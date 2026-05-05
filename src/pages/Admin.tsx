@@ -115,11 +115,12 @@ const warehouseTypes = [
 ];
 
 /* ========== Main Component ========== */
-export default function QuanTri() {
-  const { currentOrgId, role, user } = useAuth();
+export default function Admin() {
+  const { user, memberships, currentOrgId: orgId, role } = useAuth();
+  const userId = user?.uid ?? null;
   const [tab, setTab] = useState<'users' | 'warehouses' | 'logs' | 'backup'>('users');
   
-  console.log('Admin: Main component - currentOrgId:', currentOrgId, 'role:', role, 'user:', user?.uid);
+  console.log('Admin: Main component - currentOrgId:', orgId, 'role:', role, 'user:', user?.uid);
 
   if (role !== 'owner' && role !== 'admin') {
     console.log('Admin: Access denied - role:', role);
@@ -135,13 +136,13 @@ export default function QuanTri() {
 
   // Debug function to test database access
   const testDatabaseAccess = async () => {
-    if (!currentOrgId) {
-      console.log('Admin: No currentOrgId for test');
+    if (!orgId) {
+      console.log('Admin: No orgId for test');
       return;
     }
     try {
-      console.log('Admin: Testing database access for orgId:', currentOrgId);
-      const testRef = doc(db, 'organizations', currentOrgId, 'subAccounts', 'test-user');
+      console.log('Admin: Testing database access for orgId:', orgId);
+      const testRef = doc(db, 'organizations', orgId, 'subAccounts', 'test-user');
       console.log('Admin: Test doc path:', testRef.path);
       const testSnap = await getDoc(testRef);
       console.log('Admin: Test doc exists:', testSnap.exists());
@@ -185,10 +186,10 @@ export default function QuanTri() {
         ))}
       </div>
 
-      {tab === 'users' && <EnhancedUserManagement orgId={currentOrgId} currentUserId={user?.uid || ''} currentUserRole={role || 'admin'} />}
-      {tab === 'warehouses' && <TabWarehouses orgId={currentOrgId} isOwner={role === 'owner'} userId={user?.uid} />}
-      {tab === 'backup' && <TabBackup orgId={currentOrgId} userId={user?.uid} />}
-      {tab === 'logs' && <AuditLogViewer orgId={currentOrgId} />}
+      {tab === 'users' && <EnhancedUserManagement orgId={orgId} currentUserId={user?.uid || ''} currentUserRole={role || 'admin'} />}
+      {tab === 'warehouses' && <TabWarehouses orgId={orgId} isOwner={role === 'owner'} userId={user?.uid} />}
+      {tab === 'backup' && <TabBackup orgId={orgId} userId={user?.uid} />}
+      {tab === 'logs' && <AuditLogViewer orgId={orgId} />}
     </div>
   );
 }
@@ -291,8 +292,7 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
     }
     
     // Check for admin/owner permissions
-    const currentUserRole = user?.email ? 'owner' : null; // This should be enhanced with actual role checking
-    if (!currentUserRole || (currentUserRole !== 'owner' && currentUserRole !== 'admin')) {
+    if (!role || (role !== 'owner' && role !== 'admin')) {
       alert('⚠ Bạn không có quyền tạo người dùng. Chỉ owner hoặc admin mới có thể tạo tài khoản.');
       return;
     }
@@ -441,7 +441,11 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setOpen(false)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
-              <button disabled={busy || !form.username || form.password.length < 6} onClick={create} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+              <button 
+                disabled={busy || !orgId || !role || (role !== 'owner' && role !== 'admin') || !form.username || !form.password || form.password.length < 6 || !form.role} 
+                onClick={create} 
+                className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              >
                 {busy ? 'Đang tạo…' : 'Tạo'}
               </button>
             </div>

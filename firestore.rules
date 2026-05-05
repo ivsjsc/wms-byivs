@@ -97,9 +97,8 @@ service cloud.firestore {
       // ── users ──
       match /users/{userId} {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId) && incoming().uid == userId
-          || (uid() == userId && isOwnerByUid(orgId));
-        allow update: if (uid() == userId || isAdmin(orgId)) && validOrg(incoming(), orgId);
+        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId) && incoming().uid == userId;
+        allow update: if (uid() == userId || isAdmin(orgId)) && validOrg(incoming(), orgId) && incoming().uid == userId;
         allow delete: if isAdmin(orgId);
       }
       
@@ -190,10 +189,10 @@ service cloud.firestore {
       match /transactions/{txnId} {
         allow read: if isMember(orgId);
         allow create: if canManageStock(orgId) && validOrg(incoming(), orgId);
-        // FIX 4: chỉ cho sửa status và note
+        // Allow status and note updates for stock management roles
         allow update: if isMember(orgId)
           && existing().status!= 'LOCKED'
-          && memberRole(orgId) in ROLES().TRANSFER
+          && memberRole(orgId) in [...ROLES().STOCK, ...ROLES().TRANSFER]
           && validOrg(incoming(), orgId) && unchangedOrg()
           && incoming().diff(existing()).changedKeys().hasOnly(['status','note','updatedAt']);
         allow delete: if false;

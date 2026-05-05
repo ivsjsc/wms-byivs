@@ -41,7 +41,7 @@ export class EnhancedUserService {
   ): Promise<string> {
     try {
       // Create Firebase Auth user
-      await createSubAccount({
+      const result = await createSubAccount({
         orgId,
         username: request.username,
         password: request.password,

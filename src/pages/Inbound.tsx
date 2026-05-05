@@ -1,9 +1,9 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { addDoc, collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet, Camera } from 'lucide-react';
+import { Plus, Trash2, ScanLine, Printer, Check, AlertTriangle, Upload, Camera, FileSpreadsheet } from 'lucide-react';
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
@@ -15,14 +15,49 @@ import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
 import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
+import { useNavigate } from 'react-router-dom';
 
-interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; }
+// Helper component for form fields
+interface FieldProps {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+}
+
+function Field({ label, children, required = false }: FieldProps) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">
+        {label} {required && <span className="text-red-500">*</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+// Helper component for info display
+interface InfoProps {
+  label: string;
+  value: string | number;
+}
+
+function Info({ label, value }: InfoProps) {
+  return (
+    <div className="flex justify-between py-1">
+      <span className="text-[10px] text-muted-foreground uppercase">{label}</span>
+      <span className="text-xs font-medium">{value}</span>
+    </div>
+  );
+}
+
+interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; unit?: string; category?: string; }
 
 const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
 export default function NhapKho() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
+  const navigate = useNavigate();
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
   const { suppliers } = useSuppliers(currentOrgId);
@@ -61,8 +96,7 @@ export default function NhapKho() {
   // Validation for Step 0 (Continue button)
   const canContinueStep0 = () => {
     if (!info.warehouse) return false;
-    if (!info.supplier || !supplierObj) return false;
-    if (supplierObj.orgId !== currentOrgId) return false;
+    if (!info.supplier) return false;
     return true;
   };
   
@@ -71,16 +105,12 @@ export default function NhapKho() {
 
   const submit = async () => {
     if (!currentOrgId) return;
-    if (!supplierValid) {
-      if (!supplierObj) {
-        alert('⚠ Nhà cung cấp không hợp lệ. Vui lòng chọn từ danh sách hoặc tạo NCC mới ở Đối tác.');
-      } else {
-        alert('⚠ Nhà cung cấp không thuộc tổ chức hiện tại.');
-      }
-      return;
-    }
     if (!info.warehouse) {
       alert('⚠ Vui lòng chọn kho nhận.');
+      return;
+    }
+    if (!info.supplier) {
+      alert('⚠ Vui lòng chọn nhà cung cấp.');
       return;
     }
     if (items.length === 0) {
@@ -89,7 +119,7 @@ export default function NhapKho() {
     }
     setBusy(true);
     try {
-      // 1. Create transaction
+      // 1. Create transaction with snapshot of partner info
       const txDate = new Date().toISOString();
       const ref = await addDoc(collection(db, 'organizations', currentOrgId, 'transactions'), {
         orgId: currentOrgId,
@@ -151,7 +181,7 @@ export default function NhapKho() {
         console.warn('Invoice/debt sync failed (non-critical):', e);
       }
 
-      // 4. Audit log
+      // 4. Audit log — emphasize supplier and invoice
       setSavedId(ref.id);
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_INBOUND',
@@ -299,6 +329,7 @@ export default function NhapKho() {
                   <th className="py-2 pr-2">Tên hàng</th>
                   <th className="py-2 pr-2 w-20 text-right">SL</th>
                   <th className="py-2 pr-2 w-28 text-right">Giá vốn</th>
+                  <th className="py-2 pr-2 w-16">ĐVT</th>
                   <th className="py-2 pr-2 w-24">Lot</th>
                   <th className="py-2 pr-2 w-32">Hạn SD</th>
                   <th className="py-2 pr-2 w-28 text-right">Thành tiền</th>
@@ -307,7 +338,7 @@ export default function NhapKho() {
               </thead>
               <tbody>
                 {items.length === 0 && (
-                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
+                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
                 )}
                 {items.map((it, i) => {
                   const product = lookup(it.sku);
@@ -319,11 +350,32 @@ export default function NhapKho() {
                         <SkuAutocomplete
                           value={it.sku}
                           onChange={(v) => updateItem(i, { sku: v })}
-                          onSelect={(p) => updateItem(i, {
-                            sku: p.sku,
-                            name: p.name || it.name,
-                            cost: p.cost ?? it.cost,
-                          })}
+                          onSelect={(p) => {
+                            // Auto-fill all available product data
+                            updateItem(i, {
+                              sku: p.sku,
+                              name: p.name || it.name,
+                              cost: p.cost ?? it.cost,
+                              unit: p.unit,
+                              category: p.category,
+                            });
+                            
+                            // Log the SKU selection for audit purposes
+                            if (currentOrgId && user?.uid) {
+                              writeAuditLog(currentOrgId, user.uid, {
+                                action: 'SELECT_PRODUCT_SKU',
+                                detail: `Chọn sản phẩm cho phiếu nhập: ${p.sku} - ${p.name}`,
+                                collectionName: 'inbound_items',
+                                meta: { 
+                                  sku: p.sku, 
+                                  name: p.name, 
+                                  unit: p.unit, 
+                                  category: p.category,
+                                  cost: p.cost 
+                                },
+                              });
+                            }
+                          }}
                           search={search}
                           lookup={lookup}
                           placeholder="SKU / Tên / Barcode…"
@@ -335,6 +387,14 @@ export default function NhapKho() {
                       <td className="py-1 pr-2 align-top"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
                       <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
                       <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
+                      <td className="py-1 pr-2 align-top">
+                        <input 
+                          className="cell text-center" 
+                          value={it.unit || ''} 
+                          onChange={(e) => updateItem(i, { unit: e.target.value })} 
+                          placeholder="ĐVT"
+                        />
+                      </td>
                       <td className="py-1 pr-2 align-top"><input className="cell mono" placeholder="Lot..." value={it.lot ?? ''} onChange={(e) => updateItem(i, { lot: e.target.value })} /></td>
                       <td className="py-1 pr-2 align-top"><input type="date" className={`cell tabular ${missingExpiry ? 'border-warning' : ''}`} value={it.expiry ?? ''} onChange={(e) => updateItem(i, { expiry: e.target.value })} /></td>
                       <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">{formatVND(it.qty * it.cost)}</td>
@@ -344,20 +404,13 @@ export default function NhapKho() {
                 })}
               </tbody>
             </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-border pt-3">
-            <div className="text-sm text-muted-foreground">Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng</div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm">Tổng: <b className="text-primary tabular">{formatVND(total)}</b></span>
-              <button onClick={() => setStep(0)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-              <button disabled={items.length === 0} onClick={() => setStep(2)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Tiếp tục</button>
-            </div>
-          </div>
-          <style>{`.cell{width:100%;height:32px;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);font-size:13px}.cell:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent)}`}</style>
         </div>
-      )}
-
-      {step === 2 && (
+        <div className="flex items-center justify-between border-t border-border pt-3">
+          <div className="text-sm text-muted-foreground">Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng</div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm">Tổng: <b className="text-primary tabular">{formatVND(total)}</b></span>
+            <button onClick={() => setStep(0)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+            <button disabled={items.length === 0} onClick={() => setStep(2)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Tiếp tục</button>
         <div className="bg-card border border-border rounded-lg p-5 space-y-4">
           <h2 className="font-semibold">Xác nhận</h2>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -371,7 +424,11 @@ export default function NhapKho() {
           </div>
           <div className="flex justify-end gap-2">
             <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-            <button onClick={submit} disabled={busy || !canSubmit} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            <button 
+              onClick={submit} 
+              disabled={busy || !canSubmit} 
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+            >
               {busy ? 'Đang lưu…' : 'Lưu phiếu nhập'}
             </button>
           </div>
@@ -394,20 +451,22 @@ export default function NhapKho() {
   );
 }
 
-function Field({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="block">
-      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}{required && <span className="text-danger"> *</span>}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">
+        {label} {required && <span className="text-danger">*</span>}
+      </span>
+      {children}
     </label>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function Info({ label, value }: { label: string; value: string | number }) {
   return (
-    <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="font-medium">{value}</div>
+    <div className="flex justify-between py-1">
+      <span className="text-[10px] text-muted-foreground uppercase">{label}</span>
+      <span className="text-xs font-medium">{value}</span>
     </div>
   );
 }
