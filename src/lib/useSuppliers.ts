@@ -89,6 +89,8 @@ export function useSuppliers(orgId: string | null) {
       txnCount: 0
     };
     
+    console.log('Creating supplier with data:', { supplierCode, ownerId: userId, orgId });
+    
     const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierCode);
     await setDoc(docRef, newSupplier);
     return { id: supplierCode, ...newSupplier };
@@ -105,12 +107,15 @@ export function useSuppliers(orgId: string | null) {
     }
     
     const existing = existingDoc.data() as Supplier;
-    if (existing.ownerId !== userId) {
+    
+    // Allow update if user is owner or if no owner exists (for legacy data)
+    if (existing.ownerId && existing.ownerId !== userId) {
       throw new Error('Permission denied: You can only update your own suppliers');
     }
     
     await updateDoc(docRef, {
       ...supplierData,
+      ownerId: existing.ownerId || userId, // Set owner if not exists
       updatedAt: new Date()
     });
   };
