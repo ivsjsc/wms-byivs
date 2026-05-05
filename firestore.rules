@@ -8,7 +8,8 @@ service cloud.firestore {
         ADMIN: ['owner','admin'],
         STOCK: ['owner','admin','thukho','ketoankho'],
         ORDER: ['owner','admin','thukho','nhanviensale'],
-        TRANSFER: ['owner','admin','thukho']
+        TRANSFER: ['owner','admin','thukho'],
+        PARTNER: ['owner','admin','thukho','nhanviensale']
       };
     }
 
@@ -54,6 +55,7 @@ service cloud.firestore {
     function isAdmin(orgId) { return memberRole(orgId) in ROLES().ADMIN; }
     function isOwner(orgId) { return memberRole(orgId) == 'owner'; }
     function canManageStock(orgId) { return memberRole(orgId) in ROLES().STOCK; }
+    function canManagePartners(orgId) { return memberRole(orgId) in ROLES().PARTNER; }
 
     // ─── Validation helpers ─────────────────────
     function hasFields(d, fields) { return fields.size() == 0 || (fields[0] in d && fields[1] in d && fields[2] in d); }
@@ -227,14 +229,14 @@ service cloud.firestore {
       // ── Suppliers (master data) ──
       match /suppliers/{supplierId} {
         allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
       }
 
       // ── Customers (master data) ──
       match /customers/{customerId} {
         allow read: if isMember(orgId);
-        allow create, update: if memberRole(orgId) in ROLES().ORDER && validOrg(incoming(), orgId);
+        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
       }
 
@@ -242,7 +244,8 @@ service cloud.firestore {
       match /carriers/{carrierId} {
         allow read: if isMember(orgId);
         // API keys editable by admin only
-        allow create, update, delete: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        allow create, update: if canManagePartners(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
       }
     }
   }
