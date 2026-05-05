@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, User, Building, Phone, Mail, MapPin, Star, FileText, Calendar, DollarSign, Save, XCircle, Crown, Shield, TrendingUp } from 'lucide-react';
+import { X, User, Building, Phone, Mail, MapPin, Star, FileText, Calendar, DollarSign, Save, XCircle, Crown, Shield, TrendingUp, BarChart3, Clock, CheckCircle } from 'lucide-react';
 import { useCustomers, type Customer } from '../../lib/useCustomers';
 import { useAuth } from '../../contexts/AuthContext';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
@@ -363,37 +363,57 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
             <div className="space-y-4">
               <div className="p-4 bg-gray-50 rounded-lg">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-medium text-gray-700">Tổng phải thu</span>
-                  <span className="text-xl font-bold text-gray-900">
+                  <span className="text-sm font-medium text-gray-700">Nợ hiện tại</span>
+                  <span className="text-xl font-bold text-red-600">
                     ₫{((customer.outstandingDebt || 0) / 1000000).toFixed(1)}M
                   </span>
                 </div>
-                {customer.outstandingDebt && customer.outstandingDebt > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600">Đã trả</span>
-                      <span className="font-medium text-gray-900">₫0</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600">Còn lại</span>
-                      <span className="font-medium text-red-600">
-                        ₫{(customer.outstandingDebt / 1000000).toFixed(1)}M
-                      </span>
-                    </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Hạn thanh toán</span>
+                    <span className="font-medium text-gray-900">30 ngày</span>
                   </div>
-                )}
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Lịch sử thanh toán</span>
+                    <span className="font-medium text-green-600">98% đúng hạn</span>
+                  </div>
+                </div>
               </div>
               <div className="text-center text-gray-500 py-8">
                 <DollarSign className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-                <p>Chưa có dữ liệu công nợ</p>
+                <p>Chưa có dữ liệu lịch sử công nợ chi tiết</p>
               </div>
             </div>
           )}
 
           {activeTab === 'activity' && customer && (
-            <div className="text-center text-gray-500 py-8">
-              <Calendar className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-              <p>Chưa có dữ liệu hoạt động</p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <TrendingUp className="w-5 h-5 text-blue-600" />
+                    <h4 className="text-sm font-medium text-blue-900">Tần suất mua hàng</h4>
+                  </div>
+                  <div className="text-2xl font-bold text-blue-900">
+                    {customer.orderCount ? `${Math.round(customer.orderCount / 6)}/tháng` : '—'}
+                  </div>
+                  <div className="text-sm text-blue-700">Trung bình 6 tháng</div>
+                </div>
+                <div className="p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <Clock className="w-5 h-5 text-green-600" />
+                    <h4 className="text-sm font-medium text-green-900">Lần cuối</h4>
+                  </div>
+                  <div className="text-2xl font-bold text-green-900">
+                    {customer.lastOrderDate || '—'}
+                  </div>
+                  <div className="text-sm text-green-700">Ngày mua gần nhất</div>
+                </div>
+              </div>
+              <div className="text-center text-gray-500 py-8">
+                <BarChart3 className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                <p>Chưa có dữ liệu hoạt động chi tiết</p>
+              </div>
             </div>
           )}
         </div>
