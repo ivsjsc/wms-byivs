@@ -24,6 +24,11 @@ service cloud.firestore {
     function userPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
     }
+    function subAccountPath(orgId) {
+      // For sub-account users, we need to find their username first
+      // This is a helper that will be used with exists/get after determining account type
+      return null; // Will be constructed dynamically
+    }
     function orgPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId);
     }
@@ -42,11 +47,28 @@ service cloud.firestore {
         && get(orgPath(orgId)).data.ownerUid == uid();
     }
 
+    // Check if user is a sub-account member by searching subAccounts collection
+    function subAccountRole(orgId) {
+      // For sub-account users, role comes from token or subAccounts collection
+      // Since we can't query by uid in rules, we rely on token for sub-accounts
+      return null;
+    }
+
     function memberRole(orgId) {
-      return tokenRole(orgId)!= null? tokenRole(orgId)
-        : exists(userPath(orgId))? get(userPath(orgId)).data.role
-        : isOwnerByUid(orgId)? 'owner'
-        : null;
+      // Priority 1: Token claims (for sub-account users with custom tokens)
+      if (tokenRole(orgId) != null) {
+        return tokenRole(orgId);
+      }
+      // Priority 2: Check users collection (for owner/main accounts)
+      if (exists(userPath(orgId))) {
+        return get(userPath(orgId)).data.role;
+      }
+      // Priority 3: Check if owner by uid
+      if (isOwnerByUid(orgId)) {
+        return 'owner';
+      }
+      // No role found
+      return null;
     }
 
     function isMember(orgId) {
