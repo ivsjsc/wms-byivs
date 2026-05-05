@@ -7,8 +7,8 @@ import SupplierDrawer from './SupplierDrawer';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function SuppliersPage() {
-  const { currentOrgId } = useAuth();
-  const { suppliers } = useSuppliers(currentOrgId);
+  const { currentOrgId, user } = useAuth();
+  const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
   const loading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);

@@ -66,7 +66,43 @@ export function useCustomers(orgId: string | null) {
       .slice(0, limit);
   };
 
-  return { customers, search };
+  const createCustomer = async (customerData: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const newCustomer = {
+      ...customerData,
+      ownerId: userId,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    const docRef = doc(db, 'organizations', orgId, 'customers', customerData.code);
+    await setDoc(docRef, newCustomer);
+    return { id: customerData.code, ...newCustomer };
+  };
+
+  const updateCustomer = async (customerId: string, customerData: Partial<Customer>, userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    
+    const docRef = doc(db, 'organizations', orgId, 'customers', customerId);
+    const existingDoc = await getDoc(docRef);
+    
+    if (!existingDoc.exists()) {
+      throw new Error('Customer not found');
+    }
+    
+    const existing = existingDoc.data() as Customer;
+    if (existing.ownerId !== userId) {
+      throw new Error('Permission denied: You can only update your own customers');
+    }
+    
+    await updateDoc(docRef, {
+      ...customerData,
+      updatedAt: new Date()
+    });
+  };
+
+  return { customers, search, createCustomer, updateCustomer };
 }
 
 /**
