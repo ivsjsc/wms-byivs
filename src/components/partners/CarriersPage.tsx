@@ -177,7 +177,7 @@ export default function CarriersPage() {
               setSelectedCarrier(carrier);
               setDrawerOpen(true);
             }}
-            className="p-1 text-gray-400 hover:text-green-600"
+            className="p-1 text-muted-foreground hover:text-green-600"
             title="Sửa"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -185,7 +185,7 @@ export default function CarriersPage() {
             </svg>
           </button>
           <button
-            className="p-1 text-gray-400 hover:text-red-600"
+            className="p-1 text-muted-foreground hover:text-red-600"
             title="Xóa"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -203,8 +203,8 @@ export default function CarriersPage() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-purple-50 rounded-lg">
-              <Truck className="w-5 h-5 text-purple-600" />
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <Truck className="w-5 h-5 text-primary" />
             </div>
             <div>
               <h1 className="text-xl font-semibold text-gray-900">Đơn Vị Vận Chuyển</h1>
@@ -216,7 +216,7 @@ export default function CarriersPage() {
               setSelectedCarrier(null);
               setDrawerOpen(true);
             }}
-            className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+            className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span className="text-sm font-medium">Thêm DV</span>
