@@ -19,7 +19,7 @@ import {
   Trash2,
   Save
 } from 'lucide-react';
-import ProductSelect from './ProductSelect';
+import ProductAutocomplete from './ProductAutocomplete';
 
 interface ImportConfig {
   source: 'csv' | 'api' | 'manual';
@@ -45,6 +45,7 @@ interface ManualImportItem {
   expiryDate?: string;
   batchNumber?: string;
   notes?: string;
+  selectedProduct?: any;
 }
 
 export default function InventoryAutomation() {
@@ -78,6 +79,7 @@ export default function InventoryAutomation() {
       quantity: 1,
       unit: 'cái',
       price: 0,
+      selectedProduct: null,
     };
     setManualImportItems([...manualImportItems, newItem]);
   };
@@ -94,9 +96,12 @@ export default function InventoryAutomation() {
     setManualImportItems(items => items.filter(item => item.id !== id));
   };
 
-  const handleProductSelect = (itemId: string, sku: string, productName: string) => {
-    updateManualImportItem(itemId, 'sku', sku);
-    updateManualImportItem(itemId, 'productName', productName);
+  const handleProductSelect = (itemId: string, product: any) => {
+    updateManualImportItem(itemId, 'sku', product.sku);
+    updateManualImportItem(itemId, 'productName', product.name);
+    updateManualImportItem(itemId, 'selectedProduct', product);
+    updateManualImportItem(itemId, 'unit', product.unit || 'cái');
+    updateManualImportItem(itemId, 'price', product.price || 0);
   };
 
   const saveManualImport = () => {
@@ -270,9 +275,9 @@ export default function InventoryAutomation() {
                               <label className="block text-sm font-medium text-gray-700 mb-1">
                                 Sản phẩm
                               </label>
-                              <ProductSelect
+                              <ProductAutocomplete
                                 value={item.sku}
-                                onChange={(sku, productName) => handleProductSelect(item.id, sku, productName)}
+                                onChange={(product) => handleProductSelect(item.id, product)}
                                 placeholder="Nhập SKU hoặc Tên hàng..."
                               />
                             </div>
