@@ -94,6 +94,9 @@ export default function AuditLogViewer({ orgId, currentUserRole, currentUserId }
 
   const getActionIcon = (action: AuditAction) => {
     const iconMap: Record<AuditAction, React.ReactNode> = {
+      TRANSFER_CREATE: <ArrowRight className="h-4 w-4" />,
+      TRANSFER_UPDATE: <Edit className="h-4 w-4" />,
+      TRANSFER_DELETE: <Trash2 className="h-4 w-4" />,
       CREATE_USER: <Plus className="h-4 w-4" />,
       UPDATE_USER: <Edit className="h-4 w-4" />,
       DELETE_USER: <Trash2 className="h-4 w-4" />,
@@ -117,9 +120,6 @@ export default function AuditLogViewer({ orgId, currentUserRole, currentUserId }
       OUTBOUND_CREATE: <Package className="h-4 w-4" />,
       OUTBOUND_UPDATE: <Edit className="h-4 w-4" />,
       OUTBOUND_DELETE: <Trash2 className="h-4 w-4" />,
-      TRANSFER_CREATE: <ArrowRight className="h-4 w-4" />,
-      TRANSFER_UPDATE: <Edit className="h-4 w-4" />,
-      TRANSFER_DELETE: <Trash2 className="h-4 w-4" />,
       STOCKTAKE_CREATE: <FileText className="h-4 w-4" />,
       STOCKTAKE_UPDATE: <Edit className="h-4 w-4" />,
       STOCKTAKE_DELETE: <Trash2 className="h-4 w-4" />,
@@ -266,7 +266,6 @@ export default function AuditLogViewer({ orgId, currentUserRole, currentUserId }
                 <option value="product">Sản phẩm</option>
                 <option value="inbound">Phiếu nhập</option>
                 <option value="outbound">Phiếu xuất</option>
-                <option value="transfer">Phiếu điều chuyển</option>
                 <option value="stocktake">Phiếu kiểm kê</option>
                 <option value="order">Đơn hàng</option>
                 <option value="system_settings">Cài đặt hệ thống</option>

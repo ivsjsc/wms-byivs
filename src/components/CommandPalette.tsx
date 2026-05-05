@@ -30,7 +30,6 @@ const navItems: { key: TranslationKey; path: string; icon: any; keywords: string
   { key: 'nav.inventory', path: '/ton-kho', icon: Boxes, keywords: 'tồn kho inventory stock kho' },
   { key: 'nav.inbound', path: '/nhap-kho', icon: Download, keywords: 'nhập kho inbound phiếu nhập mua hàng' },
   { key: 'nav.outbound', path: '/xuat-kho', icon: Upload, keywords: 'xuất kho outbound phiếu xuất bán hàng' },
-  { key: 'nav.transfer', path: '/dieu-chuyen', icon: ArrowLeftRight, keywords: 'điều chuyển transfer nội bộ' },
   { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList, keywords: 'kiểm kê stocktake quét barcode' },
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart, keywords: 'đơn hàng orders đặt hàng khách hàng' },
   { key: 'nav.logistics', path: '/logistic', icon: Truck, keywords: 'logistic logistics vận chuyển container 3pl bill hải quan' },
