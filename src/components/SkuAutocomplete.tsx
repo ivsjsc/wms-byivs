@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useProducts } from '../lib/useProducts';
 
 interface ProductOption {
   id: string;
@@ -13,7 +14,7 @@ interface Props {
   value: string;
   onChange: (sku: string) => void;
   onSelect: (product: ProductOption) => void;
-  search: (q: string, limit?: number) => Promise<ProductOption[]>;
+  search: (q: string) => Promise<ProductOption[]>;
   lookup: (sku: string) => ProductOption | undefined;
   placeholder?: string;
   className?: string;
@@ -46,7 +47,7 @@ export default function SkuAutocomplete({
           }
           setLoading(true);
           try {
-            const results = await search(q, 12);
+            const results = await search(q);
             setOptions(results);
           } finally {
             setLoading(false);
@@ -120,7 +121,7 @@ export default function SkuAutocomplete({
               {options.length} kết quả
             </div>
             <div className="space-y-1">
-              {options.map((product) => (
+              {options.map((product, index) => (
                 <div
                   key={product.id}
                   className="p-2 hover:bg-muted cursor-pointer rounded"
