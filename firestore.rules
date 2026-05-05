@@ -167,7 +167,7 @@ service cloud.firestore {
     }
 
     // Customers collection
-    match /customers/{customerId} {
+    match /organizations/{orgId}/customers/{customerId} {
       allow read: if request.auth != null 
         && request.auth.token.role in ['owner','admin','sales','staff']
         && request.auth.token.orgId == orgId;
@@ -179,7 +179,7 @@ service cloud.firestore {
         && request.auth.token.role == 'owner';
     }
 
-    match /customers/{customerId}/contacts/{contactId} {
+    match /organizations/{orgId}/customers/{customerId}/contacts/{contactId} {
       allow read: if request.auth != null 
         && request.auth.token.role in ['owner','admin','sales','staff']
         && request.auth.token.orgId == orgId;
