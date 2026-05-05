@@ -92,14 +92,14 @@ export default function ReportingDashboard({
     setTimeout(() => {
       const metrics = calculateInventoryMetrics(inventory, products, reportConfig);
       const categories = calculateCategoryMetrics(inventory, products, reportConfig);
-      const warehouses = generateWarehouseMetrics(inventory, products, warehouses, transactions, reportConfig);
+      const warehouseMetricsResult = generateWarehouseMetrics(inventory, products, warehouses, transactions, reportConfig);
       const aging = generateInventoryAgingReport(inventory, products, reportConfig);
       const turnover = generateStockTurnoverAnalysis(inventory, products, salesData, reportConfig);
       const loss = generateLossReport(inventory, products, disposalRecords, reportConfig);
 
       setInventoryMetrics(metrics);
       setCategoryMetrics(categories);
-      setWarehouseMetrics(warehouses);
+      setWarehouseMetrics(warehouseMetricsResult);
       setAgingReport(aging);
       setTurnoverAnalysis(turnover);
       setLossReport(loss);
