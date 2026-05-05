@@ -120,10 +120,8 @@ export default function Admin() {
   const userId = user?.uid ?? null;
   const [tab, setTab] = useState<'users' | 'warehouses' | 'logs' | 'backup'>('users');
   
-  console.log('Admin: Main component - currentOrgId:', orgId, 'role:', role, 'user:', user?.uid);
-
+  
   if (role !== 'owner' && role !== 'admin') {
-    console.log('Admin: Access denied - role:', role);
     return (
       <div className="p-6">
         <h1 className="text-lg font-semibold">Cần quyền admin</h1>
