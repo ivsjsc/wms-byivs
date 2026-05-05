@@ -170,15 +170,15 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <div className="bg-card border border-border rounded-lg p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-blue-50 rounded-lg">
               <Building className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">Nhà Cung Cấp</h1>
-              <p className="text-sm text-gray-500">Quản lý danh sách nhà cung cấp</p>
+              <h1 className="text-xl font-semibold">Nhà Cung Cấp</h1>
+              <p className="text-sm text-muted-foreground">Quản lý danh sách nhà cung cấp</p>
             </div>
           </div>
           <button
@@ -224,7 +224,7 @@ export default function SuppliersPage() {
       </div>
 
       {/* Search and Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <div className="bg-card border border-border rounded-lg p-4">
         <div className="flex flex-col lg:flex-row gap-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
@@ -233,7 +233,7 @@ export default function SuppliersPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Tìm kiếm theo tên, mã NCC, SĐT, email..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full pl-10 pr-4 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             />
           </div>
           
@@ -241,7 +241,7 @@ export default function SuppliersPage() {
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
               <option value="all">Tất cả trạng thái</option>
               <option value="ACTIVE">Hoạt động</option>
@@ -252,7 +252,7 @@ export default function SuppliersPage() {
             <select
               value={filters.category}
               onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
               <option value="all">Tất cả loại</option>
               <option value="Thực phẩm">Thực phẩm</option>
@@ -271,7 +271,7 @@ export default function SuppliersPage() {
       </div>
 
       {/* Virtual Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+      <div className="bg-card border border-border rounded-lg">
         <VirtualTable
           data={filteredSuppliers}
           columns={columns}
