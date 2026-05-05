@@ -220,9 +220,20 @@ export class AuditService {
   static async getAuditLogs(
     orgId: string,
     filter: AuditFilter = {},
-    limitCount: number = 100
+    limitCount: number = 100,
+    currentUserRole?: Role,
+    currentUserId?: string
   ): Promise<AuditLog[]> {
     try {
+      // Role-based access control
+      if (currentUserRole && currentUserId) {
+        // If not admin/owner, only fetch user's own logs
+        if (currentUserRole !== 'admin' && currentUserRole !== 'owner') {
+          // Force filter by current user's ID
+          filter.userId = currentUserId;
+        }
+      }
+
       let q = query(
         collection(db, 'organizations', orgId, 'auditLogs'),
         orderBy('timestamp', 'desc'),
@@ -261,6 +272,10 @@ export class AuditService {
       })) as AuditLog[];
     } catch (error) {
       console.error('Error fetching audit logs:', error);
+      // Throw error with clear message for permission issues
+      if (error?.message?.includes('Missing or insufficient permissions')) {
+        throw new Error('Bạn không có quyền xem nhật ký hệ thống');
+      }
       return [];
     }
   }

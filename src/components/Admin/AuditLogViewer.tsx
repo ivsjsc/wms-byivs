@@ -35,12 +35,15 @@ import {
 } from '../../types/admin';
 import { AuditService } from '../../services/auditService';
 import { formatDateTimeVN } from '../../lib/format';
+import { Role } from '../../lib/auth';
 
 interface AuditLogViewerProps {
   orgId: string;
+  currentUserRole?: Role;
+  currentUserId?: string;
 }
 
-export default function AuditLogViewer({ orgId }: AuditLogViewerProps) {
+export default function AuditLogViewer({ orgId, currentUserRole, currentUserId }: AuditLogViewerProps) {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AuditFilter>({
@@ -63,10 +66,14 @@ export default function AuditLogViewer({ orgId }: AuditLogViewerProps) {
       const logList = await AuditService.getAuditLogs(orgId, {
         ...filter,
         search: searchTerm || undefined,
-      });
+      }, 100, currentUserRole, currentUserId);
       setLogs(logList);
     } catch (error) {
       console.error('Error loading audit logs:', error);
+      // Show clear error message for permission issues
+      if (error?.message?.includes('không có quyền')) {
+        alert('Bạn không có quyền xem nhật ký hệ thống');
+      }
     } finally {
       setLoading(false);
     }

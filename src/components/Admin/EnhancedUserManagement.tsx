@@ -69,10 +69,14 @@ export default function EnhancedUserManagement({
       const userList = await EnhancedUserService.getUsers(orgId, {
         ...filter,
         search: searchTerm || undefined,
-      });
+      }, 50, currentUserRole, currentUserId);
       setUsers(userList);
     } catch (error) {
       console.error('Error loading users:', error);
+      // Show clear error message for permission issues
+      if (error?.message?.includes('không có quyền')) {
+        alert('Bạn không có quyền xem danh sách người dùng');
+      }
     } finally {
       setLoading(false);
     }
