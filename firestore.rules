@@ -113,6 +113,20 @@ service cloud.firestore {
         allow list: if isAdmin(orgId) || isOwner(orgId);
       }
 
+      // ── userProfiles ──
+      match /userProfiles/{userId} {
+        allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId) || isOwner(orgId));
+        allow create: if (isAdmin(orgId) || isOwner(orgId)) && validOrg(incoming(), orgId);
+        allow update: if (isAdmin(orgId) || isOwner(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId) || isOwner(orgId);
+      }
+      
+      // ── userProfiles list access for admins ──
+      match /userProfiles {
+        allow list: if isAdmin(orgId) || isOwner(orgId);
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+      }
+
       // ── subAccounts ──
       match /subAccounts/{username} {
         allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
@@ -145,19 +159,6 @@ service cloud.firestore {
         allow read, update: if isMember(orgId) && request.auth.uid == userId;
         allow create: if isMember(orgId) && request.auth.uid == userId;
         allow delete: if isMember(orgId) && request.auth.uid == userId;
-      }
-
-      // ── User Profiles (Enhanced) ──
-      match /userProfiles/{userId} {
-        allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId));
-        allow create: if (isAdmin(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
-        allow update: if (isAdmin(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
-        allow delete: if isAdmin(orgId);
-      }
-      
-      // ── userProfiles list access for admins ──
-      match /userProfiles {
-        allow list: if isAdmin(orgId) || isOwner(orgId);
       }
 
       // ── Audit Logs (Enhanced) ──
