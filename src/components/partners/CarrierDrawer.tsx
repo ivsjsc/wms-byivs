@@ -88,8 +88,8 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-200 p-6">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Truck className="w-5 h-5 text-primary" />
+            <div className="p-2 bg-purple-50 rounded-lg">
+              <Truck className="w-5 h-5 text-purple-600" />
             </div>
             <div>
               <h3 className="text-lg font-semibold text-gray-900">
@@ -135,8 +135,8 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`flex items-center space-x-2 py-4 border-b-2 transition-colors ${
                     activeTab === tab.id
-                      ? 'border-primary text-primary font-semibold'
-                      : 'border-transparent text-foreground/60 hover:text-foreground'
+                      ? 'border-purple-500 text-purple-600 font-semibold'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -158,7 +158,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     type="text"
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                    className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     placeholder="CR-GHN"
                   />
                 </div>
@@ -168,7 +168,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     type="text"
                     value={formData.shortName}
                     onChange={(e) => setFormData({ ...formData, shortName: e.target.value })}
-                    className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     placeholder="GHN"
                   />
                 </div>
@@ -214,7 +214,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.contactPerson}
                       onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -223,7 +223,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -232,7 +232,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -241,7 +241,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.address}
                       onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                 </div>
@@ -256,7 +256,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.basePrice}
                       onChange={(e) => setFormData({ ...formData, basePrice: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -265,7 +265,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.pricePerKm}
                       onChange={(e) => setFormData({ ...formData, pricePerKm: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -274,7 +274,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.pricePerKg}
                       onChange={(e) => setFormData({ ...formData, pricePerKg: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                 </div>
@@ -289,7 +289,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="date"
                       value={formData.contractStartDate}
                       onChange={(e) => setFormData({ ...formData, contractStartDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -298,7 +298,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="date"
                       value={formData.contractEndDate}
                       onChange={(e) => setFormData({ ...formData, contractEndDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -306,7 +306,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                      className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     >
                       <option value="ACTIVE">Đang hoạt động</option>
                       <option value="PAUSED">Tạm dừng</option>
@@ -320,7 +320,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     rows={3}
-                    className="w-full px-3 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   />
                 </div>
               </div>
@@ -435,7 +435,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
           </button>
           <button
             onClick={handleSubmit}
-            className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
+            className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
           >
             <Save className="w-4 h-4" />
             <span className="text-sm font-medium">Lưu</span>
