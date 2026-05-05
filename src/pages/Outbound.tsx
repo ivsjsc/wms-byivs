@@ -48,6 +48,12 @@ export default function XuatKho() {
   const [savedId, setSavedId] = useState<string | null>(null);
   const [showOcr, setShowOcr] = useState(false);
   const [invMap, setInvMap] = useState<Record<string, number>>({}); // key: `${sku}|${warehouse}` → qty
+  
+  // Fallback variables to prevent white screen issues
+  const reason = info.reason || 'bán hàng';
+  const customerId = info.customer || '';
+  const carrierId = info.carrier || '';
+  const warehouseId = info.warehouse || '';
 
   // Subscribe to inventory for stock-aware autocomplete
   useEffect(() => {
@@ -81,6 +87,33 @@ export default function XuatKho() {
   const customerValid = !reasonRules.requiresCustomer || (!!customerObj && customerObj.orgId === currentOrgId);
   const carrierValid = !reasonRules.requiresCarrier || (!!carrierObj && carrierObj.orgId === currentOrgId);
   const receivingWarehouseValid = !reasonRules.requiresReceivingWarehouse || (!!receivingWarehouseObj && receivingWarehouseObj.active);
+  
+  // Validation for Step 0 (Continue button)
+  const canContinueStep0 = () => {
+    if (!info.warehouse) return false;
+    
+    const reasonRules = getReasonRules(info.reason);
+    
+    // Validate based on reason
+    if (reasonRules.requiresCustomer) {
+      if (!info.customer || !customerObj || customerObj.orgId !== currentOrgId) return false;
+    }
+    
+    if (reasonRules.requiresCarrier) {
+      if (!info.carrier || !carrierObj || carrierObj.orgId !== currentOrgId) return false;
+    }
+    
+    if (reasonRules.requiresReceivingWarehouse) {
+      if (!info.receivingWarehouse || !receivingWarehouseObj || !receivingWarehouseObj.active) return false;
+    }
+    
+    // Additional validation for transfer
+    if (info.reason === 'chuyển kho' && info.warehouse === info.receivingWarehouse) return false;
+    
+    return true;
+  };
+  
+  // Validation for final submission (Step 2)
   const canSubmit = customerValid && carrierValid && receivingWarehouseValid && !!info.warehouse && items.length > 0;
 
   const submit = async () => {
@@ -483,8 +516,28 @@ export default function XuatKho() {
 
           <div className="md:col-span-2 flex justify-end">
             <button
-              disabled={!canSubmit}
-              onClick={() => setStep(1)}
+              disabled={!canContinueStep0()}
+              onClick={() => {
+                if (!canContinueStep0()) {
+                  // Show specific error message based on what's missing
+                  const reasonRules = getReasonRules(info.reason);
+                  if (!info.warehouse) {
+                    alert('⚠ Vui lòng chọn kho xuất.');
+                  } else if (reasonRules.requiresCustomer && (!info.customer || !customerObj)) {
+                    alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Khách hàng từ danh sách.`);
+                  } else if (reasonRules.requiresCarrier && (!info.carrier || !carrierObj)) {
+                    alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Đơn vị vận chuyển.`);
+                  } else if (reasonRules.requiresReceivingWarehouse && (!info.receivingWarehouse || !receivingWarehouseObj)) {
+                    alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Kho nhận.`);
+                  } else if (info.reason === 'chuyển kho' && info.warehouse === info.receivingWarehouse) {
+                    alert('⚠ Kho xuất và kho nhận không thể trùng nhau.');
+                  } else {
+                    alert('⚠ Vui lòng điền đầy đủ thông tin bắt buộc.');
+                  }
+                  return;
+                }
+                setStep(1);
+              }}
               className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
             >
               Tiếp tục

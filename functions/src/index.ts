@@ -63,56 +63,86 @@ async function requireOrgAdmin(orgId: string, uid: string): Promise<void> {
   }
 }
 
-export const createSubAccount = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
+export const createSubAccount = onCall({
+  cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app'],
+}, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
+  }
 
-  const orgId = assertString(request.data?.orgId, 'orgId');
-  const username = assertString(request.data?.username, 'username').toLowerCase();
-  const password = assertString(request.data?.password, 'password', 128);
-  const role = assertRole(request.data?.role);
-  const warehouseAccess = Array.isArray(request.data?.warehouseAccess)
-    ? request.data.warehouseAccess.map((id: unknown) => assertString(id, 'warehouseAccess', 128))
-    : [];
+  try {
+    const orgId = assertString(request.data?.orgId, 'orgId');
+    const username = assertString(request.data?.username, 'username').toLowerCase();
+    const password = assertString(request.data?.password, 'password', 128);
+    const role = assertRole(request.data?.role);
+    const warehouseAccess = Array.isArray(request.data?.warehouseAccess)
+      ? request.data.warehouseAccess.map((id: unknown) => assertString(id, 'warehouseAccess', 128))
+      : [];
 
-  await requireOrgAdmin(orgId, request.auth.uid);
+    // Validate admin permissions
+    await requireOrgAdmin(orgId, request.auth.uid);
 
-  const uid = subUid(orgId, username);
-  await db.doc(`organizations/${orgId}/subAccounts/${username}`).set({
-    username,
-    uid,
-    role,
-    warehouseAccess,
-    active: true,
-    createdBy: request.auth.uid,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
+    // Check if username already exists
+    const existingSubAccount = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
+    if (existingSubAccount.exists) {
+      throw new HttpsError('already-exists', `Tài khoản "${username}" đã tồn tại trong tổ chức này.`);
+    }
 
-  await db.doc(`subAccountSecrets/${orgId}_${username}`).set({
-    orgId,
-    username,
-    passwordHash: hashPassword(password),
-    updatedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
+    const uid = subUid(orgId, username);
+    
+    // Create sub-account in multiple collections
+    await Promise.all([
+      // subAccounts collection
+      db.doc(`organizations/${orgId}/subAccounts/${username}`).set({
+        username,
+        uid,
+        role,
+        warehouseAccess,
+        active: true,
+        createdBy: request.auth.uid,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true }),
 
-  await db.doc(`organizations/${orgId}/users/${uid}`).set({
-    username,
-    role,
-    permissions: [],
-    warehouseAccess,
-    accountType: 'subAccount',
-    createdBy: request.auth.uid,
-    createdAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
+      // subAccountSecrets collection (password hash)
+      db.doc(`subAccountSecrets/${orgId}_${username}`).set({
+        orgId,
+        username,
+        passwordHash: hashPassword(password),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true }),
 
-  await db.doc(`userIndex/${uid}`).set({
-    uid,
-    username,
-    orgs: [orgId],
-    updatedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
+      // users collection
+      db.doc(`organizations/${orgId}/users/${uid}`).set({
+        username,
+        role,
+        permissions: [],
+        warehouseAccess,
+        accountType: 'subAccount',
+        createdBy: request.auth.uid,
+        createdAt: FieldValue.serverTimestamp(),
+      }, { merge: true }),
 
-  return { uid };
+      // userIndex collection
+      db.doc(`userIndex/${uid}`).set({
+        uid,
+        username,
+        orgs: [orgId],
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true })
+    ]);
+
+    return { uid, success: true, message: 'Tạo tài khoản thành công.' };
+  } catch (error: any) {
+    console.error('createSubAccount error:', error);
+    
+    // Re-throw HttpsError as-is, wrap other errors
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+    
+    throw new HttpsError('internal', 'Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại.');
+  }
 });
 
 export const issueSubAccountToken = onCall(async (request) => {

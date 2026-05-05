@@ -97,7 +97,7 @@ service cloud.firestore {
       // ── users ──
       match /users/{userId} {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId)
+        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId) && incoming().uid == userId
           || (uid() == userId && isOwnerByUid(orgId));
         allow update: if (uid() == userId || isAdmin(orgId)) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
