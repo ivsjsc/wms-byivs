@@ -228,9 +228,8 @@ service cloud.firestore {
 
       // ── Suppliers (master data) ──
       match /suppliers/{supplierId} {
-        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
-        allow read: if isSignedIn() && 
-          (resource.data.ownerId == uid() || isAdmin(orgId));
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
         
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
@@ -239,7 +238,7 @@ service cloud.firestore {
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
-          resource.data.ownerId == uid() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
           incoming().ownerId == uid() &&
           validOrg(incoming(), orgId);
         
@@ -249,9 +248,8 @@ service cloud.firestore {
 
       // ── Customers (master data) ──
       match /customers/{customerId} {
-        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
-        allow read: if isSignedIn() && 
-          (resource.data.ownerId == uid() || isAdmin(orgId));
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
         
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
@@ -260,7 +258,7 @@ service cloud.firestore {
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
-          resource.data.ownerId == uid() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
           incoming().ownerId == uid() &&
           validOrg(incoming(), orgId);
         
@@ -270,9 +268,8 @@ service cloud.firestore {
 
       // ── Carriers (master data) ──
       match /carriers/{carrierId} {
-        // Read: chỉ được đọc dữ liệu của chính mình hoặc admin
-        allow read: if isSignedIn() && 
-          (resource.data.ownerId == uid() || isAdmin(orgId));
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
         
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
@@ -281,7 +278,7 @@ service cloud.firestore {
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
-          resource.data.ownerId == uid() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
           incoming().ownerId == uid() &&
           validOrg(incoming(), orgId);
         
