@@ -54,15 +54,29 @@ export default function NhapKho() {
   const updateItem = (i: number, patch: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
   const removeItem = (i: number) => setItems((arr) => arr.filter((_, idx) => idx !== i));
 
-  // Validation: enforce supplier exists in master data
+  // Validation: enforce supplier exists in master data and belongs to current org
   const supplierObj = suppliers.find((s) => s.code === info.supplier);
-  const supplierValid = !!supplierObj;
+  const supplierValid = !!supplierObj && supplierObj.orgId === currentOrgId;
+  
+  // Validation for Step 0 (Continue button)
+  const canContinueStep0 = () => {
+    if (!info.warehouse) return false;
+    if (!info.supplier || !supplierObj) return false;
+    if (supplierObj.orgId !== currentOrgId) return false;
+    return true;
+  };
+  
+  // Validation for final submission (Step 2)
   const canSubmit = supplierValid && info.warehouse && items.length > 0;
 
   const submit = async () => {
     if (!currentOrgId) return;
     if (!supplierValid) {
-      alert('⚠ Nhà cung cấp không hợp lệ. Vui lòng chọn từ danh sách hoặc tạo NCC mới ở Đối tác.');
+      if (!supplierObj) {
+        alert('⚠ Nhà cung cấp không hợp lệ. Vui lòng chọn từ danh sách hoặc tạo NCC mới ở Đối tác.');
+      } else {
+        alert('⚠ Nhà cung cấp không thuộc tổ chức hiện tại.');
+      }
       return;
     }
     if (!info.warehouse) {
@@ -212,7 +226,9 @@ export default function NhapKho() {
               required
             />
             {info.supplier && !supplierValid && (
-              <span className="text-[10px] text-danger mt-0.5 block">⚠ NCC không có trong danh sách. Vui lòng chọn từ dropdown hoặc tạo NCC mới ở trang Đối tác.</span>
+              <span className="text-[10px] text-danger mt-0.5 block">
+                ⚠ {!supplierObj ? 'NCC không có trong danh sách. Vui lòng chọn từ dropdown hoặc tạo NCC mới ở trang Đối tác.' : 'NCC không thuộc tổ chức hiện tại.'}
+              </span>
             )}
             {!info.supplier && (
               <span className="text-[10px] text-muted-foreground mt-0.5 block">Bắt buộc chọn NCC từ danh sách.</span>
@@ -232,7 +248,28 @@ export default function NhapKho() {
           <Field label="Số hoá đơn" value={info.invoice} onChange={(v) => setInfo({ ...info, invoice: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
           <div className="md:col-span-2 flex justify-end">
-            <button disabled={!canSubmit} onClick={() => setStep(1)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch">Tiếp tục</button>
+            <button 
+              disabled={!canContinueStep0()} 
+              onClick={() => {
+                if (!canContinueStep0()) {
+                  // Show specific error message based on what's missing
+                  if (!info.warehouse) {
+                    alert('⚠ Vui lòng chọn kho nhận.');
+                  } else if (!info.supplier || !supplierObj) {
+                    alert('⚠ Vui lòng chọn Nhà cung cấp từ danh sách.');
+                  } else if (supplierObj.orgId !== currentOrgId) {
+                    alert('⚠ Nhà cung cấp không thuộc tổ chức hiện tại.');
+                  } else {
+                    alert('⚠ Vui lòng điền đầy đủ thông tin bắt buộc.');
+                  }
+                  return;
+                }
+                setStep(1);
+              }} 
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
+            >
+              Tiếp tục
+            </button>
           </div>
         </div>
       )}
@@ -324,9 +361,9 @@ export default function NhapKho() {
         <div className="bg-card border border-border rounded-lg p-5 space-y-4">
           <h2 className="font-semibold">Xác nhận</h2>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <Info label="Nhà cung cấp" value={info.supplier} />
+            <Info label="Nhà cung cấp" value={supplierObj ? `${supplierObj.name} (${supplierObj.code})` : info.supplier || '—'} />
             <Info label="Kho nhận" value={info.warehouse} />
-            <Info label="Hoá đơn" value={info.invoice || '—'} />
+            <Info label="Số hoá đơn" value={info.invoice || '—'} />
             <Info label="Ghi chú" value={info.note || '—'} />
           </dl>
           <div className="bg-muted/30 rounded-md p-3 text-sm">

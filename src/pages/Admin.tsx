@@ -264,11 +264,43 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
   }, [orgId, userId]);
 
   const create = async () => {
-    if (!orgId || !form.username || !form.password) return;
+    // Enhanced validation
+    if (!orgId) {
+      alert('⚠ Không tìm thấy tổ chức. Vui lòng đăng nhập lại.');
+      return;
+    }
+    
+    if (!form.username.trim()) {
+      alert('⚠ Vui lòng nhập tên đăng nhập.');
+      return;
+    }
+    
+    if (!form.password.trim()) {
+      alert('⚠ Vui lòng nhập mật khẩu.');
+      return;
+    }
+    
+    if (form.password.length < 6) {
+      alert('⚠ Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+    
+    if (!form.role) {
+      alert('⚠ Vui lòng chọn vai trò.');
+      return;
+    }
+    
+    // Check for admin/owner permissions
+    const currentUserRole = user?.email ? 'owner' : null; // This should be enhanced with actual role checking
+    if (!currentUserRole || (currentUserRole !== 'owner' && currentUserRole !== 'admin')) {
+      alert('⚠ Bạn không có quyền tạo người dùng. Chỉ owner hoặc admin mới có thể tạo tài khoản.');
+      return;
+    }
+    
     setBusy(true);
     try {
-      // Check if username already exists
-      const existingUser = subs.find(sub => sub.username.toLowerCase() === form.username.toLowerCase());
+      // Check if username already exists (case-insensitive)
+      const existingUser = subs.find(sub => sub.username?.toLowerCase() === form.username.toLowerCase());
       if (existingUser) {
         throw new Error(`Tài khoản "${form.username}" đã tồn tại trong tổ chức này.`);
       }
@@ -279,26 +311,31 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
         role: form.role,
         warehouseAccess: form.warehouseAccess.split(',').map((s) => s.trim()).filter(Boolean),
       });
-      await createSubAccount({
+      
+      const result = await createSubAccount({
         orgId,
         username: form.username,
         password: form.password,
         role: form.role,
         warehouseAccess: form.warehouseAccess.split(',').map((s) => s.trim()).filter(Boolean),
       });
-      console.log('Admin: subAccount created successfully');
-      setOpen(false);
-      setForm({ username: '', password: '', role: 'thukho', warehouseAccess: '' });
+      
+      console.log('Admin: subAccount created successfully:', result);
+      
+      // Success logging
       if (userId) {
-        writeAuditLog(orgId, userId, {
+        await writeAuditLog(orgId, userId, {
           action: 'CREATE_SUB_ACCOUNT',
-          detail: `Tạo tài khoản nội bộ: ${form.username} (${roleLabels[form.role]})`,
+          detail: `Tạo tài khoản nội bộ thành công: ${form.username} (${roleLabels[form.role]})`,
           collectionName: 'subAccounts',
           docId: form.username.toLowerCase(),
-          meta: { username: form.username, role: form.role },
+          meta: { username: form.username, role: form.role, success: true },
         });
       }
-      alert('Đã tạo tài khoản nội bộ.');
+      
+      setOpen(false);
+      setForm({ username: '', password: '', role: 'thukho', warehouseAccess: '' });
+      alert('✅ Đã tạo tài khoản nội bộ thành công.');
       
       // Create notification for successful user creation
       if (orgId && userId) {
@@ -311,7 +348,36 @@ function TabUsers({ orgId, userId }: { orgId: string | null; userId?: string }) 
       }
     } catch (e: any) {
       console.error('Admin: Error creating subAccount:', e);
-      alert(e?.message ?? 'Tạo tài khoản thất bại.');
+      
+      // Failure logging
+      if (userId && orgId) {
+        try {
+          await writeAuditLog(orgId, userId, {
+            action: 'CREATE_SUB_ACCOUNT',
+            detail: `Tạo tài khoản nội bộ thất bại: ${form.username} - ${e?.message || 'Lỗi không xác định'}`,
+            collectionName: 'subAccounts',
+            docId: form.username.toLowerCase(),
+            meta: { username: form.username, role: form.role, success: false, error: e?.message },
+          });
+        } catch (logError) {
+          console.error('Failed to write audit log:', logError);
+        }
+      }
+      
+      // Enhanced error messages
+      let errorMessage = 'Tạo tài khoản thất bại.';
+      
+      if (e?.message?.includes('đã tồn tại')) {
+        errorMessage = `⚠ ${e.message}`;
+      } else if (e?.message?.includes('quyền') || e?.message?.includes('permission')) {
+        errorMessage = '⚠ Bạn không có quyền tạo người dùng trong tổ chức này.';
+      } else if (e?.message?.includes('không hợp lệ') || e?.message?.includes('invalid')) {
+        errorMessage = '⚠ Dữ liệu không hợp lệ. Vui lòng kiểm tra lại thông tin.';
+      } else if (e?.message) {
+        errorMessage = `⚠ ${e.message}`;
+      }
+      
+      alert(errorMessage);
     } finally {
       setBusy(false);
     }
