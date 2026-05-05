@@ -37,10 +37,12 @@ service cloud.firestore {
         || request.auth.token.warehouseAccess.hasAny([warehouseId]);
     }
 
+    // Deny all by default
     match /{document=**} {
       allow read, write: if false;
     }
 
+    // User index - users can only write their own document
     match /userIndex/{userId} {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn()
@@ -50,10 +52,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Sub account secrets - no direct access
     match /subAccountSecrets/{secretId} {
       allow read, write: if false;
     }
 
+    // Organizations
     match /organizations/{orgId} {
       allow get: if isSignedIn();
       allow list: if false;
@@ -64,23 +68,26 @@ service cloud.firestore {
       allow update: if isOwner(orgId) || existing().ownerUid == uid();
       allow delete: if isOwner(orgId);
 
+      // Users collection - only admins can create, users can read their own
       match /users/{userId} {
         allow read: if isSignedIn()
           && (
             (isMember(orgId) && (uid() == userId || isAdmin(orgId)))
             || (uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid())
           );
-        allow create: if isAdmin(orgId)
-          || (isSignedIn() && uid() == userId && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid());
+        // Prevent direct client creation - only via Cloud Function
+        allow create: if false;
         allow update: if isAdmin(orgId);
         allow delete: if isOwner(orgId);
       }
 
+      // Sub accounts - admin only
       match /subAccounts/{username} {
         allow read, create, update: if isAdmin(orgId);
         allow delete: if isOwner(orgId);
       }
 
+      // Audit logs
       match /auditLogs/{logId} {
         allow read: if isMember(orgId);
         allow create: if isMember(orgId)
@@ -90,6 +97,7 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // Transactions
       match /transactions/{txnId} {
         allow read: if isMember(orgId);
         allow create: if isMember(orgId)
@@ -102,6 +110,7 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Products
       match /products/{sku} {
         allow read: if isMember(orgId);
         allow create, update: if isMember(orgId)
@@ -118,11 +127,13 @@ service cloud.firestore {
         }
       }
 
+      // Warehouses
       match /warehouses/{warehouseId} {
         allow read: if isMember(orgId);
         allow create, update, delete: if isAdmin(orgId);
       }
 
+      // Orders
       match /orders/{orderId} {
         allow read: if isMember(orgId);
         allow create, update: if isMember(orgId)
@@ -131,6 +142,7 @@ service cloud.firestore {
         allow delete: if isAdmin(orgId);
       }
 
+      // Stock takes
       match /stocktakes/{stocktakeId} {
         allow read: if isMember(orgId);
         allow create, update: if isMember(orgId)
@@ -139,6 +151,7 @@ service cloud.firestore {
         allow delete: if isAdmin(orgId);
       }
 
+      // Default collection rules
       match /{coll}/{document=**} {
         allow read: if isMember(orgId);
         allow create, update: if isMember(orgId)
@@ -146,6 +159,36 @@ service cloud.firestore {
           && (!('orgId' in incoming()) || incoming().orgId == orgId);
         allow delete: if isAdmin(orgId);
       }
+    }
+
+    // Global users collection - prevent direct access
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    // Customers collection
+    match /customers/{customerId} {
+      allow read: if request.auth != null 
+        && request.auth.token.role in ['owner','admin','sales','staff']
+        && request.auth.token.orgId == orgId;
+      allow create: if request.auth != null 
+        && request.auth.token.role in ['owner','admin'];
+      allow update: if request.auth != null 
+        && request.auth.token.role in ['owner','admin'];
+      allow delete: if request.auth != null 
+        && request.auth.token.role == 'owner';
+    }
+
+    match /customers/{customerId}/contacts/{contactId} {
+      allow read: if request.auth != null 
+        && request.auth.token.role in ['owner','admin','sales','staff']
+        && request.auth.token.orgId == orgId;
+      allow create: if request.auth != null 
+        && request.auth.token.role in ['owner','admin'];
+      allow update: if request.auth != null 
+        && request.auth.token.role in ['owner','admin'];
+      allow delete: if request.auth != null 
+        && request.auth.token.role in ['owner','admin'];
     }
   }
 }

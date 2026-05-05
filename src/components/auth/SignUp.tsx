@@ -17,8 +17,8 @@ import {
   sendEmailVerification,
   updateProfile
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../../lib/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { auth, functions } from '../../lib/firebase';
 
 interface SignUpForm {
   email: string;
@@ -244,17 +244,12 @@ export default function SignUp() {
       // Send email verification
       await sendEmailVerification(userCredential.user);
 
-      // Create user document in Firestore
-      await setDoc(doc(db, 'users', userCredential.user.uid), {
+      // Create user profile via Cloud Function (secure)
+      const createUserProfile = httpsCallable(functions, 'createUserProfile');
+      await createUserProfile({
         uid: userCredential.user.uid,
-        email: formData.email,
         displayName: formData.displayName,
         organization: formData.organization || null,
-        role: 'user', // Default role
-        emailVerified: false,
-        active: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
       });
 
       setIsSuccess(true);
@@ -282,6 +277,10 @@ export default function SignUp() {
           break;
         case 'auth/network-request-failed':
           errorMessage = 'Lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.';
+          break;
+        case 'permission-denied':
+        case 'internal':
+          errorMessage = 'Không thể hoàn tất đăng ký. Vui lòng thử lại sau.';
           break;
         default:
           errorMessage = 'Không thể hoàn tất đăng ký. Vui lòng thử lại hoặc đăng nhập.';
