@@ -1,18 +1,19 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, KeyRound, ChevronRight, Loader2, Building2, Package, MapPin, Users } from 'lucide-react';
+import { LogIn, KeyRound, Mail, ChevronRight, Loader2, Building2, Package, MapPin, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { loginWithGoogle, loginWithUsername, getLastOrgId } from '../lib/auth';
+import { loginWithGoogle, loginWithUsername, loginWithEmail, getLastOrgId } from '../lib/auth';
 import { useWarehouses } from '../lib/useWarehouses';
 
 export default function Login() {
   const nav = useNavigate();
   const { user, memberships, loading } = useAuth();
   const { t, lang, setLang } = useLang();
-  const [mode, setMode] = useState<'choose' | 'username'>('choose');
+  const [mode, setMode] = useState<'choose' | 'username' | 'email'>('choose');
   const [orgId, setOrgId] = useState<string>(getLastOrgId() ?? '');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -53,6 +54,20 @@ export default function Login() {
     }
   };
 
+  const onEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    try {
+      await loginWithEmail(email, password);
+      nav('/dashboard', { replace: true });
+    } catch (e: any) {
+      setErr(e?.message ?? 'Đăng nhập email thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card rounded-xl border border-border shadow-sm p-6 md:p-8 relative">
@@ -87,6 +102,14 @@ export default function Login() {
               {t('login.google')}
             </button>
             <button
+              onClick={() => setMode('email')}
+              disabled={busy}
+              className="w-full h-12 inline-flex items-center justify-center gap-2 bg-secondary text-secondary-foreground rounded-lg text-sm font-medium hover:bg-muted btn-touch"
+            >
+              <Mail className="h-4 w-4" />
+              Đăng nhập bằng Email
+            </button>
+            <button
               onClick={() => setMode('username')}
               disabled={busy}
               className="w-full h-12 inline-flex items-center justify-center gap-2 bg-secondary text-secondary-foreground rounded-lg text-sm font-medium hover:bg-muted btn-touch"
@@ -98,6 +121,47 @@ export default function Login() {
               {t('login.ownerHint')}
             </p>
           </div>
+        )}
+
+        {mode === 'email' && (
+          <form onSubmit={onEmail} className="space-y-3">
+            <Field label="Email">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                className="input"
+                placeholder="email@example.com"
+              />
+            </Field>
+            <Field label="Mật khẩu">
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                className="input"
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full h-12 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium disabled:opacity-50 btn-touch"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+              Đăng nhập
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('choose')}
+              className="w-full text-xs text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-1 py-2"
+            >
+              Quay lại lựa chọn
+            </button>
+          </form>
         )}
 
         {mode === 'username' && (
