@@ -158,7 +158,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     type="text"
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     placeholder="CR-GHN"
                   />
                 </div>
@@ -168,7 +168,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     type="text"
                     value={formData.shortName}
                     onChange={(e) => setFormData({ ...formData, shortName: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     placeholder="GHN"
                   />
                 </div>
@@ -180,7 +180,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   placeholder="Giao Hàng Nhanh"
                 />
               </div>
@@ -214,7 +214,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.contactPerson}
                       onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -223,7 +223,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -232,7 +232,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -241,7 +241,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="text"
                       value={formData.address}
                       onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                 </div>
@@ -256,7 +256,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.basePrice}
                       onChange={(e) => setFormData({ ...formData, basePrice: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -265,7 +265,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.pricePerKm}
                       onChange={(e) => setFormData({ ...formData, pricePerKm: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -274,7 +274,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="number"
                       value={formData.pricePerKg}
                       onChange={(e) => setFormData({ ...formData, pricePerKg: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                 </div>
@@ -289,7 +289,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="date"
                       value={formData.contractStartDate}
                       onChange={(e) => setFormData({ ...formData, contractStartDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -298,7 +298,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                       type="date"
                       value={formData.contractEndDate}
                       onChange={(e) => setFormData({ ...formData, contractEndDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
                   </div>
                   <div>
@@ -306,7 +306,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     >
                       <option value="ACTIVE">Đang hoạt động</option>
                       <option value="PAUSED">Tạm dừng</option>
@@ -320,7 +320,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   />
                 </div>
               </div>
@@ -335,7 +335,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   type="url"
                   value={formData.apiUrl}
                   onChange={(e) => setFormData({ ...formData, apiUrl: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   placeholder="https://api.ghn.vn/v2"
                 />
               </div>
@@ -345,7 +345,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   type="password"
                   value={formData.apiKey}
                   onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   placeholder="•••••••••••••••"
                 />
               </div>
@@ -355,7 +355,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   type="url"
                   value={formData.webhookUrl}
                   onChange={(e) => setFormData({ ...formData, webhookUrl: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   placeholder="https://your-domain.com/webhooks/ghn"
                 />
               </div>
@@ -365,7 +365,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   type="text"
                   value={formData.trackingUrlTemplate}
                   onChange={(e) => setFormData({ ...formData, trackingUrlTemplate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                   placeholder="https://ghn.vn/tracking?code={code}"
                 />
                 <p className="text-xs text-gray-500 mt-1">Sử dụng {'{code}'} để thay thế mã vận đơn</p>
