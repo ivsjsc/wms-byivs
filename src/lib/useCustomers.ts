@@ -69,16 +69,24 @@ export function useCustomers(orgId: string | null) {
   const createCustomer = async (customerData: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
     
+    // Generate code if not provided
+    const customerCode = customerData.code || `KH-${String(Date.now()).slice(-4)}`;
+    
     const newCustomer = {
       ...customerData,
+      code: customerCode,
       ownerId: userId,
       createdAt: new Date(),
-      updatedAt: new Date()
+      updatedAt: new Date(),
+      totalSpent: 0,
+      orderCount: 0,
+      avgOrderValue: 0,
+      outstandingDebt: 0
     };
     
-    const docRef = doc(db, 'organizations', orgId, 'customers', customerData.code);
+    const docRef = doc(db, 'organizations', orgId, 'customers', customerCode);
     await setDoc(docRef, newCustomer);
-    return { id: customerData.code, ...newCustomer };
+    return { id: customerCode, ...newCustomer };
   };
 
   const updateCustomer = async (customerId: string, customerData: Partial<Customer>, userId: string) => {
