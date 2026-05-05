@@ -19,12 +19,19 @@ interface Txn {
 }
 
 const reports = [
-  { key: 'nxt', label: 'Nhập – Xuất – Tồn', desc: 'Tổng hợp theo kho, theo kỳ' },
+  { key: 'nxt', label: 'Nhập – Xuất – Tồn', desc: 'Tổng hợp theo SKU, theo kỳ' },
   { key: 'value', label: 'Giá trị tồn kho', desc: 'Theo bình quân gia quyền' },
   { key: 'gross', label: 'Lãi gộp theo SKU', desc: 'Tính theo giá vốn FIFO/Bình quân' },
-  { key: 'in', label: 'Chi tiết phiếu nhập', desc: 'Danh sách toàn bộ phiếu nhập theo kỳ' },
-  { key: 'out', label: 'Chi tiết phiếu xuất', desc: 'Danh sách toàn bộ phiếu xuất theo kỳ' },
-  { key: 'slow', label: 'Hàng chậm luân chuyển', desc: 'Top hàng tồn lâu chưa xuất' },
+  { key: 'in', label: 'Chi tiết phiếu nhập', desc: 'Toàn bộ phiếu nhập theo kỳ + NCC' },
+  { key: 'out', label: 'Chi tiết phiếu xuất', desc: 'Toàn bộ phiếu xuất theo kỳ + KH + Carrier' },
+  { key: 'slow', label: 'Hàng chậm luân chuyển', desc: 'Top SKU tồn lâu chưa xuất' },
+  { key: 'expiry', label: 'Cảnh báo HSD', desc: 'Lô đã / sắp hết hạn 30/60/90 ngày' },
+  { key: 'lowstock', label: 'Tồn dưới định mức', desc: 'SKU dưới Min Stock — cần đặt hàng' },
+  { key: 'supplier_debt', label: 'Công nợ NCC', desc: 'Công nợ phải trả theo nhà cung cấp' },
+  { key: 'customer_debt', label: 'Công nợ KH', desc: 'Công nợ phải thu theo khách hàng' },
+  { key: 'invoices', label: 'Danh sách hoá đơn', desc: 'HĐ mua + bán theo kỳ, trạng thái thanh toán' },
+  { key: 'carrier_perf', label: 'Hiệu suất Carrier', desc: 'Số lô, đúng hạn, hư hỏng theo carrier' },
+  { key: 'disposal', label: 'Hủy / Hết hạn', desc: 'Phiếu xuất hủy hàng / hết hạn theo kỳ' },
 ];
 
 function downloadCSV(filename: string, headers: string[], rows: string[][]) {
@@ -95,7 +102,7 @@ export default function BaoCao() {
 
   const exportReport = (key: string) => {
     setLoading(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
         switch (key) {
           case 'nxt': {
@@ -200,6 +207,129 @@ export default function BaoCao() {
               .filter(([sku]) => !outSkus.has(sku))
               .map(([sku, d]) => [sku, d.name, String(d.qty), formatDateVN(d.lastDate), 'Chưa xuất']);
             downloadCSV(`hang-cham-luan-chuyen_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'expiry': {
+            // Inventory rows with expiry close to / past due
+            const invSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'inventory'));
+            const headers = ['SKU', 'Tên hàng', 'Lô', 'Kho', 'Tồn', 'HSD', 'Số ngày', 'Mức cảnh báo'];
+            const rows: string[][] = [];
+            invSnap.forEach((d) => {
+              const data = d.data() as any;
+              if (!data.expiry) return;
+              const daysLeft = Math.floor((new Date(data.expiry).getTime() - Date.now()) / 86400000);
+              let level = '';
+              if (daysLeft < 0) level = 'HẾT HẠN';
+              else if (daysLeft <= 30) level = '<30 ngày';
+              else if (daysLeft <= 60) level = '<60 ngày';
+              else if (daysLeft <= 90) level = '<90 ngày';
+              else return;
+              rows.push([data.sku ?? d.id, data.name ?? '', data.lot ?? '', data.warehouse ?? '', String(data.qty ?? 0), data.expiry, String(daysLeft), level]);
+            });
+            downloadCSV(`canh-bao-hsd_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'lowstock': {
+            // Products with qty below minStock
+            const prodSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'products'));
+            const headers = ['SKU', 'Tên hàng', 'Tồn', 'Tồn tối thiểu', 'Trạng thái'];
+            const rows: string[][] = [];
+            prodSnap.forEach((d) => {
+              const p = d.data() as any;
+              const qty = p.qty ?? 0;
+              const min = p.minStock ?? 10;
+              if (qty > min) return;
+              rows.push([d.id, p.name ?? '', String(qty), String(min), qty <= 0 ? 'HẾT HÀNG' : 'SẮP HẾT']);
+            });
+            downloadCSV(`ton-duoi-dinh-muc_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'supplier_debt': {
+            const sSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'suppliers'));
+            const headers = ['Mã NCC', 'Tên NCC', 'Tổng nhập', 'Còn nợ', 'Số phiếu', 'Lần nhập gần nhất', 'Trạng thái'];
+            const rows: string[][] = [];
+            sSnap.forEach((d) => {
+              const s = d.data() as any;
+              rows.push([s.code ?? d.id, s.name ?? '', String(s.totalPurchase ?? 0), String(s.outstandingDebt ?? 0), String(s.txnCount ?? 0), s.lastPurchaseDate ?? '', s.status ?? '']);
+            });
+            downloadCSV(`cong-no-ncc_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'customer_debt': {
+            const cSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'customers'));
+            const headers = ['Mã KH', 'Tên KH', 'Loại', 'Hạng', 'Tổng chi', 'Còn nợ', 'Số đơn', 'Đơn TB', 'Trạng thái'];
+            const rows: string[][] = [];
+            cSnap.forEach((d) => {
+              const c = d.data() as any;
+              rows.push([c.code ?? d.id, c.name ?? '', c.type ?? '', c.tier ?? '', String(c.totalSpent ?? 0), String(c.outstandingDebt ?? 0), String(c.orderCount ?? 0), String(c.avgOrderValue ?? 0), c.status ?? '']);
+            });
+            downloadCSV(`cong-no-kh_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'invoices': {
+            const invSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'invoices'));
+            const headers = ['Mã HĐ', 'Số HĐ', 'Loại', 'Đối tác', 'Mã đối tác', 'Tổng', 'Đã trả', 'Còn nợ', 'TT thanh toán', 'Ngày', 'Người tạo'];
+            const rows: string[][] = [];
+            invSnap.forEach((d) => {
+              const inv = d.data() as any;
+              const dt = (inv.date ?? '').slice(0, 10);
+              if (dt && (dt < from || dt > to)) return;
+              rows.push([
+                d.id.slice(-8).toUpperCase(),
+                inv.invoiceNumber ?? '',
+                inv.type === 'PURCHASE' ? 'Mua' : 'Bán',
+                inv.partnerName ?? '',
+                inv.partnerCode ?? '',
+                String(inv.total ?? 0),
+                String(inv.paidAmount ?? 0),
+                String(inv.outstandingAmount ?? 0),
+                inv.paymentStatus ?? '',
+                formatDateVN(inv.date),
+                inv.createdByName ?? '',
+              ]);
+            });
+            downloadCSV(`danh-sach-hoa-don_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'carrier_perf': {
+            const carrSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'carriers'));
+            const headers = ['Mã', 'Tên', 'Loại DV', 'Số lô', 'Đúng hạn %', 'Hư hỏng %', 'Chi phí TB', 'Số ngày TB', 'Trạng thái'];
+            const rows: string[][] = [];
+            carrSnap.forEach((d) => {
+              const c = d.data() as any;
+              rows.push([
+                c.code ?? d.id,
+                c.name ?? '',
+                (c.serviceTypes ?? []).join('|'),
+                String(c.totalShipments ?? 0),
+                String(((c.onTimeRate ?? 0) * 100).toFixed(1)),
+                String(((c.damageRate ?? 0) * 100).toFixed(1)),
+                String(c.avgCost ?? 0),
+                String(c.avgDeliveryDays ?? 0),
+                c.status ?? '',
+              ]);
+            });
+            downloadCSV(`hieu-suat-carrier_${from}_${to}.csv`, headers, rows);
+            break;
+          }
+          case 'disposal': {
+            // OUT transactions where reason is hủy/hết hạn/tiêu hao
+            const headers = ['Mã phiếu', 'Ngày', 'Lý do', 'Kho', 'Số dòng', 'Tổng giá trị', 'Người tạo'];
+            const rows: string[][] = [];
+            outTxns.forEach((t: any) => {
+              const reason = (t.reason ?? '').toLowerCase();
+              if (!reason.includes('hủy') && !reason.includes('hết hạn') && !reason.includes('tiêu hao')) return;
+              rows.push([
+                t.id.slice(-8).toUpperCase(),
+                formatDateVN(t.date),
+                t.reason ?? '',
+                t.warehouse ?? '',
+                String(t.items?.length ?? 0),
+                String(t.total ?? 0),
+                t.createdByName ?? '',
+              ]);
+            });
+            downloadCSV(`huy-hang-het-han_${from}_${to}.csv`, headers, rows);
             break;
           }
         }
