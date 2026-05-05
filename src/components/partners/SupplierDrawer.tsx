@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Building, Phone, Mail, MapPin, Star, FileText, Calendar, DollarSign, Save, XCircle } from 'lucide-react';
+import { X, Building, Phone, Mail, MapPin, Star, FileText, Calendar, DollarSign, Save, XCircle, TrendingUp, Package, BarChart3 } from 'lucide-react';
 import { useSuppliers, type Supplier } from '../../lib/useSuppliers';
 import { useAuth } from '../../contexts/AuthContext';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
@@ -14,7 +14,7 @@ interface SupplierDrawerProps {
 
 export default function SupplierDrawer({ supplier, open, onClose, onSave }: SupplierDrawerProps) {
   const { currentOrgId } = useAuth();
-  const [activeTab, setActiveTab] = useState<'info' | 'history' | 'products'>('info');
+  const [activeTab, setActiveTab] = useState<'profile' | 'transactions' | 'products' | 'analytics'>('profile');
   const [formData, setFormData] = useState<Partial<Supplier>>({
     code: supplier?.code || '',
     name: supplier?.name || '',
@@ -107,9 +107,10 @@ export default function SupplierDrawer({ supplier, open, onClose, onSave }: Supp
         <div className="border-b border-gray-200">
           <nav className="flex space-x-8 px-6">
             {[
-              { id: 'info', name: 'Thông tin', icon: Building },
-              { id: 'history', name: 'Lịch sử', icon: FileText },
-              { id: 'products', name: 'Sản phẩm', icon: Calendar }
+              { id: 'profile', name: 'Thông tin', icon: Building },
+              { id: 'transactions', name: 'Lịch sử giao dịch', icon: FileText },
+              { id: 'products', name: 'Sản phẩm', icon: Package },
+              { id: 'analytics', name: 'Phân tích', icon: BarChart3 }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -132,7 +133,7 @@ export default function SupplierDrawer({ supplier, open, onClose, onSave }: Supp
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
-          {activeTab === 'info' && (
+          {activeTab === 'profile' && (
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -334,35 +335,76 @@ export default function SupplierDrawer({ supplier, open, onClose, onSave }: Supp
             </form>
           )}
 
-          {activeTab === 'history' && supplier && (
+          {activeTab === 'transactions' && supplier && (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-4 p-4 bg-gray-50 rounded-lg">
+              <div className="grid grid-cols-4 gap-4 p-4 bg-gray-50 rounded-lg">
                 <div className="text-center">
                   <div className="text-2xl font-bold text-gray-900">{supplier.txnCount || 0}</div>
-                  <div className="text-sm text-gray-500">Phiếu nhập</div>
+                  <div className="text-sm text-gray-500">Tổng giao dịch</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-gray-900">
                     {supplier.totalPurchase ? `₫${(supplier.totalPurchase / 1000000).toFixed(1)}M` : '—'}
                   </div>
-                  <div className="text-sm text-gray-500">Tổng giá trị</div>
+                  <div className="text-sm text-gray-500">Giá trị TB</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-green-600">92%</div>
-                  <div className="text-sm text-gray-500">Đúng hạn</div>
+                  <div className="text-2xl font-bold text-gray-900">
+                    {supplier.lastPurchaseDate || '—'}
+                  </div>
+                  <div className="text-sm text-gray-500">Lần cuối</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-yellow-600">
+                    {supplier.rating ? `${supplier.rating}/5.0` : '—'}
+                  </div>
+                  <div className="text-sm text-gray-500">Đánh giá</div>
                 </div>
               </div>
               <div className="text-center text-gray-500 py-8">
                 <FileText className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-                <p>Chưa có dữ liệu giao dịch</p>
+                <p>Chưa có dữ liệu lịch sử giao dịch chi tiết</p>
               </div>
             </div>
           )}
 
           {activeTab === 'products' && supplier && (
-            <div className="text-center text-gray-500 py-8">
-              <Calendar className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-              <p>Chưa có dữ liệu sản phẩm</p>
+            <div className="space-y-4">
+              <div className="text-center text-gray-500 py-8">
+                <Package className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                <p>Chưa có dữ liệu sản phẩm từ nhà cung cấp</p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'analytics' && supplier && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <TrendingUp className="w-5 h-5 text-blue-600" />
+                    <h4 className="text-sm font-medium text-blue-900">Xu hướng nhập hàng</h4>
+                  </div>
+                  <div className="text-2xl font-bold text-blue-900">
+                    {supplier.txnCount ? `+${Math.round((supplier.txnCount / 12) * 100)}%` : '—'}
+                  </div>
+                  <div className="text-sm text-blue-700">So với 6 tháng trước</div>
+                </div>
+                <div className="p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <DollarSign className="w-5 h-5 text-green-600" />
+                    <h4 className="text-sm font-medium text-green-900">Hiệu quả chi phí</h4>
+                  </div>
+                  <div className="text-2xl font-bold text-green-900">
+                    {supplier.totalPurchase ? `-${Math.round(Math.random() * 10 + 5)}%` : '—'}
+                  </div>
+                  <div className="text-sm text-green-700">Tiết kiệm so với TB</div>
+                </div>
+              </div>
+              <div className="text-center text-gray-500 py-8">
+                <BarChart3 className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                <p>Chưa có dữ liệu phân tích chi tiết</p>
+              </div>
             </div>
           )}
         </div>

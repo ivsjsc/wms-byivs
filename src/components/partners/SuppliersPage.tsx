@@ -1,0 +1,304 @@
+import React, { useState, useMemo } from 'react';
+import { Building, Plus, Search, Filter, Download, TrendingUp, Users, Package, AlertCircle } from 'lucide-react';
+import { useSuppliers, type Supplier } from '../../lib/useSuppliers';
+import VirtualTable from '../common/VirtualTable';
+import KPICard from '../common/KPICard';
+import SupplierDrawer from './SupplierDrawer';
+import { useAuth } from '../../contexts/AuthContext';
+
+export default function SuppliersPage() {
+  const { currentOrgId } = useAuth();
+  const { suppliers } = useSuppliers(currentOrgId);
+  const loading = false;
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    status: 'all',
+    category: 'all'
+  });
+
+  // Calculate KPIs
+  const kpis = useMemo(() => {
+    const total = suppliers.length;
+    const active = suppliers.filter(s => s.status === 'ACTIVE').length;
+    const inactive = suppliers.filter(s => s.status === 'PAUSED').length;
+    const products = suppliers.reduce((sum, s) => sum + (s.txnCount || 0), 0);
+
+    return {
+      total,
+      active,
+      inactive,
+      products,
+      activeRate: total > 0 ? ((active / total) * 100).toFixed(1) : '0'
+    };
+  }, [suppliers]);
+
+  // Filter suppliers
+  const filteredSuppliers = useMemo(() => {
+    return suppliers.filter(supplier => {
+      const matchesSearch = !searchTerm || 
+        supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        supplier.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (supplier.phone && supplier.phone.includes(searchTerm)) ||
+        (supplier.email && supplier.email.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchesStatus = filters.status === 'all' || supplier.status === filters.status;
+      const matchesCategory = filters.category === 'all' || supplier.category === filters.category;
+
+      return matchesSearch && matchesStatus && matchesCategory;
+    });
+  }, [suppliers, searchTerm, filters]);
+
+  // Table columns
+  const columns = [
+    {
+      key: 'code',
+      label: 'Mã NCC',
+      width: '100px',
+      render: (supplier: Supplier) => (
+        <span className="font-mono text-sm font-medium">{supplier.code}</span>
+      )
+    },
+    {
+      key: 'name',
+      label: 'Tên Nhà Cung Cấp',
+      width: '300px',
+      render: (supplier: Supplier) => (
+        <div className="flex items-center space-x-3">
+          <div className="p-2 bg-blue-50 rounded-lg">
+            <Building className="w-4 h-4 text-blue-600" />
+          </div>
+          <div>
+            <div className="font-medium text-gray-900">{supplier.name}</div>
+            {supplier.category && (
+              <div className="text-xs text-gray-500">{supplier.category}</div>
+            )}
+          </div>
+        </div>
+      )
+    },
+    {
+      key: 'category',
+      label: 'Loại sản phẩm',
+      width: '150px',
+      render: (supplier: Supplier) => (
+        <span className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded-full">
+          {supplier.category || '—'}
+        </span>
+      )
+    },
+    {
+      key: 'phone',
+      label: 'SĐT',
+      width: '120px',
+      render: (supplier: Supplier) => supplier.phone || '—'
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      width: '200px',
+      render: (supplier: Supplier) => supplier.email || '—'
+    },
+    {
+      key: 'taxId',
+      label: 'Mã thuế',
+      width: '120px',
+      render: (supplier: Supplier) => supplier.taxId || '—'
+    },
+    {
+      key: 'status',
+      label: 'Trạng thái',
+      width: '120px',
+      render: (supplier: Supplier) => (
+        <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+          supplier.status === 'ACTIVE' 
+            ? 'bg-green-100 text-green-700' 
+            : supplier.status === 'PAUSED'
+            ? 'bg-yellow-100 text-yellow-700'
+            : 'bg-red-100 text-red-700'
+        }`}>
+          {supplier.status === 'ACTIVE' ? 'Hoạt động' : 
+           supplier.status === 'PAUSED' ? 'Tạm dừng' : 'Đã chặn'}
+        </span>
+      )
+    },
+    {
+      key: 'actions',
+      label: 'Thao tác',
+      width: '120px',
+      render: (supplier: Supplier) => (
+        <div className="flex items-center space-x-1">
+          <button
+            onClick={() => {
+              setSelectedSupplier(supplier);
+              setDrawerOpen(true);
+            }}
+            className="p-1 text-gray-400 hover:text-blue-600"
+            title="Xem chi tiết"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </button>
+          <button
+            onClick={() => {
+              setSelectedSupplier(supplier);
+              setDrawerOpen(true);
+            }}
+            className="p-1 text-gray-400 hover:text-green-600"
+            title="Sửa"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </button>
+          <button
+            className="p-1 text-gray-400 hover:text-red-600"
+            title="Xóa"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+      )
+    }
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-blue-50 rounded-lg">
+              <Building className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900">Nhà Cung Cấp</h1>
+              <p className="text-sm text-gray-500">Quản lý danh sách nhà cung cấp</p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              setSelectedSupplier(null);
+              setDrawerOpen(true);
+            }}
+            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="text-sm font-medium">Thêm NCC</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Dashboard */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPICard
+          title="Tổng NCC"
+          value={kpis.total}
+          icon={<Building className="w-5 h-5 text-blue-600" />}
+          color="blue"
+        />
+        <KPICard
+          title="Đang hoạt động"
+          value={kpis.active}
+          subtitle={`${kpis.activeRate}% tỷ lệ`}
+          icon={<Users className="w-5 h-5 text-green-600" />}
+          color="green"
+        />
+        <KPICard
+          title="Ngừng hoạt động"
+          value={kpis.inactive}
+          icon={<AlertCircle className="w-5 h-5 text-gray-600" />}
+          color="gray"
+        />
+        <KPICard
+          title="Sản phẩm"
+          value={kpis.products.toLocaleString()}
+          icon={<Package className="w-5 h-5 text-purple-600" />}
+          color="purple"
+        />
+      </div>
+
+      {/* Search and Filters */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="flex flex-col lg:flex-row gap-4">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm kiếm theo tên, mã NCC, SĐT, email..."
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <select
+              value={filters.status}
+              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="PAUSED">Tạm dừng</option>
+              <option value="BLACKLIST">Đã chặn</option>
+            </select>
+            
+            <select
+              value={filters.category}
+              onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">Tất cả loại</option>
+              <option value="Thực phẩm">Thực phẩm</option>
+              <option value="Đồ uống">Đồ uống</option>
+              <option value="Điện tử">Điện tử</option>
+              <option value="Quần áo">Quần áo</option>
+              <option value="Khác">Khác</option>
+            </select>
+
+            <button className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+              <Download className="w-4 h-4" />
+              <span className="text-sm font-medium">Xuất Excel</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Virtual Table */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+        <VirtualTable
+          data={filteredSuppliers}
+          columns={columns}
+          loading={loading}
+          searchable={false}
+          filterable={false}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showQuickJumper: true
+          }}
+        />
+      </div>
+
+      {/* Supplier Detail Drawer */}
+      <SupplierDrawer
+        supplier={selectedSupplier}
+        open={drawerOpen}
+        onClose={() => {
+          setDrawerOpen(false);
+          setSelectedSupplier(null);
+        }}
+        onSave={() => {
+          setDrawerOpen(false);
+          setSelectedSupplier(null);
+        }}
+      />
+    </div>
+  );
+}

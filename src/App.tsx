@@ -34,6 +34,11 @@ const ERPIntegration = lazy(() => import('./pages/ERPIntegration'));
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner'));
 const InventoryAnalytics = lazy(() => import('./pages/InventoryAnalytics'));
 
+// Partner Management Pages
+const SuppliersPage = lazy(() => import('./components/partners/SuppliersPage'));
+const CustomersPage = lazy(() => import('./components/partners/CustomersPage'));
+const CarriersPage = lazy(() => import('./components/partners/CarriersPage'));
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center p-12">
@@ -119,6 +124,11 @@ export default function App() {
               <Route path="erp-integration" element={<ERPIntegration />} />
               <Route path="workflow-designer" element={<WorkflowDesigner />} />
               <Route path="inventory-analytics" element={<InventoryAnalytics />} />
+
+              {/* Partner Management Routes */}
+              <Route path="admin/suppliers" element={<SuppliersPage />} />
+              <Route path="admin/customers" element={<CustomersPage />} />
+              <Route path="admin/carriers" element={<CarriersPage />} />
 
               {/* Legacy redirects */}
               <Route path="inventory" element={<Navigate to="/ton-kho" replace />} />

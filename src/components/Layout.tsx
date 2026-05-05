@@ -24,6 +24,9 @@ import {
   Moon,
   HelpCircle,
   Keyboard,
+  Users,
+  User,
+  Building,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -37,7 +40,7 @@ import NotificationBell from './Notifications/NotificationBell';
 import NotificationSettings from './Notifications/NotificationSettings';
 import type { TranslationKey } from '../lib/i18n';
 
-const navItems: { key: TranslationKey; path: string; icon: any }[] = [
+const navItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
   { key: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard },
   { key: 'nav.products', path: '/hang-hoa', icon: Package },
   { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
@@ -48,6 +51,16 @@ const navItems: { key: TranslationKey; path: string; icon: any }[] = [
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
+  { 
+    key: 'nav.partners', 
+    path: '/admin/suppliers', 
+    icon: Users,
+    subItems: [
+      { key: 'nav.suppliers', path: '/admin/suppliers', icon: Building },
+      { key: 'nav.customers', path: '/admin/customers', icon: User },
+      { key: 'nav.carriers', path: '/admin/carriers', icon: Truck },
+    ]
+  },
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
   { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];
@@ -90,21 +103,42 @@ export default function Layout() {
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {navItems.map(({ key, path, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
-                  isActive
-                    ? 'bg-primary/10 text-primary font-semibold'
-                    : 'text-foreground/80 hover:bg-muted'
-                }`
-              }
-            >
-              <Icon className="h-4 w-4" />
-              <span>{t(key)}</span>
-            </NavLink>
+          {navItems.map(({ key, path, icon: Icon, subItems }) => (
+            <div key={path}>
+              <NavLink
+                to={path}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
+                    isActive
+                      ? 'bg-primary/10 text-primary font-semibold'
+                      : 'text-foreground/80 hover:bg-muted'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4" />
+                <span>{t(key)}</span>
+              </NavLink>
+              {subItems && (
+                <div className="ml-6 mt-1 space-y-1">
+                  {subItems.map(({ key: subKey, path: subPath, icon: SubIcon }) => (
+                    <NavLink
+                      key={subPath}
+                      to={subPath}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors ${
+                          isActive
+                            ? 'bg-primary/10 text-primary font-medium'
+                            : 'text-foreground/60 hover:bg-muted'
+                        }`
+                      }
+                    >
+                      <SubIcon className="h-3.5 w-3.5" />
+                      <span>{t(subKey)}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </nav>
         <div className="p-3 border-t border-sidebar-border space-y-2">
@@ -148,20 +182,40 @@ export default function Layout() {
               <button onClick={() => setDrawerOpen(false)} className="text-muted-foreground"><X className="h-5 w-5" /></button>
             </div>
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {navItems.map(({ key, path, icon: Icon }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  onClick={() => setDrawerOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-3 rounded-md text-sm ${
-                      isActive ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80'
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{t(key)}</span>
-                </NavLink>
+              {navItems.map(({ key, path, icon: Icon, subItems }) => (
+                <div key={path}>
+                  <NavLink
+                    to={path}
+                    onClick={() => setDrawerOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3 py-3 rounded-md text-sm ${
+                        isActive ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{t(key)}</span>
+                  </NavLink>
+                  {subItems && (
+                    <div className="ml-6 mt-1 space-y-1">
+                      {subItems.map(({ key: subKey, path: subPath, icon: SubIcon }) => (
+                        <NavLink
+                          key={subPath}
+                          to={subPath}
+                          onClick={() => setDrawerOpen(false)}
+                          className={({ isActive }) =>
+                            `flex items-center gap-2 px-3 py-2 rounded-md text-xs ${
+                              isActive ? 'bg-primary/10 text-primary font-medium' : 'text-foreground/60'
+                            }`
+                          }
+                        >
+                          <SubIcon className="h-3.5 w-3.5" />
+                          <span>{t(subKey)}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
             </nav>
           </aside>
