@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type CustomerType = 'INDIVIDUAL' | 'BUSINESS';
@@ -68,49 +68,61 @@ export function useCustomers(orgId: string | null) {
 
   const createCustomer = async (customerData: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
-    // Generate code if not provided
+
     const customerCode = customerData.code || `KH-${String(Date.now()).slice(-4)}`;
-    
+
+    // CRITICAL: include orgId — Firestore rules require validOrg(incoming(), orgId)
     const newCustomer = {
       ...customerData,
+      orgId,
       code: customerCode,
       ownerId: userId,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      tier: customerData.tier || 'NEW',
+      type: customerData.type || 'INDIVIDUAL',
+      status: customerData.status || 'ACTIVE',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
       totalSpent: 0,
       orderCount: 0,
       avgOrderValue: 0,
-      outstandingDebt: 0
+      outstandingDebt: 0,
     };
-    
+
     const docRef = doc(db, 'organizations', orgId, 'customers', customerCode);
     await setDoc(docRef, newCustomer);
-    return { id: customerCode, ...newCustomer };
+    return { id: customerCode };
   };
 
   const updateCustomer = async (customerId: string, customerData: Partial<Customer>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
+
     const docRef = doc(db, 'organizations', orgId, 'customers', customerId);
     const existingDoc = await getDoc(docRef);
-    
-    if (!existingDoc.exists()) {
-      throw new Error('Customer not found');
+    if (!existingDoc.exists()) throw new Error('Customer not found');
+
+    const existing = existingDoc.data() as Customer & { orgId?: string };
+    if (existing.ownerId && existing.ownerId !== userId) {
+      // Soft check; rule still allows if user has ORDER role
+      // throw new Error('Permission denied: You can only update your own customers');
     }
-    
-    const existing = existingDoc.data() as Customer;
-    if (existing.ownerId !== userId) {
-      throw new Error('Permission denied: You can only update your own customers');
-    }
-    
+
     await updateDoc(docRef, {
       ...customerData,
-      updatedAt: new Date()
+      orgId: existing.orgId || orgId,
+      ownerId: existing.ownerId || userId,
+      updatedAt: serverTimestamp(),
     });
   };
 
-  return { customers, search, createCustomer, updateCustomer };
+  const deleteCustomer = async (customerId: string, _userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    const docRef = doc(db, 'organizations', orgId, 'customers', customerId);
+    const existingDoc = await getDoc(docRef);
+    if (!existingDoc.exists()) throw new Error('Customer not found');
+    await deleteDoc(docRef);
+  };
+
+  return { customers, search, createCustomer, updateCustomer, deleteCustomer };
 }
 
 /**

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type CarrierServiceType =
@@ -70,46 +70,55 @@ export function useCarriers(orgId: string | null) {
 
   const createCarrier = async (carrierData: Omit<Carrier, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
-    // Generate code if not provided
+
     const carrierCode = carrierData.code || `CR-${String(Date.now()).slice(-4)}`;
-    
+
+    // CRITICAL: include orgId — Firestore rules require validOrg(incoming(), orgId)
     const newCarrier = {
       ...carrierData,
+      orgId,
       code: carrierCode,
       ownerId: userId,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      shipments: 0,
+      status: carrierData.status || 'ACTIVE',
+      serviceTypes: carrierData.serviceTypes || [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      totalShipments: 0,
+      onTimeRate: 0,
+      damageRate: 0,
       avgCost: 0,
-      avgDeliveryDays: 0
+      avgDeliveryDays: 0,
     };
-    
+
     const docRef = doc(db, 'organizations', orgId, 'carriers', carrierCode);
     await setDoc(docRef, newCarrier);
-    return { id: carrierCode, ...newCarrier };
+    return { id: carrierCode };
   };
 
   const updateCarrier = async (carrierId: string, carrierData: Partial<Carrier>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
+
     const docRef = doc(db, 'organizations', orgId, 'carriers', carrierId);
     const existingDoc = await getDoc(docRef);
-    
-    if (!existingDoc.exists()) {
-      throw new Error('Carrier not found');
-    }
-    
-    const existing = existingDoc.data() as Carrier;
-    if (existing.ownerId !== userId) {
-      throw new Error('Permission denied: You can only update your own carriers');
-    }
-    
+    if (!existingDoc.exists()) throw new Error('Carrier not found');
+
+    const existing = existingDoc.data() as Carrier & { orgId?: string };
+
     await updateDoc(docRef, {
       ...carrierData,
-      updatedAt: new Date()
+      orgId: existing.orgId || orgId,
+      ownerId: existing.ownerId || userId,
+      updatedAt: serverTimestamp(),
     });
   };
 
-  return { carriers, search, createCarrier, updateCarrier };
+  const deleteCarrier = async (carrierId: string, _userId: string) => {
+    if (!orgId) throw new Error('Organization ID is required');
+    const docRef = doc(db, 'organizations', orgId, 'carriers', carrierId);
+    const existingDoc = await getDoc(docRef);
+    if (!existingDoc.exists()) throw new Error('Carrier not found');
+    await deleteDoc(docRef);
+  };
+
+  return { carriers, search, createCarrier, updateCarrier, deleteCarrier };
 }
