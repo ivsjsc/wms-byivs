@@ -24,6 +24,11 @@ service cloud.firestore {
     function userPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
     }
+    function subAccountPath(orgId) {
+      // For sub-account users, we need to find their username first
+      // This is a helper that will be used with exists/get after determining account type
+      return null; // Will be constructed dynamically
+    }
     function orgPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId);
     }
@@ -36,7 +41,15 @@ service cloud.firestore {
         && 'role' in request.auth.token;
     }
 
+    // Check if user is a sub-account member by searching subAccounts collection
+    function subAccountRole(orgId) {
+      // For sub-account users, role comes from token or subAccounts collection
+      // Since we can't query by uid in rules, we rely on token for sub-accounts
+      return null;
+    }
+
     function memberRole(orgId) {
+<<<<<<< HEAD
       // 1. Token claims (miễn phí, không tốn read)
       return hasTokenRole(orgId) ? request.auth.token.role
         // 2. User doc (1 read nếu exists, tránh gọi get() nếu không tồn tại)
@@ -44,6 +57,22 @@ service cloud.firestore {
         // 3. Owner fallback (1 read - chỉ khi cả 2 trên đều miss)
         : (exists(orgPath(orgId)) && get(orgPath(orgId)).data.ownerUid == uid()) ? 'owner'
         : null;
+=======
+      // Priority 1: Token claims (for sub-account users with custom tokens)
+      if (tokenRole(orgId) != null) {
+        return tokenRole(orgId);
+      }
+      // Priority 2: Check users collection (for owner/main accounts)
+      if (exists(userPath(orgId))) {
+        return get(userPath(orgId)).data.role;
+      }
+      // Priority 3: Check if owner by uid
+      if (isOwnerByUid(orgId)) {
+        return 'owner';
+      }
+      // No role found
+      return null;
+>>>>>>> fd7e3298ed92e5ae4a2a23824e682b9ab5b041df
     }
 
     function isMember(orgId) {
@@ -110,6 +139,20 @@ service cloud.firestore {
         allow list: if isAdmin(orgId) || isOwner(orgId);
       }
 
+      // ── userProfiles ──
+      match /userProfiles/{userId} {
+        allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId) || isOwner(orgId));
+        allow create: if (isAdmin(orgId) || isOwner(orgId)) && validOrg(incoming(), orgId);
+        allow update: if (isAdmin(orgId) || isOwner(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId) || isOwner(orgId);
+      }
+      
+      // ── userProfiles list access for admins ──
+      match /userProfiles {
+        allow list: if isAdmin(orgId) || isOwner(orgId);
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+      }
+
       // ── subAccounts ──
       match /subAccounts/{username} {
         allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
@@ -142,19 +185,6 @@ service cloud.firestore {
         allow read, update: if isMember(orgId) && request.auth.uid == userId;
         allow create: if isMember(orgId) && request.auth.uid == userId;
         allow delete: if isMember(orgId) && request.auth.uid == userId;
-      }
-
-      // ── User Profiles (Enhanced) ──
-      match /userProfiles/{userId} {
-        allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId));
-        allow create: if (isAdmin(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
-        allow update: if (isAdmin(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
-        allow delete: if isAdmin(orgId);
-      }
-      
-      // ── userProfiles list access for admins ──
-      match /userProfiles {
-        allow list: if isAdmin(orgId) || isOwner(orgId);
       }
 
       // ── Audit Logs (Enhanced) ──
