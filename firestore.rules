@@ -110,7 +110,7 @@ service cloud.firestore {
       
       // ── users list access for admins ──
       match /users {
-        allow list: if isAdmin(orgId);
+        allow list: if isAdmin(orgId) || isOwner(orgId);
       }
 
       // ── subAccounts ──
@@ -201,7 +201,7 @@ service cloud.firestore {
         // Allow status and note updates for stock management roles
         allow update: if isMember(orgId)
           && existing().status!= 'LOCKED'
-          && memberRole(orgId) in [...ROLES().STOCK, ...ROLES().TRANSFER]
+          && (memberRole(orgId) in ROLES().STOCK || memberRole(orgId) in ROLES().TRANSFER)
           && validOrg(incoming(), orgId) && unchangedOrg()
           && incoming().diff(existing()).changedKeys().hasOnly(['status','note','updatedAt']);
         allow delete: if false;
