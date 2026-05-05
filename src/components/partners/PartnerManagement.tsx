@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
-import { cn } from '@/lib/utils';
+import React, { useState, useMemo, useEffect } from 'react';
+
+// Simple utility function for className merging
+const cn = (...classes: (string | undefined | null | false)[]) => {
+  return classes.filter(Boolean).join(' ');
+};
+
 import { 
   Users, 
   Building, 
   User, 
+  Truck,
   Link2, 
   History, 
   Search,
@@ -21,13 +27,27 @@ import {
   Edit,
   Trash2,
   FileText,
-  Calendar
+  Calendar,
+  BarChart3,
+  Package,
+  DollarSign,
+  Clock,
+  Tag,
+  ChevronDown,
+  Download,
+  Upload
 } from 'lucide-react';
+
+// Import Firebase hooks for real data
+import { useAuth } from '../../contexts/AuthContext';
+import { useSuppliers, type Supplier } from '../../lib/useSuppliers';
+import { useCustomers, type Customer } from '../../lib/useCustomers';
+import { useCarriers, type Carrier } from '../../lib/useCarriers';
 
 interface Partner {
   id: string;
   name: string;
-  type: 'supplier' | 'customer';
+  type: 'supplier' | 'customer' | 'carrier';
   email: string;
   phone: string;
   address: string;
@@ -37,6 +57,18 @@ interface Partner {
   lastTransaction: string;
   rating?: number;
   autoLink: boolean;
+  // Enhanced fields for centralized management
+  category?: string;
+  contactPerson?: string;
+  totalValue?: number;
+  avgTransactionValue?: number;
+  paymentTerms?: string;
+  creditLimit?: number;
+  outstandingBalance?: number;
+  tags?: string[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface Transaction {
@@ -52,37 +84,137 @@ interface Transaction {
 }
 
 export default function PartnerManagement() {
-  const [partners] = useState<Partner[]>([
-    {
-      id: '1',
-      name: 'Công ty TNHH ABC Supply',
-      type: 'supplier',
-      email: 'contact@abc.com',
-      phone: '0901234567',
-      address: '123 Nguyễn Huệ, Q.1, TP.HCM',
-      code: 'NCC001',
-      status: 'active',
-      totalTransactions: 45,
-      lastTransaction: '2024-01-15',
-      rating: 4.5,
-      autoLink: true
-    },
-    {
-      id: '2',
-      name: 'Siêu thị XYZ',
-      type: 'customer',
-      email: 'orders@xyz.com',
-      phone: '0912345678',
-      address: '456 Lê Lợi, Q.5, TP.HCM',
-      code: 'KH001',
-      status: 'active',
-      totalTransactions: 128,
-      lastTransaction: '2024-01-18',
-      rating: 4.8,
-      autoLink: true
-    }
-  ]);
+  const { currentOrgId, user } = useAuth();
+  const { suppliers } = useSuppliers(currentOrgId);
+  const { customers } = useCustomers(currentOrgId);
+  const { carriers } = useCarriers(currentOrgId);
 
+  // Transform all partner data into unified format
+  const partners = useMemo(() => {
+    const allPartners: Partner[] = [];
+
+    // Add suppliers
+    suppliers.forEach(supplier => {
+      allPartners.push({
+        id: supplier.id,
+        name: supplier.name,
+        type: 'supplier' as const,
+        email: supplier.email || '',
+        phone: supplier.phone || '',
+        address: supplier.address || '',
+        code: supplier.code,
+        status: supplier.status?.toLowerCase() as 'active' | 'inactive' | 'pending',
+        totalTransactions: supplier.txnCount || 0,
+        lastTransaction: supplier.updatedAt || '',
+        rating: supplier.rating || 0,
+        autoLink: true,
+        category: supplier.category,
+        contactPerson: supplier.contactPerson,
+        totalValue: supplier.totalPurchase || 0,
+        avgTransactionValue: supplier.txnCount > 0 ? (supplier.totalPurchase || 0) / supplier.txnCount : 0,
+        paymentTerms: supplier.paymentTerms,
+        creditLimit: supplier.creditLimit,
+        outstandingBalance: 0, // Calculate from transactions
+        tags: supplier.category ? [supplier.category] : [],
+        notes: supplier.notes,
+        createdAt: supplier.createdAt || '',
+        updatedAt: supplier.updatedAt || ''
+      });
+    });
+
+    // Add customers
+    customers.forEach(customer => {
+      allPartners.push({
+        id: customer.id,
+        name: customer.name,
+        type: 'customer' as const,
+        email: customer.email || '',
+        phone: customer.phone || '',
+        address: customer.address || '',
+        code: customer.code,
+        status: customer.status?.toLowerCase() as 'active' | 'inactive' | 'pending',
+        totalTransactions: customer.orderCount || 0,
+        lastTransaction: customer.updatedAt || '',
+        rating: customer.rating || 0,
+        autoLink: true,
+        category: customer.category,
+        contactPerson: customer.contactPerson,
+        totalValue: customer.totalSpent || 0,
+        avgTransactionValue: customer.avgOrderValue || 0,
+        paymentTerms: customer.paymentTerms,
+        creditLimit: customer.creditLimit,
+        outstandingBalance: customer.outstandingDebt || 0,
+        tags: customer.category ? [customer.category] : [],
+        notes: customer.notes,
+        createdAt: customer.createdAt || '',
+        updatedAt: customer.updatedAt || ''
+      });
+    });
+
+    // Add carriers
+    carriers.forEach(carrier => {
+      allPartners.push({
+        id: carrier.id,
+        name: carrier.name,
+        type: 'carrier' as const,
+        email: carrier.email || '',
+        phone: carrier.phone || '',
+        address: carrier.address || '',
+        code: carrier.code,
+        status: carrier.status?.toLowerCase() as 'active' | 'inactive' | 'pending',
+        totalTransactions: carrier.totalShipments || 0,
+        lastTransaction: carrier.updatedAt || '',
+        rating: 0, // Carriers don't have rating by default
+        autoLink: true,
+        category: carrier.serviceTypes?.join(', '),
+        contactPerson: carrier.contactPerson,
+        totalValue: carrier.avgCost ? carrier.avgCost * (carrier.totalShipments || 0) : 0,
+        avgTransactionValue: carrier.avgCost || 0,
+        paymentTerms: '',
+        creditLimit: 0,
+        outstandingBalance: 0,
+        tags: carrier.serviceTypes || [],
+        notes: carrier.notes,
+        createdAt: carrier.createdAt || '',
+        updatedAt: carrier.updatedAt || ''
+      });
+    });
+
+    return allPartners.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [suppliers, customers, carriers]);
+
+  // Enhanced state management
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedType, setSelectedType] = useState<'all' | 'supplier' | 'customer' | 'carrier'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'inactive' | 'pending'>('all');
+  const [showTransactions, setShowTransactions] = useState(false);
+  const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [sortBy, setSortBy] = useState<'name' | 'lastTransaction' | 'totalValue' | 'rating'>('lastTransaction');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+
+  // Mobile responsive state
+  const [isMobile, setIsMobile] = useState(false);
+  
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  // Auto-switch to card view on mobile
+  useEffect(() => {
+    if (isMobile && viewMode === 'table') {
+      setViewMode('cards');
+    }
+  }, [isMobile, viewMode]);
+
+  const [activeTab, setActiveTab] = useState<'suppliers' | 'customers' | 'transactions'>('suppliers');
   const [transactions] = useState<Transaction[]>([
     {
       id: '1',
@@ -108,16 +240,54 @@ export default function PartnerManagement() {
     }
   ]);
 
-  const [activeTab, setActiveTab] = useState<'suppliers' | 'customers' | 'transactions'>('suppliers');
-  const [searchTerm, setSearchTerm] = useState('');
+  // Enhanced filtering and sorting
+  const filteredPartners = useMemo(() => {
+    let filtered = partners.filter(partner => 
+      (selectedType === 'all' || partner.type === selectedType) &&
+      (selectedStatus === 'all' || partner.status === selectedStatus) &&
+      (selectedCategory === 'all' || partner.category === selectedCategory)
+    ).filter(partner =>
+      partner.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      partner.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (partner.email && partner.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (partner.contactPerson && partner.contactPerson.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
 
-  const filteredPartners = partners.filter(partner => 
-    (activeTab === 'suppliers' && partner.type === 'supplier') ||
-    (activeTab === 'customers' && partner.type === 'customer')
-  ).filter(partner =>
-    partner.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    partner.code.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+    // Apply sorting
+    filtered.sort((a, b) => {
+      let aValue: any, bValue: any;
+      
+      switch (sortBy) {
+        case 'name':
+          aValue = a.name.toLowerCase();
+          bValue = b.name.toLowerCase();
+          break;
+        case 'lastTransaction':
+          aValue = new Date(a.lastTransaction || 0);
+          bValue = new Date(b.lastTransaction || 0);
+          break;
+        case 'totalValue':
+          aValue = a.totalValue || 0;
+          bValue = b.totalValue || 0;
+          break;
+        case 'rating':
+          aValue = a.rating || 0;
+          bValue = b.rating || 0;
+          break;
+        default:
+          aValue = a.name.toLowerCase();
+          bValue = b.name.toLowerCase();
+      }
+      
+      if (sortOrder === 'asc') {
+        return aValue > bValue ? 1 : -1;
+      } else {
+        return aValue < bValue ? 1 : -1;
+      }
+    });
+
+    return filtered;
+  }, [partners, selectedType, selectedStatus, selectedCategory, searchTerm, sortBy, sortOrder]);
 
   const getStatusColor = (status: Partner['status'] | Transaction['status']) => {
     switch (status) {
