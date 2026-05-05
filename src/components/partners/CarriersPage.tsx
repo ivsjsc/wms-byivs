@@ -44,7 +44,7 @@ export default function CarriersPage() {
         (carrier.email && carrier.email.toLowerCase().includes(searchTerm.toLowerCase()));
 
       const matchesStatus = filters.status === 'all' || carrier.status === filters.status;
-      const matchesServiceType = filters.serviceType === 'all' || 
+      const matchesServiceType = filters.serviceType === 'all' ||
         (carrier.serviceTypes && carrier.serviceTypes.includes(filters.serviceType as any));
 
       return matchesSearch && matchesStatus && matchesServiceType;
@@ -72,8 +72,8 @@ export default function CarriersPage() {
           </div>
           <div>
             <div className="font-medium text-gray-900">{carrier.name}</div>
-            {carrier.serviceType && (
-              <div className="text-xs text-gray-500">{carrier.serviceType}</div>
+            {carrier.serviceTypes?.join(', ') && (
+              <div className="text-xs text-gray-500">{carrier.serviceTypes?.join(', ')}</div>
             )}
           </div>
         </div>

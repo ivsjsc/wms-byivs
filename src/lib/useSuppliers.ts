@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type SupplierStatus = 'ACTIVE' | 'PAUSED' | 'BLACKLIST';
@@ -75,66 +75,64 @@ export function useSuppliers(orgId: string | null) {
 
   const createSupplier = async (supplierData: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
+
     // Generate code if not provided
     const supplierCode = supplierData.code || `NCC-${String(Date.now()).slice(-4)}`;
-    
+
+    // CRITICAL: include orgId — Firestore rules require validOrg(incoming(), orgId)
     const newSupplier = {
       ...supplierData,
+      orgId,
       code: supplierCode,
       ownerId: userId,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      status: supplierData.status || 'ACTIVE',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
       totalPurchase: 0,
-      txnCount: 0
+      txnCount: 0,
     };
-    
-    console.log('Creating supplier with data:', { supplierCode, ownerId: userId, orgId });
-    
+
     const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierCode);
     await setDoc(docRef, newSupplier);
-    return { id: supplierCode, ...newSupplier };
+    return { id: supplierCode };
   };
 
   const updateSupplier = async (supplierId: string, supplierData: Partial<Supplier>, userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
+
     const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierId);
     const existingDoc = await getDoc(docRef);
-    
+
     if (!existingDoc.exists()) {
       throw new Error('Supplier not found');
     }
-    
-    const existing = existingDoc.data() as Supplier;
-    
-    // Allow update if user is owner or if no owner exists (for legacy data)
+
+    const existing = existingDoc.data() as Supplier & { orgId?: string };
+
+    // Allow update if user is owner or if no owner exists (legacy data)
     if (existing.ownerId && existing.ownerId !== userId) {
       throw new Error('Permission denied: You can only update your own suppliers');
     }
-    
+
+    // CRITICAL: keep orgId in payload — rules require validOrg(incoming(), orgId)
+    // updateDoc merges, but Firestore rules evaluate request.resource.data
+    // which is the merged result, so orgId from existing doc is fine.
+    // However if existing doc was created without orgId (legacy), we must add it.
     await updateDoc(docRef, {
       ...supplierData,
-      ownerId: existing.ownerId || userId, // Set owner if not exists
-      updatedAt: new Date()
+      orgId: existing.orgId || orgId, // ensure orgId field present
+      ownerId: existing.ownerId || userId,
+      updatedAt: serverTimestamp(),
     });
   };
 
-  const deleteSupplier = async (supplierId: string, userId: string) => {
+  const deleteSupplier = async (supplierId: string, _userId: string) => {
     if (!orgId) throw new Error('Organization ID is required');
-    
+    // Note: Firestore rule already enforces isAdmin(orgId) for delete.
+    // No need for client-side ownerId check (rule wins anyway).
     const docRef = doc(db, 'organizations', orgId, 'suppliers', supplierId);
     const existingDoc = await getDoc(docRef);
-    
-    if (!existingDoc.exists()) {
-      throw new Error('Supplier not found');
-    }
-    
-    const existing = existingDoc.data() as Supplier;
-    if (existing.ownerId !== userId) {
-      throw new Error('Permission denied: You can only delete your own suppliers');
-    }
-    
+    if (!existingDoc.exists()) throw new Error('Supplier not found');
     await deleteDoc(docRef);
   };
 
