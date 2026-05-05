@@ -86,15 +86,6 @@ export default function PWAInstall() {
     if (dismissed === 'true') {
       setShowInstall(false);
     }
-    
-    // Debug log
-    console.log('PWA Debug:', {
-      deferredPrompt: !!deferredPrompt,
-      showInstall,
-      isInstalled,
-      isStandalone,
-      dismissed
-    });
   }, [showInstall, deferredPrompt, isInstalled, isStandalone]);
 
   // Don't show if already installed or in standalone mode
