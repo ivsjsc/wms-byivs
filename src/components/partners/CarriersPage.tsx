@@ -200,15 +200,15 @@ export default function CarriersPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+      <div className="bg-card border border-border rounded-lg p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-purple-50 rounded-lg">
               <Truck className="w-5 h-5 text-purple-600" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">Đơn Vị Vận Chuyển</h1>
-              <p className="text-sm text-gray-500">Quản lý đơn vị vận chuyển</p>
+              <h1 className="text-xl font-semibold">Đơn Vị Vận Chuyển</h1>
+              <p className="text-sm text-muted-foreground">Quản lý đơn vị vận chuyển</p>
             </div>
           </div>
           <button
@@ -254,7 +254,7 @@ export default function CarriersPage() {
       </div>
 
       {/* Search and Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <div className="bg-card border border-border rounded-lg p-4">
         <div className="flex flex-col lg:flex-row gap-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
@@ -263,7 +263,7 @@ export default function CarriersPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Tìm kiếm theo tên, mã DV, SĐT, email..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              className="w-full pl-10 pr-4 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             />
           </div>
           
@@ -271,7 +271,7 @@ export default function CarriersPage() {
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
               <option value="all">Tất cả trạng thái</option>
               <option value="ACTIVE">Hoạt động</option>
@@ -282,7 +282,7 @@ export default function CarriersPage() {
             <select
               value={filters.serviceType}
               onChange={(e) => setFilters({ ...filters, serviceType: e.target.value })}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
               <option value="all">Tất cả DV</option>
               <option value="DOMESTIC">Nội địa</option>
@@ -302,7 +302,7 @@ export default function CarriersPage() {
       </div>
 
       {/* Virtual Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+      <div className="bg-card border border-border rounded-lg">
         <VirtualTable
           data={filteredCarriers}
           columns={columns}
