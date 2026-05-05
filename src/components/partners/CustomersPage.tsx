@@ -169,7 +169,7 @@ export default function CustomersPage() {
               setSelectedCustomer(customer);
               setDrawerOpen(true);
             }}
-            className="p-1 text-muted-foreground hover:text-green-600"
+            className="p-1 text-gray-400 hover:text-green-600"
             title="Sửa"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -195,8 +195,8 @@ export default function CustomersPage() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <User className="w-5 h-5 text-primary" />
+            <div className="p-2 bg-green-50 rounded-lg">
+              <User className="w-5 h-5 text-green-600" />
             </div>
             <div>
               <h1 className="text-xl font-semibold text-gray-900">Khách Hàng</h1>
@@ -208,7 +208,7 @@ export default function CustomersPage() {
               setSelectedCustomer(null);
               setDrawerOpen(true);
             }}
-            className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+            className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span className="text-sm font-medium">Thêm KH</span>
