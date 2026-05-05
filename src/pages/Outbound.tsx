@@ -15,6 +15,7 @@ import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport'
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
+import OutboundRow from '../components/OutboundRow';
 import CustomerAutocomplete from '../components/partners/CustomerAutocomplete';
 import CarrierAutocomplete from '../components/partners/CarrierAutocomplete';
 
@@ -29,7 +30,7 @@ function getReasonRules(reason: string) {
   return OUTBOUND_REASONS.find((r) => r.value === reason) ?? OUTBOUND_REASONS[0];
 }
 
-interface Item { sku: string; name: string; qty: number; price: number; serial?: string; }
+interface Item { sku: string; name: string; qty: number; price: number; unit?: string; note?: string; }
 
 const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
 
@@ -652,7 +653,7 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
   inventoryQty: (sku: string, wh: string) => number;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const add = () => setItems((arr) => [...arr, { sku: '', name: '', qty: 1, price: 0 }]);
+  const add = () => setItems((arr) => [...arr, { sku: '', name: '', qty: 1, price: 0, unit: '', note: '' }]);
   const update = (i: number, p: Partial<Item>) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...p } : it)));
   const remove = (i: number) => setItems((arr) => arr.filter((_, idx) => idx !== i));
 
@@ -663,7 +664,14 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
       const rows = await readFileAsCSV(file);
       const imported: Item[] = rows.map((row) => {
         const m = normalizeHeaders(row, ITEM_ALIASES);
-        return { sku: m.sku ?? '', name: m.name ?? '', qty: Number(m.qty) || 1, price: Number(m.cost) || 0 };
+        return { 
+          sku: m.sku ?? '', 
+          name: m.name ?? '', 
+          qty: Number(m.qty) || 1, 
+          price: Number(m.cost) || 0,
+          unit: m.unit ?? '',
+          note: m.note ?? ''
+        };
       }).filter((it) => it.sku);
       setItems((prev) => [...prev, ...imported]);
     } catch { alert('Không đọc được file CSV.'); }
@@ -706,38 +714,19 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
             )}
             {items.map((it, i) => {
               const stock = warehouse && it.sku ? inventoryQty(it.sku, warehouse) : 0;
-              const insufficient = warehouse && it.sku && it.qty > stock;
               return (
-                <tr key={i} className="border-b border-border">
-                  <td className="py-1 pr-2 align-top">
-                    <SkuAutocomplete
-                      value={it.sku}
-                      onChange={(v) => update(i, { sku: v })}
-                      onSelect={(p) => update(i, {
-                        sku: p.sku,
-                        name: p.name || it.name,
-                        price: p.price ?? it.price,
-                      })}
-                      search={search}
-                      lookup={lookup}
-                      placeholder="SKU / Tên / Barcode…"
-                      warehouseFilter={warehouse || undefined}
-                      inventoryQty={inventoryQty}
-                    />
-                  </td>
-                  <td className="py-1 pr-2 align-top"><input className="cell" value={it.name} onChange={(e) => update(i, { name: e.target.value })} /></td>
-                  <td className="py-1 pr-2 align-top"><input type="number" min={1} className={`cell text-right tabular ${insufficient ? 'border-danger' : ''}`} value={it.qty} onChange={(e) => update(i, { qty: Number(e.target.value) })} /></td>
-                  <td className="py-1 pr-2 text-right tabular align-top pt-2">
-                    {warehouse && it.sku ? (
-                      <span className={`text-xs ${stock === 0 ? 'text-danger' : insufficient ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
-                        {formatNumberVN(stock)}
-                      </span>
-                    ) : <span className="text-muted-foreground text-xs">—</span>}
-                  </td>
-                  <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.price} onChange={(e) => update(i, { price: Number(e.target.value) })} /></td>
-                  <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">{formatVND(it.qty * it.price)}</td>
-                  <td className="py-1 align-top"><button className="text-danger mt-1" onClick={() => remove(i)}><Trash2 className="h-4 w-4" /></button></td>
-                </tr>
+                <OutboundRow
+                  key={i}
+                  item={it}
+                  index={i}
+                  onUpdate={update}
+                  onRemove={remove}
+                  warehouse={warehouse}
+                  stock={stock}
+                  search={search}
+                  lookup={lookup}
+                  inventoryQty={inventoryQty}
+                />
               );
             })}
           </tbody>
