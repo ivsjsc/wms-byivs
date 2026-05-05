@@ -7,9 +7,10 @@ import SupplierDrawer from './SupplierDrawer';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function SuppliersPage() {
-  const { currentOrgId, user } = useAuth();
-  const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
-  const loading = false;
+  try {
+    const { currentOrgId, user } = useAuth();
+    const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
+    const loading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -18,36 +19,68 @@ export default function SuppliersPage() {
     category: 'all'
   });
 
-  // Calculate KPIs
+  // Calculate KPIs with error handling
   const kpis = useMemo(() => {
-    const total = suppliers.length;
-    const active = suppliers.filter(s => s.status === 'ACTIVE').length;
-    const inactive = suppliers.filter(s => s.status === 'PAUSED').length;
-    const products = suppliers.reduce((sum, s) => sum + (s.txnCount || 0), 0);
+    try {
+      if (!suppliers || !Array.isArray(suppliers)) {
+        return {
+          total: 0,
+          active: 0,
+          inactive: 0,
+          products: 0,
+          activeRate: '0'
+        };
+      }
 
-    return {
-      total,
-      active,
-      inactive,
-      products,
-      activeRate: total > 0 ? ((active / total) * 100).toFixed(1) : '0'
-    };
+      const total = suppliers.length;
+      const active = suppliers.filter(s => s.status === 'ACTIVE').length;
+      const inactive = suppliers.filter(s => s.status === 'PAUSED').length;
+      const products = suppliers.reduce((sum, s) => sum + (s.txnCount || 0), 0);
+
+      return {
+        total,
+        active,
+        inactive,
+        products,
+        activeRate: total > 0 ? ((active / total) * 100).toFixed(1) : '0'
+      };
+    } catch (error) {
+      console.error('Error calculating KPIs:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+        products: 0,
+        activeRate: '0'
+      };
+    }
   }, [suppliers]);
 
-  // Filter suppliers
+  // Filter suppliers with error handling
   const filteredSuppliers = useMemo(() => {
-    return suppliers.filter(supplier => {
-      const matchesSearch = !searchTerm || 
-        supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        supplier.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (supplier.phone && supplier.phone.includes(searchTerm)) ||
-        (supplier.email && supplier.email.toLowerCase().includes(searchTerm.toLowerCase()));
+    try {
+      if (!suppliers || !Array.isArray(suppliers)) {
+        return [];
+      }
 
-      const matchesStatus = filters.status === 'all' || supplier.status === filters.status;
-      const matchesCategory = filters.category === 'all' || supplier.category === filters.category;
+      return suppliers.filter(supplier => {
+        if (!supplier) return false;
+        
+        const matchesSearch = !searchTerm || 
+          supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          supplier.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (supplier.phone && supplier.phone.includes(searchTerm)) ||
+          (supplier.email && supplier.email.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      return matchesSearch && matchesStatus && matchesCategory;
-    });
+        const matchesStatus = filters.status === 'all' || supplier.status === filters.status;
+        const matchesCategory = filters.category === 'all' || supplier.category === filters.category;
+
+        return matchesSearch && matchesStatus && matchesCategory;
+      });
+    } catch (error) {
+      console.error('Error filtering suppliers:', error);
+      return [];
+    }
   }, [suppliers, searchTerm, filters]);
 
   // Table columns
@@ -301,4 +334,23 @@ export default function SuppliersPage() {
       />
     </div>
   );
+  } catch (error) {
+    console.error('Error in SuppliersPage:', error);
+    return (
+      <div className="p-6">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <h3 className="text-red-800 font-medium">Lỗi tải trang Nhà cung cấp</h3>
+          <p className="text-red-600 text-sm mt-1">
+            Đã có lỗi xảy ra khi tải dữ liệu. Vui lòng thử lại sau.
+          </p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
+          >
+            Tải lại trang
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
