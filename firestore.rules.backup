@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Constants ───────────────────────────────
+    function ROLES() {
+      return {
+        ADMIN: ['owner','admin'],
+        STOCK: ['owner','admin','thukho','ketoankho'],
+        ORDER: ['owner','admin','thukho','nhanviensale'],
+        TRANSFER: ['owner','admin','thukho'],
+        PARTNER: ['owner','admin','thukho','nhanviensale','user']
+      };
+    }
+
+    // ─── Core helpers ───────────────────────────
+    function isSignedIn() { return request.auth!= null; }
+    function uid() { return request.auth.uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) { return id is string && id.size() > 0 && id.size() <= 128; }
+
+    function userPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
+    }
+    function subAccountPath(orgId) {
+      // For sub-account users, we need to find their username first
+      // This is a helper that will be used with exists/get after determining account type
+      return null; // Will be constructed dynamically
+    }
+    function orgPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    // ƯU TIÊN TOKEN – chỉ get khi thiếu (tiết kiệm read billing)
+    // Thứ tự ưu tiên: token claims → user doc → owner UID fallback
+    function hasTokenRole(orgId) {
+      return isSignedIn()
+        && request.auth.token.orgId == orgId
+        && 'role' in request.auth.token;
+    }
+
+    // Check if user is a sub-account member by searching subAccounts collection
+    function subAccountRole(orgId) {
+      // For sub-account users, role comes from token or subAccounts collection
+      // Since we can't query by uid in rules, we rely on token for sub-accounts
+      return null;
+    }
+
+    function memberRole(orgId) {
+<<<<<<< HEAD
+      // 1. Token claims (miễn phí, không tốn read)
+      return hasTokenRole(orgId) ? request.auth.token.role
+        // 2. User doc (1 read nếu exists, tránh gọi get() nếu không tồn tại)
+        : exists(userPath(orgId)) ? get(userPath(orgId)).data.role
+        // 3. Owner fallback (1 read - chỉ khi cả 2 trên đều miss)
+        : (exists(orgPath(orgId)) && get(orgPath(orgId)).data.ownerUid == uid()) ? 'owner'
+        : null;
+=======
+      // Priority 1: Token claims (for sub-account users with custom tokens)
+      if (tokenRole(orgId) != null) {
+        return tokenRole(orgId);
+      }
+      // Priority 2: Check users collection (for owner/main accounts)
+      if (exists(userPath(orgId))) {
+        return get(userPath(orgId)).data.role;
+      }
+      // Priority 3: Check if owner by uid
+      if (isOwnerByUid(orgId)) {
+        return 'owner';
+      }
+      // No role found
+      return null;
+>>>>>>> fd7e3298ed92e5ae4a2a23824e682b9ab5b041df
+    }
+
+    function isMember(orgId) {
+      return isSignedIn() && isValidId(orgId) && memberRole(orgId)!= null;
+    }
+    function isAdmin(orgId) { return memberRole(orgId) in ROLES().ADMIN; }
+    function isOwner(orgId) { return memberRole(orgId) == 'owner'; }
+    function canManageStock(orgId) { return memberRole(orgId) in ROLES().STOCK; }
+    function canManagePartners(orgId) { return memberRole(orgId) in ROLES().PARTNER; }
+
+    // ─── Validation helpers ─────────────────────
+    function hasFields(d, fields) { return fields.size() == 0 || (fields[0] in d && fields[1] in d && fields[2] in d); }
+    function validOrg(d, orgId) { return d.orgId == orgId; }
+    function unchangedOrg() { return incoming().orgId == existing().orgId; }
+
+    // ─── Deny all ───────────────────────────────
+    match /{document=**} { allow read, write: if false; }
+
+    // ─── userIndex ──────────────────────────────
+    match /userIndex/{userId} {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn() && uid() == userId
+        && incoming().uid == uid() && incoming().orgs is list;
+      allow delete: if false;
+    }
+
+    // ─── Sub Account Secrets (server-only) ──────────────
+    match /subAccountSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
+    // ─── organizations ──────────────────────────
+    match /organizations/{orgId} {
+      // FIX 1: không còn allow get cho mọi signed-in user
+      allow get: if isMember(orgId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(orgId)
+        && validOrg(incoming(), orgId)
+        && incoming().ownerUid == uid()
+        && hasFields(incoming(), ['orgId','ownerUid','name']);
+
+      allow update: if isOwner(orgId)
+        && validOrg(incoming(), orgId)
+        && incoming().ownerUid == existing().ownerUid; // chặn đổi owner
+      allow delete: if isOwner(orgId);
+
+      // ── users ──
+      match /users/{userId} {
+        // Cho phép admin/owner đọc toàn bộ danh sách user
+        allow read, list: if isAdmin(orgId) || isOwner(orgId);
+        // Cho phép user đọc thông tin của chính mình
+        allow read: if request.auth.uid == userId;
+        // Cho phép admin/owner tạo user mới
+        allow create: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        // Cho phép admin/owner update user
+        allow update: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        // Chỉ owner được xóa user
+        allow delete: if isOwner(orgId);
+      }
+
+      // ── userProfiles ──
+      match /userProfiles/{userId} {
+        allow read: if isMember(orgId) && (request.auth.uid == userId || isAdmin(orgId) || isOwner(orgId));
+        allow create: if (isAdmin(orgId) || isOwner(orgId)) && validOrg(incoming(), orgId);
+        allow update: if (isAdmin(orgId) || isOwner(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId) || isOwner(orgId);
+      }
+      
+      // ── userProfiles list access for admins ──
+      match /userProfiles {
+        allow list: if isAdmin(orgId) || isOwner(orgId);
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+      }
+
+      // ── subAccounts ──
+      match /subAccounts/{username} {
+        allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
+        allow create, update: if isAdmin(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isOwner(orgId);
+      }
+      
+      // ── subAccounts list access for admins ──
+      match /subAccounts {
+        allow list: if isAdmin(orgId);
+      }
+
+      // ── notifications ──
+      match /notifications/{notificationId} {
+        allow read: if isMember(orgId) && resource.data.userId == uid();
+        // FIX 2: chặn đổi userId, bắt buộc orgId
+        allow create: if isMember(orgId) && incoming().userId == uid() && validOrg(incoming(), orgId);
+        allow update: if isMember(orgId) && resource.data.userId == uid()
+          && incoming().userId == resource.data.userId && validOrg(incoming(), orgId);
+        allow delete: if isMember(orgId) && (resource.data.userId == uid() || isAdmin(orgId));
+      }
+      
+      // ── notifications list access ──
+      match /notifications {
+        allow list: if isMember(orgId);
+      }
+
+      // ── User Preferences ──
+      match /users/{userId}/preferences/{preferenceId} {
+        allow read, update: if isMember(orgId) && request.auth.uid == userId;
+        allow create: if isMember(orgId) && request.auth.uid == userId;
+        allow delete: if isMember(orgId) && request.auth.uid == userId;
+      }
+
+      // ── Audit Logs (Enhanced) ──
+      match /auditLogs/{logId} {
+        // Mở quyền read cho admin/owner toàn bộ logs
+        allow read: if isAdmin(orgId) || isOwner(orgId);
+        // Cho phép user đọc log của chính mình
+        allow read: if resource.data.userId == uid();
+        allow create: if isMember(orgId) && validOrg(incoming(), orgId)
+          && incoming().userId == uid() && incoming().timestamp == request.time;
+        allow update, delete: if false;
+      }
+
+      // ── Products ──
+      match /products/{sku} {
+        allow read: if isMember(orgId);
+        // FIX 3: bỏ optional orgId
+        allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+
+        // Product sub-collections (lots, serials)
+        match /{childColl}/{childId} {
+          allow read: if isMember(orgId);
+          allow create, update: if canManageStock(orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      // ── Warehouses ──
+      match /warehouses/{warehouseId} {
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId) && validOrg(incoming(), orgId);
+      }
+
+      // ── Inventory ──
+      match /inventory/{inventoryId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Transactions (Inbound / Outbound) ──
+      match /transactions/{txnId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        // Allow status and note updates for stock management roles
+        allow update: if isMember(orgId)
+          && existing().status!= 'LOCKED'
+          && (memberRole(orgId) in ROLES().STOCK || memberRole(orgId) in ROLES().TRANSFER)
+          && validOrg(incoming(), orgId) && unchangedOrg()
+          && incoming().diff(existing()).changedKeys().hasOnly(['status','note','updatedAt']);
+        allow delete: if false;
+      }
+
+      // ── Orders ──
+      match /orders/{orderId} {
+        allow read: if isMember(orgId);
+        allow create, update: if memberRole(orgId) in ROLES().ORDER && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Transfers / Stocktakes ──
+      match /transfers/{transferId} {
+        allow read: if isMember(orgId);
+        allow create, update: if memberRole(orgId) in ROLES().TRANSFER && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+      
+      match /stocktakes/{stocktakeId} {
+        allow read: if isMember(orgId);
+        allow create, update: if memberRole(orgId) in ROLES().TRANSFER && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Containers (Logistics) ──
+      match /containers/{containerId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Suppliers (master data) ──
+      match /suppliers/{supplierId} {
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
+        
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() && 
+          validOrg(incoming(), orgId) && 
+          (incoming().ownerId == uid() || incoming().ownerId == null);
+        
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+        
+        // Delete: chỉ admin được xóa
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Customers (master data) ──
+      match /customers/{customerId} {
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
+        
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() && 
+          validOrg(incoming(), orgId) && 
+          (incoming().ownerId == uid() || incoming().ownerId == null);
+        
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() && 
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+        
+        // Delete: chỉ admin được xóa
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Carriers (master data) ──
+      match /carriers/{carrierId} {
+        // Read: tất cả members của tổ chức được đọc, admin đọc tất cả
+        allow read: if isMember(orgId);
+
+        // Create: user đã đăng nhập, có orgId và đúng ownerId
+        allow create: if isSignedIn() &&
+          validOrg(incoming(), orgId) &&
+          (incoming().ownerId == uid() || incoming().ownerId == null);
+
+        // Update: chỉ chủ sở hữu hoặc admin được cập nhật
+        allow update: if isSignedIn() &&
+          (resource.data.ownerId == uid() || isAdmin(orgId)) &&
+          incoming().ownerId == uid() &&
+          validOrg(incoming(), orgId);
+
+        // Delete: chỉ admin được xóa
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Invoices (PURCHASE / SALES) ──
+      match /invoices/{invoiceId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+    }
+  }
+}
