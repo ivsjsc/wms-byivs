@@ -1,55 +1,336 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() { return request.auth != null; }
-    function uid() { return request.auth.uid; }
-    function incoming() { return request.resource.data; }
-    function existing() { return resource.data; }
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.@]+$');
+    
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() > 0
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-.@]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() > 5
+        && email.size() <= 254
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string
+        && phone.size() >= 10
+        && phone.size() <= 15
+        && phone.matches('^[+]?[0-9\\-\\s]+$');
+    }
+
+    function isValidSku(sku) {
+      return sku is string
+        && sku.size() > 0
+        && sku.size() <= 50
+        && sku.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidNumber(num) {
+      return num is number && num >= 0;
+    }
+
     function userPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
     }
+
     function hasUserDoc(orgId) {
       return isSignedIn() && exists(userPath(orgId));
     }
+
     function tokenOrgMatches(orgId) {
       return isSignedIn() && request.auth.token.orgId == orgId;
     }
+
     function isMember(orgId) {
       return isValidId(orgId) && (hasUserDoc(orgId) || tokenOrgMatches(orgId));
     }
+
     function memberRole(orgId) {
       return tokenOrgMatches(orgId)
         ? request.auth.token.role
         : get(userPath(orgId)).data.role;
     }
+
     function isAdmin(orgId) {
       return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
     }
+
     function isOwner(orgId) {
       return isMember(orgId) && memberRole(orgId) == 'owner';
     }
-    function canWriteWarehouse(orgId, warehouseId) {
-      return isAdmin(orgId)
-        || !(request.auth.token.warehouseAccess is list)
-        || request.auth.token.warehouseAccess.hasAny([warehouseId]);
+
+    function isStaff(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
     }
 
-    // Deny all by default
+    function isSales(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'sales'];
+    }
+
+    function canManageInventory(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho'];
+    }
+
+    function canManageOrders(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'sales'];
+    }
+
+    function canViewReports(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'ketoankho'];
+    }
+
+    function hasValidOrgData() {
+      return incoming().orgId is string
+        && isValidId(incoming().orgId)
+        && incoming().orgId.size() <= 64;
+    }
+
+    function hasValidUserData() {
+      return incoming().email is string
+        && isValidEmail(incoming().email)
+        && incoming().displayName is string
+        && incoming().displayName.size() >= 2
+        && incoming().displayName.size() <= 100;
+    }
+
+    function hasValidProductData() {
+      return incoming().sku is string
+        && isValidSku(incoming().sku)
+        && incoming().name is string
+        && incoming().name.size() >= 2
+        && incoming().name.size() <= 200
+        && isValidNumber(incoming().cost || 0)
+        && isValidNumber(incoming().price || 0)
+        && isValidNumber(incoming().stock || 0);
+    }
+
+    function hasValidTransactionData() {
+      return incoming().type is string
+        && incoming().type in ['IN', 'OUT', 'TRANSFER', 'STOCKTAKE']
+        && incoming().items is list
+        && incoming().items.size() > 0
+        && incoming().items.size() <= 1000;
+    }
+
+    function hasValidCustomerData() {
+      return incoming().code is string
+        && incoming().code.size() >= 2
+        && incoming().code.size() <= 50
+        && incoming().name is string
+        && incoming().name.size() >= 2
+        && incoming().name.size() <= 200
+        && (!incoming().email || isValidEmail(incoming().email))
+        && (!incoming().phone || isValidPhone(incoming().phone));
+    }
+
+    // --- Global Collections ---
+    
+    // Organizations collection
+    match /organizations/{orgId} {
+      allow read: if isSignedIn() && tokenOrgMatches(orgId);
+      allow create: if isSignedIn() && hasValidOrgData();
+      allow update: if isSignedIn() && tokenOrgMatches(orgId) && isAdmin(orgId);
+      allow delete: if isSignedIn() && tokenOrgMatches(orgId) && isOwner(orgId);
+    }
+
+    // Users collection (global index)
+    match /users/{userId} {
+      allow read: if isSignedIn() && userId == uid();
+      allow create: if false; // Only via Cloud Functions
+      allow update: if isSignedIn() && userId == uid();
+      allow delete: if isSignedIn() && userId == uid();
+    }
+
+    // --- Organization-specific Collections ---
+    
+    match /organizations/{orgId}/users/{userId} {
+      allow read: if isMember(orgId) && (userId == uid() || isAdmin(orgId));
+      allow create: if isAdmin(orgId) && hasValidUserData();
+      allow update: if isMember(orgId) && (userId == uid() || isAdmin(orgId));
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Products collection
+    match /organizations/{orgId}/products/{sku} {
+      allow read: if isMember(orgId);
+      allow create: if canManageInventory(orgId) && hasValidProductData();
+      allow update: if canManageInventory(orgId) && hasValidProductData();
+      allow delete: if isAdmin(orgId);
+      
+      // Product sub-collections
+      match /{subColl}/{subId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageInventory(orgId);
+        allow update: if canManageInventory(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+    }
+
+    // Customers collection
+    match /organizations/{orgId}/customers/{customerId} {
+      allow read: if isMember(orgId);
+      allow create: if isAdmin(orgId) && hasValidCustomerData();
+      allow update: if isAdmin(orgId) && hasValidCustomerData();
+      allow delete: if isOwner(orgId);
+    }
+
+    // Customer contacts sub-collection
+    match /organizations/{orgId}/customers/{customerId}/contacts/{contactId} {
+      allow read: if isMember(orgId);
+      allow create: if isMember(orgId) && hasValidCustomerData();
+      allow update: if isMember(orgId);
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Suppliers collection
+    match /organizations/{orgId}/suppliers/{supplierId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageInventory(orgId);
+      allow update: if canManageInventory(orgId);
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Warehouses collection
+    match /organizations/{orgId}/warehouses/{warehouseId} {
+      allow read: if isMember(orgId);
+      allow create: if isAdmin(orgId);
+      allow update: if isAdmin(orgId);
+      allow delete: if isOwner(orgId);
+    }
+
+    // Inventory collection
+    match /organizations/{orgId}/inventory/{inventoryId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageInventory(orgId);
+      allow update: if canManageInventory(orgId);
+      allow delete: if canManageInventory(orgId);
+    }
+
+    // Transactions collection (Inbound/Outbound/Transfer/Stocktake)
+    match /organizations/{orgId}/transactions/{txnId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageInventory(orgId) && hasValidTransactionData();
+      allow update: if canManageInventory(orgId);
+      allow delete: if isAdmin(orgId);
+      
+      // Transaction sub-collections
+      match /{subColl}/{subId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageInventory(orgId);
+        allow update: if canManageInventory(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+    }
+
+    // Orders collection
+    match /organizations/{orgId}/orders/{orderId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageOrders(orgId);
+      allow update: if canManageOrders(orgId);
+      allow delete: if isAdmin(orgId);
+      
+      // Order sub-collections
+      match /{subColl}/{subId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageOrders(orgId);
+        allow update: if canManageOrders(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+    }
+
+    // Batches collection
+    match /organizations/{orgId}/batches/{batchId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageInventory(orgId);
+      allow update: if canManageInventory(orgId);
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Carriers collection
+    match /organizations/{orgId}/carriers/{carrierId} {
+      allow read: if isMember(orgId);
+      allow create: if canManageOrders(orgId);
+      allow update: if canManageOrders(orgId);
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Audit logs collection
+    match /organizations/{orgId}/auditLogs/{logId} {
+      allow read: if canViewReports(orgId);
+      allow create: if isMember(orgId)
+        && incoming().userId == uid()
+        && incoming().immutable == true
+        && incoming().orgId == orgId;
+      allow update, delete: if false; // Audit logs are immutable
+    }
+
+    // Settings collection
+    match /organizations/{orgId}/settings/{settingId} {
+      allow read: if isMember(orgId);
+      allow create: if isAdmin(orgId);
+      allow update: if isAdmin(orgId);
+      allow delete: if isAdmin(orgId);
+    }
+
+    // Sub-accounts collection
+    match /organizations/{orgId}/subAccounts/{username} {
+      allow read: if isAdmin(orgId);
+      allow create: if isAdmin(orgId);
+      allow update: if isAdmin(orgId);
+      allow delete: if isOwner(orgId);
+    }
+
+    // Sub-account secrets collection (for password hashes)
+    match /subAccountSecrets/{secretId} {
+      allow read: if isSignedIn() && request.auth.token.role == 'system';
+      allow create: if isSignedIn() && request.auth.token.role == 'system';
+      allow update: if isSignedIn() && request.auth.token.role == 'system';
+      allow delete: if isSignedIn() && request.auth.token.role == 'system';
+    }
+
+    // User index collection (for global search)
+    match /userIndex/{uid} {
+      allow read: if isSignedIn() && uid == request.auth.uid;
+      allow create: if false; // Only system can create
+      allow update: if isSignedIn() && uid == request.auth.uid;
+      allow delete: if false; // Only system can delete
+    }
+
+    // --- System Collections ---
+    
+    // System settings collection
+    match /system/{settingId} {
+      allow read: if isSignedIn() && request.auth.token.role == 'system';
+      allow create: if isSignedIn() && request.auth.token.role == 'system';
+      allow update: if isSignedIn() && request.auth.token.role == 'system';
+      allow delete: if isSignedIn() && request.auth.token.role == 'system';
+    }
+
+    // --- Default Deny Rule ---
     match /{document=**} {
       allow read, write: if false;
-    }
-
-    // User index - users can only write their own document
-    match /userIndex/{userId} {
-      allow read: if isSignedIn() && uid() == userId;
-      allow create, update: if isSignedIn()
-        && uid() == userId
-        && incoming().uid == uid()
-        && incoming().orgs is list;
-      allow delete: if false;
     }
 
     // Sub account secrets - no direct access
