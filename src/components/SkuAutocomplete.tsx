@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Package } from 'lucide-react';
+import { useProducts } from '../lib/useProducts';
 
 interface ProductOption {
   id: string;
@@ -15,7 +15,7 @@ interface Props {
   value: string;
   onChange: (sku: string) => void;
   onSelect: (product: ProductOption) => void;
-  search: (q: string, limit?: number) => Promise<ProductOption[]>;
+  search: (q: string) => Promise<ProductOption[]>;
   lookup: (sku: string) => ProductOption | undefined;
   placeholder?: string;
   className?: string;
@@ -41,7 +41,30 @@ export default function SkuAutocomplete({
   const inputRef = useRef<HTMLInputElement>(null);
   const timeoutIdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Cleanup timeout on unmount
+  // Debounced search with 300ms delay
+  const debouncedSearch = useMemo(
+    () => {
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      return (q: string) => {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(async () => {
+          if (!q || q.length < 2) {
+            setOptions([]);
+            return;
+          }
+          setLoading(true);
+          try {
+            const results = await search(q);
+            setOptions(results);
+          } finally {
+            setLoading(false);
+          }
+        }, 300);
+      };
+    },
+    [search]
+  );
+
   useEffect(() => {
     return () => {
       if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
@@ -160,23 +183,20 @@ export default function SkuAutocomplete({
               {matches.length} kết quả
             </div>
             <div className="space-y-1">
-              {matches.map((p, i) => {
-                const stock = warehouseFilter && inventoryQty ? inventoryQty(p.sku, warehouseFilter) : undefined;
-                return (
-                  <button
-                    key={p.sku}
-                    type="button"
-                    onMouseDown={(e) => { e.preventDefault(); choose(p); }}
-                    onMouseEnter={() => setHighlight(i)}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 rounded ${i === highlight ? 'bg-primary/10' : 'hover:bg-muted'}`}
-                  >
-                    <Package className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-medium">{p.sku}</span>
-                        {p.barcode && <span className="text-[10px] text-muted-foreground font-mono">{p.barcode}</span>}
-                      </div>
-                      <div className="text-muted-foreground truncate">{p.name}</div>
+              {options.map((product, index) => (
+                <div
+                  key={product.id}
+                  className="p-2 hover:bg-muted cursor-pointer rounded"
+                  onClick={() => handleSelect(product)}
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <div className="font-mono text-xs bg-muted px-1 rounded">{product.sku}</div>
+                      <div className="text-sm font-medium">{product.name}</div>
+                    </div>
+                    <div className="text-right text-xs text-muted-foreground">
+                      <div>{product.unit || 'sp'}</div>
+                      <div className="text-primary font-medium">{product.cost || 0}</div>
                     </div>
                     {stock !== undefined && (
                       <span className={`text-[10px] tabular px-1.5 py-0.5 rounded ${stock > 0 ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>

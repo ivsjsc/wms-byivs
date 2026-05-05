@@ -18,12 +18,11 @@ import SkuAutocomplete from '../components/SkuAutocomplete';
 import CustomerAutocomplete from '../components/partners/CustomerAutocomplete';
 import CarrierAutocomplete from '../components/partners/CarrierAutocomplete';
 
-// Outbound reasons - Updated with transfer logic
+// Outbound reasons - Updated with new validation logic
 const OUTBOUND_REASONS = [
   { value: 'bán hàng', requiresCustomer: true, requiresCarrier: true, requiresReceivingWarehouse: false, label: 'Bán hàng' },
   { value: 'chuyển kho', requiresCustomer: false, requiresCarrier: false, requiresReceivingWarehouse: true, label: 'Chuyển kho' },
-  { value: 'hủy hàng', requiresCustomer: false, requiresCarrier: true, requiresReceivingWarehouse: false, label: 'Hủy hàng' },
-  { value: 'hết hạn', requiresCustomer: false, requiresCarrier: true, requiresReceivingWarehouse: false, label: 'Hết hạn' },
+  { value: 'hủy hàng', requiresCustomer: false, requiresCarrier: false, requiresReceivingWarehouse: false, label: 'Hủy hàng/Hết hạn' },
 ];
 
 function getReasonRules(reason: string) {
@@ -99,7 +98,8 @@ export default function XuatKho() {
       if (!info.customer || !customerObj || customerObj.orgId !== currentOrgId) return false;
     }
     
-    if (reasonRules.requiresCarrier) {
+    // Special validation for carrier: required for sales, optional for disposal
+    if (info.reason === 'bán hàng') {
       if (!info.carrier || !carrierObj || carrierObj.orgId !== currentOrgId) return false;
     }
     
@@ -114,7 +114,31 @@ export default function XuatKho() {
   };
   
   // Validation for final submission (Step 2)
-  const canSubmit = customerValid && carrierValid && receivingWarehouseValid && !!info.warehouse && items.length > 0;
+  const canSubmit = () => {
+    if (!info.warehouse || items.length === 0) return false;
+    
+    const reasonRules = getReasonRules(info.reason);
+    
+    // Customer validation
+    if (reasonRules.requiresCustomer) {
+      if (!customerValid) return false;
+    }
+    
+    // Carrier validation: required only for sales
+    if (info.reason === 'bán hàng') {
+      if (!carrierValid) return false;
+    }
+    
+    // Receiving warehouse validation
+    if (reasonRules.requiresReceivingWarehouse) {
+      if (!receivingWarehouseValid) return false;
+    }
+    
+    // Transfer validation
+    if (info.reason === 'chuyển kho' && info.warehouse === info.receivingWarehouse) return false;
+    
+    return true;
+  };
 
   const submit = async () => {
     if (!currentOrgId) return;
@@ -128,11 +152,12 @@ export default function XuatKho() {
       alert(`⚠ Khách hàng không thuộc tổ chức hiện tại.`);
       return;
     }
-    if (reasonRules.requiresCarrier && !carrierObj) {
+    // Carrier validation: required only for sales
+    if (info.reason === 'bán hàng' && !carrierObj) {
       alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Đơn vị vận chuyển.`);
       return;
     }
-    if (reasonRules.requiresCarrier && carrierObj && carrierObj.orgId !== currentOrgId) {
+    if (info.reason === 'bán hàng' && carrierObj && carrierObj.orgId !== currentOrgId) {
       alert(`⚠ Đơn vị vận chuyển không thuộc tổ chức hiện tại.`);
       return;
     }
@@ -222,7 +247,7 @@ export default function XuatKho() {
       let invoiceId: string | null = null;
       const isSalesExport = info.reason === 'bán hàng';
       const isTransferExport = info.reason === 'chuyển kho';
-      const isDisposalExport = info.reason === 'hủy hàng' || info.reason === 'hết hạn';
+      const isDisposalExport = info.reason === 'hủy hàng';
 
       // Create invoice only for sales, not for transfers or disposals
       if (customerObj && reasonRules.requiresCustomer && isSalesExport) {
@@ -324,8 +349,9 @@ export default function XuatKho() {
           receivingWarehouse: info.receivingWarehouse,
           customerCode: customerObj?.code,
           customerName: customerObj?.name,
-          carrierCode: carrierObj?.code,
-          carrierName: carrierObj?.name,
+          carrierCode: carrierObj?.code ?? (isDisposalExport ? null : undefined),
+          carrierName: carrierObj?.name ?? (isDisposalExport ? null : undefined),
+          carrierId: carrierObj?.code ?? (isDisposalExport ? null : undefined),
           reason: info.reason,
           strategy: info.strategy,
           isDisposal: isDisposalExport,
@@ -476,26 +502,33 @@ export default function XuatKho() {
             </label>
           )}
 
-          {/* Carrier */}
-          <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">
-              Đơn vị vận chuyển {reasonRules.requiresCarrier && <span className="text-danger">*</span>}
-              {!reasonRules.requiresCarrier && <span className="text-muted-foreground"> (tuỳ chọn)</span>}
-            </span>
-            <CarrierAutocomplete
-              value={info.carrier}
-              onChange={(v) => setInfo({ ...info, carrier: v || '' })}
-              placeholder={reasonRules.requiresCarrier ? 'Chọn carrier từ danh sách' : 'Không bắt buộc'}
-              strict={reasonRules.requiresCarrier}
-              required={reasonRules.requiresCarrier}
-            />
-          </label>
+          {/* Carrier - Conditional display based on reason */}
+          {info.reason !== 'chuyển kho' && (
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">
+                Đơn vị vận chuyển {info.reason === 'bán hàng' && <span className="text-danger">*</span>}
+                {info.reason === 'hủy hàng' && <span className="text-muted-foreground"> (tuỳ chọn)</span>}
+              </span>
+              <CarrierAutocomplete
+                value={info.carrier}
+                onChange={(v) => setInfo({ ...info, carrier: v || '' })}
+                placeholder={info.reason === 'bán hàng' ? 'Chọn carrier từ danh sách' : 'Không bắt buộc'}
+                strict={info.reason === 'bán hàng'}
+                required={info.reason === 'bán hàng'}
+              />
+              {info.reason === 'hủy hàng' && (
+                <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                  Có chọn carrier hoặc bỏ trống đều được
+                </span>
+              )}
+            </label>
+          )}
 
           <Select label="Chiến lược chọn lô" value={info.strategy} options={['FEFO', 'FIFO', 'Manual']} onChange={(v) => setInfo({ ...info, strategy: v })} />
           <Field label="Ghi chú" value={info.note} onChange={(v) => setInfo({ ...info, note: v })} />
 
           {/* Transfer/Disposal banner */}
-          {(info.reason === 'chuyển kho' || info.reason === 'hủy hàng' || info.reason === 'hết hạn') && (
+          {(info.reason === 'chuyển kho' || info.reason === 'hủy hàng') && (
             <div className="md:col-span-2 bg-warning/10 border border-warning/30 text-warning rounded-md p-3 text-sm flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <div>
@@ -525,7 +558,7 @@ export default function XuatKho() {
                     alert('⚠ Vui lòng chọn kho xuất.');
                   } else if (reasonRules.requiresCustomer && (!info.customer || !customerObj)) {
                     alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Khách hàng từ danh sách.`);
-                  } else if (reasonRules.requiresCarrier && (!info.carrier || !carrierObj)) {
+                  } else if (info.reason === 'bán hàng' && (!info.carrier || !carrierObj)) {
                     alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Đơn vị vận chuyển.`);
                   } else if (reasonRules.requiresReceivingWarehouse && (!info.receivingWarehouse || !receivingWarehouseObj)) {
                     alert(`⚠ Lý do "${info.reason}" yêu cầu chọn Kho nhận.`);
@@ -585,7 +618,7 @@ export default function XuatKho() {
           </div>
           <div className="flex justify-end gap-2">
             <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
-            <button onClick={submit} disabled={busy || !canSubmit} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            <button onClick={submit} disabled={busy || !canSubmit()} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
               {busy ? 'Đang lưu…' : 'Lưu phiếu xuất'}
             </button>
           </div>
