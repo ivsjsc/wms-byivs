@@ -64,4 +64,6 @@ lib-cov
 remap
 .eslintcache
 .prettierignore
-```
+
+# Problematic files
+nul
