@@ -9,7 +9,9 @@ import {
   Loader2,
   ArrowUpDown,
   Clock,
-  TrendingUp
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle
 } from 'lucide-react';
 import { useProductSearch, normalizeVietnamese, ProductSuggestion } from '../../lib/useProductSearch';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,6 +30,69 @@ interface ProductAutocompleteProps {
 // Recent products storage key
 const RECENT_PRODUCTS_KEY = 'wms_recent_products';
 const MAX_RECENT_PRODUCTS = 5;
+
+// Stock status calculation
+function getStockStatus(stock: number | undefined, lowStockThreshold: number = 5): {
+  status: 'in-stock' | 'low-stock' | 'out-of-stock' | 'discontinued';
+  label: string;
+  color: string;
+  bgColor: string;
+  icon: React.ReactNode;
+} {
+  if (stock === undefined || stock === null) {
+    return {
+      status: 'in-stock',
+      label: 'Không rõ',
+      color: 'text-gray-600',
+      bgColor: 'bg-gray-100',
+      icon: <AlertTriangle className="h-3 w-3" />
+    };
+  }
+
+  if (stock === 0) {
+    return {
+      status: 'out-of-stock',
+      label: 'Hết hàng',
+      color: 'text-red-700',
+      bgColor: 'bg-red-100',
+      icon: <X className="h-3 w-3" />
+    };
+  }
+
+  if (stock <= lowStockThreshold) {
+    return {
+      status: 'low-stock',
+      label: 'Sắp hết',
+      color: 'text-orange-700',
+      bgColor: 'bg-orange-100',
+      icon: <AlertTriangle className="h-3 w-3" />
+    };
+  }
+
+  return {
+    status: 'in-stock',
+    label: 'Còn hàng',
+    color: 'text-green-700',
+    bgColor: 'bg-green-100',
+    icon: <CheckCircle className="h-3 w-3" />
+  };
+}
+
+// Stock Status Badge Component
+function StockStatusBadge({ stock, lowStockThreshold }: { stock: number | undefined; lowStockThreshold?: number }) {
+  const status = getStockStatus(stock, lowStockThreshold);
+  
+  return (
+    <span className={cn(
+      "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium",
+      status.bgColor,
+      status.color
+    )}>
+      {status.icon}
+      {status.label}
+    </span>
+  );
+}
 
 export default function ProductAutocomplete({ 
   value, 
@@ -325,19 +390,26 @@ export default function ProductAutocomplete({
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">
-                          {product.name}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          SKU: {product.sku} {product.category && `| ${product.category}`}
-                        </p>
-                      </div>
-                      <div className="text-right ml-2">
-                        {showStockInfo && product.stock !== undefined && (
-                          <p className="text-xs font-medium text-gray-600">
-                            Tồn: {product.stock}
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-sm font-medium text-gray-900 truncate">
+                            {product.name}
                           </p>
-                        )}
+                          {showStockInfo && (
+                            <StockStatusBadge 
+                              stock={product.stock} 
+                              lowStockThreshold={product.lowStockThreshold || 5}
+                            />
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-500">
+                          <strong>SKU: {product.sku}</strong>
+                          {product.category && ` | ${product.category}`}
+                          {showStockInfo && product.stock !== undefined && (
+                            <span className="ml-2 font-medium text-gray-700">
+                              | Tồn: {product.stock} {product.unit || 'cái'}
+                            </span>
+                          )}
+                        </p>
                       </div>
                     </div>
                   </button>
@@ -362,23 +434,30 @@ export default function ProductAutocomplete({
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-900 truncate">
-                              {highlightMatch(product.name, inputValue)}
-                            </p>
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {highlightMatch(product.name, inputValue)}
+                              </p>
+                              {showStockInfo && (
+                                <StockStatusBadge 
+                                  stock={product.stock} 
+                                  lowStockThreshold={product.lowStockThreshold || 5}
+                                />
+                              )}
+                            </div>
                             <p className="text-xs text-gray-500">
-                              SKU: <strong>{highlightMatch(product.sku, inputValue)}</strong>
-                              {product.category && ` | ${product.category}`}
-                              {product.barcode && ` | ${product.barcode}`}
+                              <strong>{highlightMatch(product.sku, inputValue)}</strong>
+                              {product.category && ` — ${product.category}`}
+                              {showStockInfo && product.stock !== undefined && (
+                                <span className="ml-2 font-medium text-gray-700">
+                                  — Tồn: {product.stock} {product.unit || 'cái'}
+                                </span>
+                              )}
                             </p>
                           </div>
                           <div className="text-right ml-2">
-                            {showStockInfo && product.stock !== undefined && (
-                              <p className="text-sm font-medium text-gray-900">
-                                {product.stock} {product.unit || 'cái'}
-                              </p>
-                            )}
                             {product.price && (
-                              <p className="text-xs text-gray-500">
+                              <p className="text-sm font-medium text-gray-900">
                                 {product.price.toLocaleString('vi-VN')}đ
                               </p>
                             )}
@@ -628,11 +707,18 @@ function CategoryProductModal({ isOpen, onClose, onSelectProduct, allProducts }:
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-900 truncate">
-                                {product.name}
-                              </p>
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="text-sm font-medium text-gray-900 truncate">
+                                  {product.name}
+                                </p>
+                                <StockStatusBadge 
+                                  stock={product.stock} 
+                                  lowStockThreshold={product.lowStockThreshold || 5}
+                                />
+                              </div>
                               <p className="text-xs text-gray-500">
-                                SKU: {product.sku} | Tồn: {product.stock || 0} {product.unit || 'cái'}
+                                <strong>SKU: {product.sku}</strong>
+                                | Tồn: {product.stock || 0} {product.unit || 'cái'}
                               </p>
                             </div>
                             <div className="text-right ml-2">
@@ -640,12 +726,6 @@ function CategoryProductModal({ isOpen, onClose, onSelectProduct, allProducts }:
                                 <p className="text-sm font-medium text-gray-900">
                                   {product.price.toLocaleString('vi-VN')}đ
                                 </p>
-                              )}
-                              {product.stock !== undefined && product.stock > 0 && (
-                                <div className="flex items-center text-xs text-green-600">
-                                  <TrendingUp className="h-3 w-3 mr-1" />
-                                  Còn hàng
-                                </div>
                               )}
                             </div>
                           </div>
