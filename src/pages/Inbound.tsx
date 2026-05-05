@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import React, { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { addDoc, collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
@@ -432,14 +432,11 @@ export default function NhapKho() {
                                   sku: p.sku, 
                                   name: p.name, 
                                   unit: p.unit, 
-                                  category: p.category,
                                   cost: p.cost 
                                 }
                               });
                             }
                           }}
-                          search={search}
-                          lookup={lookup}
                           placeholder="SKU / Tên / Barcode…"
                         />
                         {expiryRequired && (

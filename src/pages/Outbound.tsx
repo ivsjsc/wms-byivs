@@ -648,7 +648,7 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
   total: number; onOcr: () => void;
   warehouse: string;
   lookup: (sku: string) => any;
-  search: (q: string, limit?: number) => any[];
+  search: (q: string, options?: { limit?: number }) => Promise<any[]>;
   inventoryQty: (sku: string, wh: string) => number;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);

@@ -11,6 +11,8 @@ import { useWarehouses } from '../../lib/useWarehouses';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../../lib/csvImport';
 import { writeAuditLog } from '../../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../../components/OcrImportDialog';
+import { ProductSearchInput } from '../../components/ProductSearchInput';
+import type { ProductSuggestion } from '../../lib/useProductSearch';
 
 interface Item { 
   sku: string; 
@@ -461,10 +463,17 @@ export default function TransactionForm({ userRole, existingTransaction, isEdit 
                       />
                     </td>
                     <td className="py-1 pr-2">
-                      <input 
-                        className="cell" 
-                        value={it.name} 
-                        onChange={(e) => updateItem(i, { name: e.target.value })} 
+                      <ProductSearchInput
+                        orgId={currentOrgId}
+                        value={it.name}
+                        onChange={(name) => updateItem(i, { name })}
+                        onSelect={(p: ProductSuggestion) => {
+                          // Auto-fill SKU nếu đang rỗng
+                          const patch: Partial<Item> = { name: p.name };
+                          if (!it.sku && p.sku) patch.sku = p.sku;
+                          if (!it.cost && p.cost) patch.cost = p.cost;
+                          updateItem(i, patch);
+                        }}
                         disabled={!canEdit}
                       />
                     </td>
