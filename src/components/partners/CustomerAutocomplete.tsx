@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomers } from '../../lib/useCustomers';
 import { useAuth } from '../../contexts/AuthContext';
-import { User, Building, Search, X, Plus, Crown, Star, Shield } from 'lucide-react';
+import { quickCreateCustomer, type QuickCustomerData } from '../../lib/quickCreate';
+import { User, Building, Search, X, Plus, Crown, Star, Shield, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 interface CustomerAutocompleteProps {
@@ -11,6 +12,9 @@ interface CustomerAutocompleteProps {
   className?: string;
   disabled?: boolean;
   filterByType?: 'INDIVIDUAL' | 'BUSINESS';
+  /** When true: only allow selecting existing customers (no free-text creation) */
+  strict?: boolean;
+  required?: boolean;
 }
 
 export default function CustomerAutocomplete({
@@ -19,13 +23,16 @@ export default function CustomerAutocomplete({
   placeholder = 'Chọn hoặc nhập mới KH',
   className,
   disabled = false,
-  filterByType
+  filterByType,
+  strict = false,
+  required = false,
 }: CustomerAutocompleteProps) {
   const { currentOrgId } = useAuth();
   const { customers, search } = useCustomers(currentOrgId);
   const [inputValue, setInputValue] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [isCreating, setIsCreating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -81,11 +88,45 @@ export default function CustomerAutocomplete({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       setIsOpen(false);
-    } else if (e.key === 'Enter' && inputValue && suggestions.length === 0) {
+    } else if (e.key === 'Enter' && inputValue && suggestions.length === 0 && !strict) {
       onChange?.(inputValue);
       setIsOpen(false);
     }
   };
+
+  const handleQuickCreate = async () => {
+    if (!inputValue || !currentOrgId) return;
+    
+    setIsCreating(true);
+    try {
+      const customerData: QuickCustomerData = {
+        code: inputValue.toUpperCase().replace(/\s+/g, '_'),
+        name: inputValue,
+        orgId: currentOrgId,
+        userId: 'system',
+        userName: 'Quick Create',
+        type: 'INDIVIDUAL',
+        tier: 'NEW'
+      };
+
+      const result = await quickCreateCustomer(customerData);
+      if (result.success) {
+        // Refresh customers list and select the new customer
+        const newCustomerCode = customerData.code;
+        onChange?.(newCustomerCode);
+        setIsOpen(false);
+        setSuggestions([]);
+      } else {
+        alert(`Tạo khách hàng thất bại: ${result.error}`);
+      }
+    } catch (error) {
+      alert('Tạo khách hàng thất bại');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const isValid = value && customers.find(c => c.code === value);
 
   const getTierIcon = (tier: string) => {
     switch (tier) {
@@ -115,7 +156,8 @@ export default function CustomerAutocomplete({
           placeholder={placeholder}
           disabled={disabled}
           className={cn(
-            'w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500',
+            'w-full pl-10 pr-10 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500',
+            strict && required && !isValid ? 'border-red-300' : 'border-gray-300',
             disabled && 'bg-gray-50 cursor-not-allowed'
           )}
         />
@@ -165,18 +207,24 @@ export default function CustomerAutocomplete({
               )}
             </button>
           ))}
-          {inputValue && !suggestions.some(c => 
+          {!strict && inputValue && !suggestions.some(c =>
             c.code.toLowerCase() === inputValue.toLowerCase() ||
             c.name.toLowerCase().includes(inputValue.toLowerCase())
           ) && (
             <button
-              onClick={() => { onChange?.(inputValue); setIsOpen(false); }}
-              className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center space-x-3 border-t border-gray-200"
+              onClick={handleQuickCreate}
+              disabled={isCreating}
+              className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center space-x-3 border-t border-gray-200 disabled:opacity-50"
             >
-              <Plus className="w-4 h-4 text-green-600 flex-shrink-0" />
+              {isCreating ? (
+                <Loader2 className="w-4 h-4 text-green-600 flex-shrink-0 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 text-green-600 flex-shrink-0" />
+              )}
               <div className="flex-1 min-w-0">
                 <div className="text-sm text-gray-900">
-                  Tạo mới: <span className="font-medium">{inputValue}</span>
+                  {isCreating ? 'Đang tạo...' : `Tạo mới: `}
+                  <span className="font-medium">{inputValue}</span>
                 </div>
               </div>
             </button>

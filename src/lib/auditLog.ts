@@ -44,6 +44,11 @@ export type AuditAction =
   | 'CREATE_CARRIER'
   | 'UPDATE_CARRIER'
   | 'DELETE_CARRIER'
+  // Invoices / Debt
+  | 'CREATE_INVOICE'
+  | 'UPDATE_INVOICE'
+  | 'PAY_INVOICE'
+  | 'UPDATE_DEBT'
   // Org
   | 'UPDATE_ORG_INFO'
   // Auth / Users
