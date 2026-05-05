@@ -140,10 +140,11 @@ class AnalyticsService {
 
   // Track search patterns
   public trackSearch(category: 'product' | 'customer', query: string, resultCount: number, searchTime?: number): void {
-    this.trackEvent(category, 'search', 'query_executed', undefined, resultCount, {
+    this.trackEvent(category, 'search', 'query_executed', undefined, {
       query,
       searchTime,
-      category
+      category,
+      resultCount
     });
   }
 
@@ -335,7 +336,11 @@ class AnalyticsService {
   }
 
   private calculateAverages(metrics: PerformanceMetric[]): Record<string, number> {
-    const grouped = this.groupBy(metrics, 'name');
+    const grouped = metrics.reduce((groups, item) => {
+      const key = String(item.name);
+      groups[key] = (groups[key] || 0) + 1;
+      return groups;
+    }, {} as Record<string, number>);
     
     return Object.keys(grouped).reduce((averages, name) => {
       const values = metrics.filter(m => m.name === name).map(m => m.value);
@@ -414,6 +419,6 @@ export function withPerformanceTracking<P extends object>(WrappedComponent: Reac
   return function PerformanceTrackedComponent(props: P) {
     const startTime = Date.now();
     
-    return React.createElement(P, props);
+    return React.createElement(WrappedComponent, props);
   };
 }

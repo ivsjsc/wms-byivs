@@ -10,7 +10,8 @@ import {
   Download,
   Calendar,
   Filter,
-  RefreshCw
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
 import { useAnalytics, usePerformanceMonitor } from '../../lib/analytics';
 
@@ -22,7 +23,7 @@ export default function AnalyticsDashboard({ className }: AnalyticsDashboardProp
   const { getSummary, exportData, clearData } = useAnalytics();
   const { metrics, getMetricStats } = usePerformanceMonitor();
   
-  const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('7d'));
+  const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('7d');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   
   // Calculate date range
@@ -221,7 +222,7 @@ export default function AnalyticsDashboard({ className }: AnalyticsDashboardProp
                           "h-2 rounded-full",
                           categoryColors[category as keyof typeof categoryColors]
                         )}
-                        style={{ width: `${formatPercentage(count, summary.events.total)}%` }}
+                        style={{ width: `${formatPercentage(count as number, summary.events.total)}%` }}
                       ></div>
                     </div>
                     <span className="text-sm text-gray-900 font-medium">{count}</span>
