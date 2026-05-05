@@ -14,8 +14,12 @@ import {
   Clock,
   ArrowRight,
   Package,
-  Barcode
+  Barcode,
+  Plus,
+  Trash2,
+  Save
 } from 'lucide-react';
+import ProductSelect from './ProductSelect';
 
 interface ImportConfig {
   source: 'csv' | 'api' | 'manual';
@@ -29,6 +33,18 @@ interface ExportConfig {
   autoPrint: boolean;
   autoConfirm: boolean;
   priority: 'normal' | 'urgent' | 'express';
+}
+
+interface ManualImportItem {
+  id: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  unit: string;
+  price: number;
+  expiryDate?: string;
+  batchNumber?: string;
+  notes?: string;
 }
 
 export default function InventoryAutomation() {
@@ -48,6 +64,48 @@ export default function InventoryAutomation() {
 
   const [isImportRunning, setIsImportRunning] = useState(false);
   const [isExportRunning, setIsExportRunning] = useState(false);
+  
+  // Manual Import State
+  const [manualImportItems, setManualImportItems] = useState<ManualImportItem[]>([]);
+  const [showManualImport, setShowManualImport] = useState(false);
+
+  // Manual Import Functions
+  const addManualImportItem = () => {
+    const newItem: ManualImportItem = {
+      id: Date.now().toString(),
+      sku: '',
+      productName: '',
+      quantity: 1,
+      unit: 'cái',
+      price: 0,
+    };
+    setManualImportItems([...manualImportItems, newItem]);
+  };
+
+  const updateManualImportItem = (id: string, field: keyof ManualImportItem, value: any) => {
+    setManualImportItems(items =>
+      items.map(item =>
+        item.id === id ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const removeManualImportItem = (id: string) => {
+    setManualImportItems(items => items.filter(item => item.id !== id));
+  };
+
+  const handleProductSelect = (itemId: string, sku: string, productName: string) => {
+    updateManualImportItem(itemId, 'sku', sku);
+    updateManualImportItem(itemId, 'productName', productName);
+  };
+
+  const saveManualImport = () => {
+    // Here you would save to Firestore
+    console.log('Saving manual import:', manualImportItems);
+    // Reset form
+    setManualImportItems([]);
+    setShowManualImport(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -159,6 +217,176 @@ export default function InventoryAutomation() {
               </label>
             </div>
           </div>
+
+          {/* Manual Import Section */}
+          {importConfig.source === 'manual' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-medium text-gray-900">Nhập kho thủ công</h4>
+                <button
+                  onClick={() => setShowManualImport(!showManualImport)}
+                  className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  {showManualImport ? 'Ẩn form' : 'Hiển thị form'}
+                </button>
+              </div>
+              
+              {showManualImport && (
+                <div className="border border-gray-200 rounded-lg p-4 space-y-4">
+                  {/* Add Item Button */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">
+                      {manualImportItems.length} mặt hàng
+                    </span>
+                    <button
+                      onClick={addManualImportItem}
+                      className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span className="text-sm">Thêm hàng hóa</span>
+                    </button>
+                  </div>
+
+                  {/* Items List */}
+                  {manualImportItems.length > 0 && (
+                    <div className="space-y-3">
+                      {manualImportItems.map((item) => (
+                        <div key={item.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h5 className="text-sm font-medium text-gray-900">
+                              Hàng hóa #{manualImportItems.indexOf(item) + 1}
+                            </h5>
+                            <button
+                              onClick={() => removeManualImportItem(item.id)}
+                              className="text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Product Selection */}
+                            <div className="md:col-span-2">
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Sản phẩm
+                              </label>
+                              <ProductSelect
+                                value={item.sku}
+                                onChange={(sku, productName) => handleProductSelect(item.id, sku, productName)}
+                                placeholder="Nhập SKU hoặc Tên hàng..."
+                              />
+                            </div>
+
+                            {/* Quantity */}
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Số lượng
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={item.quantity}
+                                onChange={(e) => updateManualImportItem(item.id, 'quantity', parseInt(e.target.value) || 1)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                            </div>
+
+                            {/* Unit */}
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Đơn vị
+                              </label>
+                              <select
+                                value={item.unit}
+                                onChange={(e) => updateManualImportItem(item.id, 'unit', e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              >
+                                <option value="cái">Cái</option>
+                                <option value="hộp">Hộp</option>
+                                <option value="thùng">Thùng</option>
+                                <option value="kg">Kg</option>
+                                <option value="lít">Lít</option>
+                                <option value="mét">Mét</option>
+                              </select>
+                            </div>
+
+                            {/* Price */}
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Đơn giá (VNĐ)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={item.price}
+                                onChange={(e) => updateManualImportItem(item.id, 'price', parseInt(e.target.value) || 0)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                            </div>
+
+                            {/* Batch Number */}
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Số lô (tùy chọn)
+                              </label>
+                              <input
+                                type="text"
+                                value={item.batchNumber || ''}
+                                onChange={(e) => updateManualImportItem(item.id, 'batchNumber', e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                            </div>
+
+                            {/* Expiry Date */}
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Hạn sử dụng (tùy chọn)
+                              </label>
+                              <input
+                                type="date"
+                                value={item.expiryDate || ''}
+                                onChange={(e) => updateManualImportItem(item.id, 'expiryDate', e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                            </div>
+
+                            {/* Notes */}
+                            <div className="md:col-span-2">
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Ghi chú (tùy chọn)
+                              </label>
+                              <textarea
+                                value={item.notes || ''}
+                                onChange={(e) => updateManualImportItem(item.id, 'notes', e.target.value)}
+                                rows={2}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Save Button */}
+                  {manualImportItems.length > 0 && (
+                    <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+                      <div className="text-sm text-gray-600">
+                        Tổng cộng: {manualImportItems.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm
+                      </div>
+                      <button
+                        onClick={saveManualImport}
+                        className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>Lưu phiếu nhập</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Schedule */}
           <div className="space-y-2">
