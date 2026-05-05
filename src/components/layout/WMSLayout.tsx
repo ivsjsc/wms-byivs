@@ -48,8 +48,13 @@ const navigationModules = [
     id: 'partners',
     name: 'Đối tác',
     icon: Users,
-    href: '/partner-management',
-    description: 'NCC & Khách hàng'
+    href: '/admin/suppliers',
+    description: 'NCC & Khách hàng',
+    subItems: [
+      { id: 'suppliers', name: 'Nhà cung cấp', href: '/admin/suppliers' },
+      { id: 'customers', name: 'Khách hàng', href: '/admin/customers' },
+      { id: 'carriers', name: 'Đơn vị vận chuyển', href: '/admin/carriers' }
+    ]
   },
   {
     id: 'locations',
@@ -97,6 +102,11 @@ const navigationModules = [
 
 export default function WMSLayout({ children, currentModule = 'dashboard' }: WMSLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+
+  const toggleModule = (moduleId: string) => {
+    setExpandedModules(prev => ({ ...prev, [moduleId]: !prev[moduleId] }));
+  };
 
   return (
     <div className="flex h-screen bg-gray-50">
@@ -133,27 +143,58 @@ export default function WMSLayout({ children, currentModule = 'dashboard' }: WMS
             {navigationModules.map((module) => {
               const Icon = module.icon;
               const isActive = currentModule === module.id;
+              const hasSubItems = module.subItems && module.subItems.length > 0;
+              const isExpanded = expandedModules[module.id];
               
               return (
-                <a
-                  key={module.id}
-                  href={module.href}
-                  className={cn(
-                    "flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200",
-                    isActive
-                      ? "bg-blue-50 text-blue-700 border-r-2 border-blue-700"
-                      : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                <div key={module.id}>
+                  <button
+                    onClick={() => hasSubItems ? toggleModule(module.id) : null}
+                    className={cn(
+                      "w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200",
+                      isActive
+                        ? "bg-blue-50 text-blue-700 border-r-2 border-blue-700"
+                        : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                    )}
+                  >
+                    <Icon className={cn(
+                      "w-5 h-5 mr-3",
+                      isActive ? "text-blue-700" : "text-gray-400"
+                    )} />
+                    <div className="flex-1 text-left">
+                      <div className="font-medium">{module.name}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">{module.description}</div>
+                    </div>
+                    {hasSubItems && (
+                      <span className="text-gray-400">
+                        {isExpanded ? '▼' : '▶'}
+                      </span>
+                    )}
+                  </button>
+                  
+                  {/* Sub-items */}
+                  {hasSubItems && isExpanded && (
+                    <div className="ml-8 mt-1 space-y-1">
+                      {module.subItems.map((subItem) => {
+                        const isSubActive = currentModule === subItem.id;
+                        return (
+                          <a
+                            key={subItem.id}
+                            href={subItem.href}
+                            className={cn(
+                              "block px-3 py-2 text-sm rounded-lg transition-colors duration-200",
+                              isSubActive
+                                ? "bg-blue-100 text-blue-700 font-medium"
+                                : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                            )}
+                          >
+                            {subItem.name}
+                          </a>
+                        );
+                      })}
+                    </div>
                   )}
-                >
-                  <Icon className={cn(
-                    "w-5 h-5 mr-3",
-                    isActive ? "text-blue-700" : "text-gray-400"
-                  )} />
-                  <div className="flex-1">
-                    <div className="font-medium">{module.name}</div>
-                    <div className="text-xs text-gray-500 mt-0.5">{module.description}</div>
-                  </div>
-                </a>
+                </div>
               );
             })}
           </nav>
@@ -187,7 +228,19 @@ export default function WMSLayout({ children, currentModule = 'dashboard' }: WMS
 
             <div className="flex items-center space-x-4">
               <h1 className="text-xl font-semibold text-gray-900">
-                {navigationModules.find(m => m.id === currentModule)?.name || 'Dashboard'}
+                {(() => {
+                  const module = navigationModules.find(m => m.id === currentModule);
+                  if (module) return module.name;
+                  
+                  // Check sub-items
+                  for (const m of navigationModules) {
+                    if (m.subItems) {
+                      const subItem = m.subItems.find(s => s.id === currentModule);
+                      if (subItem) return subItem.name;
+                    }
+                  }
+                  return 'Dashboard';
+                })()}
               </h1>
             </div>
 

@@ -6,6 +6,7 @@ import { useLang } from '../contexts/LangContext';
 import { Truck, BoxIcon, AlertTriangle, Plus, X, Ship, CheckCircle2, Loader2 } from 'lucide-react';
 import { formatDateVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
+import CarrierAutocomplete from '../components/partners/CarrierAutocomplete';
 
 /* ─── Types ──────────────────────────────────────── */
 interface ContainerDoc {
@@ -265,7 +266,14 @@ function ContainerDrawer({ orgId, userId, onClose }: { orgId: string | null; use
         </div>
 
         <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">Vận tải</h3>
-        <Field label="Hãng tàu / Forwarder" value={form.shipLine} onChange={(v) => up('shipLine', v)} placeholder="Maersk, Evergreen, ..." />
+        <label className="block">
+          <span className="text-xs font-medium text-foreground/80 mb-1 block">Hãng tàu / Forwarder</span>
+          <CarrierAutocomplete
+            value={form.shipLine}
+            onChange={(v) => up('shipLine', v || '')}
+            placeholder="Chọn hoặc nhập mới hãng tàu"
+          />
+        </label>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tàu (Vessel)" value={form.vessel} onChange={(v) => up('vessel', v)} placeholder="EVER GIVEN" />
           <Field label="Chuyến (Voyage)" value={form.voyage} onChange={(v) => up('voyage', v)} placeholder="E001W" />

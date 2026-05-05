@@ -12,6 +12,7 @@ import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from 
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
+import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
 
 interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; }
 
@@ -145,7 +146,14 @@ export default function NhapKho() {
 
       {step === 0 && (
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label={t('inbound.supplier')} value={info.supplier} onChange={(v) => setInfo({ ...info, supplier: v })} required />
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.supplier')} <span className="text-danger">*</span></span>
+            <SupplierAutocomplete
+              value={info.supplier}
+              onChange={(v) => setInfo({ ...info, supplier: v || '' })}
+              placeholder="Chọn hoặc nhập mới NCC"
+            />
+          </label>
           <label className="block">
             <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('inbound.warehouse')} <span className="text-danger">*</span></span>
             {warehouses.length > 0 ? (

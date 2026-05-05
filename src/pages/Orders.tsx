@@ -10,6 +10,7 @@ import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
+import CustomerAutocomplete from '../components/partners/CustomerAutocomplete';
 
 interface OrderItem { sku: string; name: string; qty: number; price: number }
 
@@ -235,7 +236,14 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          <Field label="Khách hàng *" value={form.customer} onChange={(v) => setForm({ ...form, customer: v })} />
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">Khách hàng <span className="text-danger">*</span></span>
+            <CustomerAutocomplete
+              value={form.customer}
+              onChange={(v) => setForm({ ...form, customer: v || '' })}
+              placeholder="Chọn hoặc nhập mới KH"
+            />
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <Field label="SĐT" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
             <label className="block">
