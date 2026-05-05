@@ -51,7 +51,7 @@ const navItems: { key: TranslationKey; path: string; icon: any; subItems?: { key
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
-  { 
+  ...(role && ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale'].includes(role) ? [{
     key: 'nav.partners', 
     path: '/admin/suppliers', 
     icon: Users,
@@ -60,7 +60,7 @@ const navItems: { key: TranslationKey; path: string; icon: any; subItems?: { key
       { key: 'nav.customers', path: '/admin/customers', icon: User },
       { key: 'nav.carriers', path: '/admin/carriers', icon: Truck },
     ]
-  },
+  }] : []),
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
   { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];
