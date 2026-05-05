@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, KeyRound, Mail, ChevronRight, Loader2, Building2, Package, MapPin, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
@@ -234,6 +234,30 @@ export default function Login() {
             </button>
           </form>
         )}
+
+        {/* Sign Up and Forgot Password Links */}
+        <div className="mt-6 pt-6 border-t border-border space-y-3">
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground">
+              Chưa có tài khoản?{' '}
+              <Link 
+                to="/signup" 
+                className="font-medium text-primary hover:text-primary/80 transition-colors"
+              >
+                Đăng ký ngay
+              </Link>
+            </p>
+          </div>
+          
+          <div className="text-center">
+            <Link 
+              to="/forgot-password" 
+              className="text-sm text-primary hover:text-primary/80 transition-colors"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
+        </div>
 
         <style>{`.input{width:100%;height:40px;padding:0 12px;border:1px solid var(--input);border-radius:6px;background:var(--background);font-size:14px;outline:none}.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent)}`}</style>
       </div>
