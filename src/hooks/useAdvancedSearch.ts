@@ -289,7 +289,7 @@ export function useAdvancedSearch<T extends Record<string, any>>({
       const data = snapshot.docs.map(doc => ({
         id: doc.id,
         ...(doc.data() as Record<string, any>)
-      })) as T[];
+      })) as unknown as T[];
 
       setResults(prev => [...prev, ...data]);
       setLastVisible(snapshot.docs[snapshot.docs.length - 1]);

@@ -23,7 +23,7 @@ interface OutboundRowProps {
   disabled?: boolean;
 }
 
-export default function OutboundRow({
+const OutboundRow: React.FC<OutboundRowProps> = ({
   item,
   index,
   onUpdate,
@@ -34,7 +34,7 @@ export default function OutboundRow({
   lookup,
   inventoryQty,
   disabled = false
-}: OutboundRowProps) {
+}) => {
   const [isFocused, setIsFocused] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -319,3 +319,5 @@ export default function OutboundRow({
     </tr>
   );
 }
+
+export default OutboundRow;

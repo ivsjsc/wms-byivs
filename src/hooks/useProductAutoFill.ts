@@ -280,6 +280,17 @@ export function useProductAutoFill(options: UseProductAutoFillOptions = {}) {
 
 // Helper function to format product info for display
 export function formatProductForDisplay(product: ProductInfo): {
+  name: string;
+  unit: string;
+  stock: number;
+  status: string;
+  location: string;
+  binLocation: string;
+  price: number;
+  category: string;
+  barcode: string;
+  lowStockThreshold: number;
+} {
   return {
     name: product.name,
     unit: product.unit || 'cái',
