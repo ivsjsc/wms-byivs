@@ -18,11 +18,17 @@ import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
 import { useNavigate } from 'react-router-dom';
 
 // Helper component for form fields
-function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
+interface FieldProps {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+}
+
+function Field({ label, children, required = false }: FieldProps) {
   return (
     <label className="block">
       <span className="text-xs font-medium text-foreground/80 mb-1 block">
-        {label} {required && <span className="text-danger">*</span>}
+        {label} {required && <span className="text-red-500">*</span>}
       </span>
       {children}
     </label>
@@ -30,7 +36,12 @@ function Field({ label, children, required = false }: { label: string; children:
 }
 
 // Helper component for info display
-function Info({ label, value }: { label: string; value: string | number }) {
+interface InfoProps {
+  label: string;
+  value: string | number;
+}
+
+function Info({ label, value }: InfoProps) {
   return (
     <div className="flex justify-between py-1">
       <span className="text-[10px] text-muted-foreground uppercase">{label}</span>
@@ -403,13 +414,14 @@ export default function NhapKho() {
                         <SkuAutocomplete
                           value={it.sku}
                           onChange={(v) => updateItem(i, { sku: v })}
+                          search={search}
+                          lookup={lookup}
                           onSelect={(p) => {
                             updateItem(i, {
                               sku: p.sku,
                               name: p.name || it.name,
                               cost: p.cost ?? it.cost,
                               unit: p.unit,
-                              category: p.category,
                             });
                             if (currentOrgId && user?.uid) {
                               writeAuditLog(currentOrgId, user.uid, {
@@ -422,7 +434,7 @@ export default function NhapKho() {
                                   unit: p.unit, 
                                   category: p.category,
                                   cost: p.cost 
-                                },
+                                }
                               });
                             }
                           }}
