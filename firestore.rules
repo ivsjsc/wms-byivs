@@ -154,6 +154,11 @@ service cloud.firestore {
         allow update: if (isAdmin(orgId) || request.auth.uid == userId) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
       }
+      
+      // ── userProfiles list access for admins ──
+      match /userProfiles {
+        allow list: if isAdmin(orgId) || isOwner(orgId);
+      }
 
       // ── Audit Logs (Enhanced) ──
       match /auditLogs/{logId} {
