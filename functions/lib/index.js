@@ -56,7 +56,7 @@ async function requireOrgAdmin(orgId, uid) {
     }
 }
 export const createSubAccount = onCall({
-    cors: true,
+    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
