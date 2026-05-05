@@ -28,24 +28,21 @@ service cloud.firestore {
       return /databases/$(database)/documents/organizations/$(orgId);
     }
 
-    // ƯU TIÊN TOKEN – chỉ get khi thiếu
-    function tokenRole(orgId) {
+    // ƯU TIÊN TOKEN – chỉ get khi thiếu (tiết kiệm read billing)
+    // Thứ tự ưu tiên: token claims → user doc → owner UID fallback
+    function hasTokenRole(orgId) {
       return isSignedIn()
         && request.auth.token.orgId == orgId
-        && 'role' in request.auth.token
-       ? request.auth.token.role : null;
-    }
-
-    function isOwnerByUid(orgId) {
-      return isSignedIn()
-        && exists(orgPath(orgId))
-        && get(orgPath(orgId)).data.ownerUid == uid();
+        && 'role' in request.auth.token;
     }
 
     function memberRole(orgId) {
-      return tokenRole(orgId)!= null? tokenRole(orgId)
-        : exists(userPath(orgId))? get(userPath(orgId)).data.role
-        : isOwnerByUid(orgId)? 'owner'
+      // 1. Token claims (miễn phí, không tốn read)
+      return hasTokenRole(orgId) ? request.auth.token.role
+        // 2. User doc (1 read nếu exists, tránh gọi get() nếu không tồn tại)
+        : exists(userPath(orgId)) ? get(userPath(orgId)).data.role
+        // 3. Owner fallback (1 read - chỉ khi cả 2 trên đều miss)
+        : (exists(orgPath(orgId)) && get(orgPath(orgId)).data.ownerUid == uid()) ? 'owner'
         : null;
     }
 

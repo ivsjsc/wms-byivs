@@ -12,7 +12,12 @@
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
     "test:rules": "cross-env NODE_OPTIONS=--experimental-vm-modules jest tests/firestore.rules.test.js",
     "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch",
-    "test:ci": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --ci --coverage --watchAll=false"
+    "test:ci": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --ci --coverage --watchAll=false",
+    "deploy:firestore": "firebase deploy --only firestore",
+    "deploy:indexes": "firebase deploy --only firestore:indexes",
+    "deploy:rules": "firebase deploy --only firestore:rules",
+    "emulator": "firebase emulators:start",
+    "emulator:seed": "firebase emulators:start --import=./seed"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
