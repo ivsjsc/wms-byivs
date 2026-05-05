@@ -46,7 +46,6 @@ const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: {
   { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
   { key: 'nav.inbound', path: '/nhap-kho', icon: Download },
   { key: 'nav.outbound', path: '/xuat-kho', icon: Upload },
-  { key: 'nav.transfer', path: '/dieu-chuyen', icon: ArrowLeftRight },
   { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList },
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },

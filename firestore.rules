@@ -231,7 +231,7 @@ service cloud.firestore {
     // Transactions collection (Inbound/Outbound/Transfer/Stocktake)
     match /organizations/{orgId}/transactions/{txnId} {
       allow read: if isMember(orgId);
-      allow create: if canManageInventory(orgId) && hasValidTransactionData();
+      allow create: if isMember(orgId) && hasValidTransactionData();
       allow update: if canManageInventory(orgId);
       allow delete: if isAdmin(orgId);
       
