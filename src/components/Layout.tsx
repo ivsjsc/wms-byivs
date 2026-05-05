@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -40,7 +40,7 @@ import NotificationBell from './Notifications/NotificationBell';
 import NotificationSettings from './Notifications/NotificationSettings';
 import type { TranslationKey } from '../lib/i18n';
 
-const navItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
+const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
   { key: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard },
   { key: 'nav.products', path: '/hang-hoa', icon: Package },
   { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
@@ -51,16 +51,6 @@ const navItems: { key: TranslationKey; path: string; icon: any; subItems?: { key
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
-  ...(role && ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale'].includes(role) ? [{
-    key: 'nav.partners', 
-    path: '/admin/suppliers', 
-    icon: Users,
-    subItems: [
-      { key: 'nav.suppliers', path: '/admin/suppliers', icon: Building },
-      { key: 'nav.customers', path: '/admin/customers', icon: User },
-      { key: 'nav.carriers', path: '/admin/carriers', icon: Truck },
-    ]
-  }] : []),
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
   { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];
@@ -71,6 +61,32 @@ export default function Layout() {
   const { resolved, setTheme } = useTheme();
   const { lang, setLang, t } = useLang();
   const online = useOnline();
+
+  // Dynamic nav items with role-based access control
+  const navItems = useMemo(() => {
+    const items = [...baseNavItems];
+    
+    // Add Partners menu for authorized roles
+    if (role && ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale'].includes(role)) {
+      const partnersIndex = items.findIndex(item => item.key === 'nav.admin');
+      const partnersMenu = {
+        key: 'nav.partners' as TranslationKey,
+        path: '/admin/suppliers',
+        icon: Users,
+        subItems: [
+          { key: 'nav.suppliers' as TranslationKey, path: '/admin/suppliers', icon: Building },
+          { key: 'nav.customers' as TranslationKey, path: '/admin/customers', icon: User },
+          { key: 'nav.carriers' as TranslationKey, path: '/admin/carriers', icon: Truck },
+        ]
+      };
+      
+      if (partnersIndex > -1) {
+        items.splice(partnersIndex, 0, partnersMenu);
+      }
+    }
+    
+    return items;
+  }, [role]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
