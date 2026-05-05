@@ -234,7 +234,7 @@ service cloud.firestore {
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
           validOrg(incoming(), orgId) && 
-          incoming().ownerId == uid();
+          (incoming().ownerId == uid() || incoming().ownerId == null);
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
@@ -254,7 +254,7 @@ service cloud.firestore {
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
           validOrg(incoming(), orgId) && 
-          incoming().ownerId == uid();
+          (incoming().ownerId == uid() || incoming().ownerId == null);
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
@@ -274,7 +274,7 @@ service cloud.firestore {
         // Create: user đã đăng nhập, có orgId và đúng ownerId
         allow create: if isSignedIn() && 
           validOrg(incoming(), orgId) && 
-          incoming().ownerId == uid();
+          (incoming().ownerId == uid() || incoming().ownerId == null);
         
         // Update: chỉ chủ sở hữu hoặc admin được cập nhật
         allow update: if isSignedIn() && 
