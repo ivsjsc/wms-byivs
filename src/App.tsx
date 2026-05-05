@@ -7,6 +7,8 @@ import { LangProvider } from './contexts/LangContext';
 import { Protected } from './components/Protected';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import SignUp from './components/auth/SignUp';
+import ForgotPassword from './components/auth/ForgotPassword';
 import PWAInstall from './components/PWAInstall';
 
 // Lazy-load all protected routes for code splitting
@@ -92,6 +94,8 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route
               path="/"
               element={
