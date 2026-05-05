@@ -4,10 +4,12 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useWarehouses } from '../lib/useWarehouses';
+import { useProducts } from '../lib/useProducts';
 import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw, Clock } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
+import SkuAutocomplete from '../components/SkuAutocomplete';
 
 interface OrderItem { sku: string; name: string; qty: number; price: number }
 
@@ -185,6 +187,7 @@ export default function DonHang() {
 
 /* ---- Create drawer ---- */
 function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void }) {
+  const { lookup, search } = useProducts(orgId);
   const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', warehouse: '', notes: '' });
   const [items, setItems] = useState<OrderItem[]>([{ sku: '', name: '', qty: 1, price: 0 }]);
   const [busy, setBusy] = useState(false);
@@ -263,7 +266,20 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
             </div>
             {items.map((it, i) => (
               <div key={i} className="grid grid-cols-12 gap-2 mb-2">
-                <input className="col-span-3 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder="SKU" value={it.sku} onChange={(e) => { const n = [...items]; n[i] = { ...it, sku: e.target.value }; setItems(n); }} />
+                <div className="col-span-3">
+                  <SkuAutocomplete
+                    value={it.sku}
+                    onChange={(v) => { const n = [...items]; n[i] = { ...it, sku: v }; setItems(n); }}
+                    onSelect={(p) => {
+                      const n = [...items];
+                      n[i] = { ...it, sku: p.sku, name: p.name || it.name, price: p.price ?? it.price };
+                      setItems(n);
+                    }}
+                    search={search}
+                    lookup={lookup}
+                    placeholder="SKU"
+                  />
+                </div>
                 <input className="col-span-4 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder="Tên" value={it.name} onChange={(e) => { const n = [...items]; n[i] = { ...it, name: e.target.value }; setItems(n); }} />
                 <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="SL" value={it.qty} onChange={(e) => { const n = [...items]; n[i] = { ...it, qty: Number(e.target.value) }; setItems(n); }} />
                 <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="Giá" value={it.price} onChange={(e) => { const n = [...items]; n[i] = { ...it, price: Number(e.target.value) }; setItems(n); }} />

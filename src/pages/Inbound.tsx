@@ -7,9 +7,11 @@ import { Plus, Trash2, ScanLine, Printer, Check, Upload, FileSpreadsheet, Camera
 import { formatVND, formatNumberVN } from '../lib/format';
 import { ReceiptA5 } from '../components/ReceiptA5';
 import { useWarehouses } from '../lib/useWarehouses';
+import { useProducts } from '../lib/useProducts';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
+import SkuAutocomplete from '../components/SkuAutocomplete';
 
 interface Item { sku: string; name: string; qty: number; cost: number; lot?: string; expiry?: string; }
 
@@ -19,6 +21,7 @@ export default function NhapKho() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
   const warehouses = useWarehouses(currentOrgId);
+  const { lookup, search } = useProducts(currentOrgId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [info, setInfo] = useState({ supplier: '', warehouse: '', invoice: '', note: '' });
@@ -197,18 +200,39 @@ export default function NhapKho() {
                 {items.length === 0 && (
                   <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">Chưa có dòng. Bấm "Thêm dòng" hoặc quét barcode.</td></tr>
                 )}
-                {items.map((it, i) => (
-                  <tr key={i} className="border-b border-border">
-                    <td className="py-1 pr-2"><input className="cell" value={it.sku} onChange={(e) => updateItem(i, { sku: e.target.value })} /></td>
-                    <td className="py-1 pr-2"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
-                    <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
-                    <td className="py-1 pr-2"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
-                    <td className="py-1 pr-2"><input className="cell mono" placeholder="Lot..." value={it.lot ?? ''} onChange={(e) => updateItem(i, { lot: e.target.value })} /></td>
-                    <td className="py-1 pr-2"><input type="date" className="cell tabular" value={it.expiry ?? ''} onChange={(e) => updateItem(i, { expiry: e.target.value })} /></td>
-                    <td className="py-1 pr-2 text-right tabular font-medium">{formatVND(it.qty * it.cost)}</td>
-                    <td className="py-1"><button className="text-danger hover:opacity-80" onClick={() => removeItem(i)}><Trash2 className="h-4 w-4" /></button></td>
-                  </tr>
-                ))}
+                {items.map((it, i) => {
+                  const product = lookup(it.sku);
+                  const expiryRequired = product?.isExpiryRequired;
+                  const missingExpiry = expiryRequired && !it.expiry;
+                  return (
+                    <tr key={i} className="border-b border-border">
+                      <td className="py-1 pr-2 align-top">
+                        <SkuAutocomplete
+                          value={it.sku}
+                          onChange={(v) => updateItem(i, { sku: v })}
+                          onSelect={(p) => updateItem(i, {
+                            sku: p.sku,
+                            name: p.name || it.name,
+                            cost: p.cost ?? it.cost,
+                          })}
+                          search={search}
+                          lookup={lookup}
+                          placeholder="SKU / Tên / Barcode…"
+                        />
+                        {expiryRequired && (
+                          <div className="text-[10px] text-warning mt-0.5">⚠ Yêu cầu HSD</div>
+                        )}
+                      </td>
+                      <td className="py-1 pr-2 align-top"><input className="cell" value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} /></td>
+                      <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.qty} onChange={(e) => updateItem(i, { qty: Number(e.target.value) })} /></td>
+                      <td className="py-1 pr-2 align-top"><input type="number" min={0} className="cell text-right tabular" value={it.cost} onChange={(e) => updateItem(i, { cost: Number(e.target.value) })} /></td>
+                      <td className="py-1 pr-2 align-top"><input className="cell mono" placeholder="Lot..." value={it.lot ?? ''} onChange={(e) => updateItem(i, { lot: e.target.value })} /></td>
+                      <td className="py-1 pr-2 align-top"><input type="date" className={`cell tabular ${missingExpiry ? 'border-warning' : ''}`} value={it.expiry ?? ''} onChange={(e) => updateItem(i, { expiry: e.target.value })} /></td>
+                      <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">{formatVND(it.qty * it.cost)}</td>
+                      <td className="py-1 align-top"><button className="text-danger hover:opacity-80 mt-1" onClick={() => removeItem(i)}><Trash2 className="h-4 w-4" /></button></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
