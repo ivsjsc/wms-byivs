@@ -42,36 +42,6 @@ export default function SkuAutocomplete({
   const timeoutIdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Debounced search with 300ms delay
-  const debouncedSearch = useMemo(
-    () => {
-      let timeoutId: ReturnType<typeof setTimeout> | null = null;
-      return (q: string) => {
-        if (timeoutId) clearTimeout(timeoutId);
-        timeoutId = setTimeout(async () => {
-          if (!q || q.length < 2) {
-            setOptions([]);
-            return;
-          }
-          setLoading(true);
-          try {
-            const results = await search(q);
-            setOptions(results);
-          } finally {
-            setLoading(false);
-          }
-        }, 300);
-      };
-    },
-    [search]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
-    };
-  }, []);
-
-  // Debounced search with 300ms delay
   const debouncedSearch = useCallback((q: string) => {
     if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
     
@@ -83,13 +53,19 @@ export default function SkuAutocomplete({
     timeoutIdRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const results = await search(q, 12);
+        const results = await search(q);
         setOptions(results);
       } finally {
         setLoading(false);
       }
     }, 300);
   }, [search]);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
+    };
+  }, []);
 
   // Filter by warehouse inventory if provided
   const matches = useMemo(() => {
@@ -183,11 +159,11 @@ export default function SkuAutocomplete({
               {matches.length} kết quả
             </div>
             <div className="space-y-1">
-              {options.map((product, index) => (
+              {matches.map((product, index) => (
                 <div
                   key={product.id}
-                  className="p-2 hover:bg-muted cursor-pointer rounded"
-                  onClick={() => handleSelect(product)}
+                  className={`p-2 hover:bg-muted cursor-pointer rounded ${index === highlight ? 'bg-muted' : ''}`}
+                  onClick={() => choose(product)}
                 >
                   <div className="flex justify-between items-start">
                     <div>
@@ -195,19 +171,17 @@ export default function SkuAutocomplete({
                       <div className="text-sm font-medium">{product.name}</div>
                     </div>
                     <div className="text-right text-xs text-muted-foreground">
+                      {warehouseFilter && inventoryQty && (
+                        <span className={`text-[10px] tabular px-1.5 py-0.5 rounded ${inventoryQty(product.sku, warehouseFilter) > 0 ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
+                          Tồn: {inventoryQty(product.sku, warehouseFilter)}
+                        </span>
+                      )}
                       <div>{product.unit || 'sp'}</div>
                       <div className="text-primary font-medium">{product.cost || 0}</div>
                     </div>
-                    {stock !== undefined && (
-                      <span className={`text-[10px] tabular px-1.5 py-0.5 rounded ${stock > 0 ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
-                        Tồn: {stock}
-                      </span>
-                    )}
-                    {p.unit && <span className="text-[10px] text-muted-foreground">{p.unit}</span>}
-                    {p.cost && <span className="text-[10px] text-primary font-medium">{p.cost}</span>}
-                  </button>
-                );
-              })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
