@@ -223,6 +223,27 @@ service cloud.firestore {
         allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
         allow delete: if isAdmin(orgId);
       }
+
+      // ── Suppliers (master data) ──
+      match /suppliers/{supplierId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId) && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Customers (master data) ──
+      match /customers/{customerId} {
+        allow read: if isMember(orgId);
+        allow create, update: if memberRole(orgId) in ROLES().ORDER && validOrg(incoming(), orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Carriers (master data) ──
+      match /carriers/{carrierId} {
+        allow read: if isMember(orgId);
+        // API keys editable by admin only
+        allow create, update, delete: if isAdmin(orgId) && validOrg(incoming(), orgId);
+      }
     }
   }
 }
