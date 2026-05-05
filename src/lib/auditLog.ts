@@ -34,6 +34,16 @@ export type AuditAction =
   | 'UPDATE_WAREHOUSE'
   | 'DELETE_WAREHOUSE'
   | 'TOGGLE_WAREHOUSE'
+  // Suppliers / Customers / Carriers (master data)
+  | 'CREATE_SUPPLIER'
+  | 'UPDATE_SUPPLIER'
+  | 'DELETE_SUPPLIER'
+  | 'CREATE_CUSTOMER'
+  | 'UPDATE_CUSTOMER'
+  | 'DELETE_CUSTOMER'
+  | 'CREATE_CARRIER'
+  | 'UPDATE_CARRIER'
+  | 'DELETE_CARRIER'
   // Org
   | 'UPDATE_ORG_INFO'
   // Auth / Users
