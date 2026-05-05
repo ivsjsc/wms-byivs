@@ -13,7 +13,8 @@ interface SupplierDrawerProps {
 }
 
 export default function SupplierDrawer({ supplier, open, onClose, onSave }: SupplierDrawerProps) {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
+  const { createSupplier, updateSupplier } = useSuppliers(currentOrgId);
   const [activeTab, setActiveTab] = useState<'profile' | 'transactions' | 'products' | 'analytics'>('profile');
   const [formData, setFormData] = useState<Partial<Supplier>>({
     code: supplier?.code || '',
@@ -38,27 +39,13 @@ export default function SupplierDrawer({ supplier, open, onClose, onSave }: Supp
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentOrgId) return;
+    if (!currentOrgId || !user?.uid) return;
 
     try {
-      const supplierData = {
-        ...formData,
-        updatedAt: serverTimestamp()
-      };
-
       if (supplier?.id) {
-        await updateDoc(doc(db, 'organizations', currentOrgId, 'suppliers', supplier.id), supplierData);
+        await updateSupplier(supplier.id, formData, user.uid);
       } else {
-        const newCode = formData.code || `NCC-${String(Date.now()).slice(-4)}`;
-        await setDoc(doc(db, 'organizations', currentOrgId, 'suppliers', newCode), {
-          ...supplierData,
-          code: newCode,
-          id: newCode,
-          createdBy: currentOrgId,
-          createdAt: serverTimestamp(),
-          totalPurchase: 0,
-          txnCount: 0
-        });
+        await createSupplier(formData as Supplier, user.uid);
       }
       onSave();
     } catch (error) {

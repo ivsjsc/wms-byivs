@@ -7,8 +7,8 @@ import CustomerDrawer from './CustomerDrawer';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function CustomersPage() {
-  const { currentOrgId } = useAuth();
-  const { customers } = useCustomers(currentOrgId);
+  const { currentOrgId, user } = useAuth();
+  const { customers, createCustomer, updateCustomer } = useCustomers(currentOrgId);
   const loading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);

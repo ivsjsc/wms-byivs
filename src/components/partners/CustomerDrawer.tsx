@@ -13,7 +13,8 @@ interface CustomerDrawerProps {
 }
 
 export default function CustomerDrawer({ customer, open, onClose, onSave }: CustomerDrawerProps) {
-  const { currentOrgId } = useAuth();
+  const { currentOrgId, user } = useAuth();
+  const { createCustomer, updateCustomer } = useCustomers(currentOrgId);
   const [activeTab, setActiveTab] = useState<'profile' | 'orders' | 'debt' | 'activity'>('profile');
   const [formData, setFormData] = useState<Partial<Customer>>({
     code: customer?.code || '',
@@ -36,29 +37,13 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentOrgId) return;
+    if (!currentOrgId || !user?.uid) return;
 
     try {
-      const customerData = {
-        ...formData,
-        updatedAt: serverTimestamp()
-      };
-
       if (customer?.id) {
-        await updateDoc(doc(db, 'organizations', currentOrgId, 'customers', customer.id), customerData);
+        await updateCustomer(customer.id, formData, user.uid);
       } else {
-        const newCode = formData.code || `KH-${String(Date.now()).slice(-4)}`;
-        await setDoc(doc(db, 'organizations', currentOrgId, 'customers', newCode), {
-          ...customerData,
-          code: newCode,
-          id: newCode,
-          createdBy: currentOrgId,
-          createdAt: serverTimestamp(),
-          totalSpent: 0,
-          orderCount: 0,
-          avgOrderValue: 0,
-          outstandingDebt: 0
-        });
+        await createCustomer(formData as Customer, user.uid);
       }
       onSave();
     } catch (error) {
