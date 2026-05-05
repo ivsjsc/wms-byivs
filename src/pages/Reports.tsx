@@ -100,7 +100,7 @@ export default function BaoCao() {
     showExported('all');
   };
 
-  const exportReport = (key: string) => {
+  const exportReport = async (key: string) => {
     setLoading(true);
     setTimeout(async () => {
       try {

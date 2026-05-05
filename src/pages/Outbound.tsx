@@ -483,7 +483,7 @@ export default function XuatKho() {
 
           <div className="md:col-span-2 flex justify-end">
             <button
-              disabled={!customerValid || !carrierValid || !receivingWarehouseValid || !info.warehouse}
+              disabled={!canSubmit}
               onClick={() => setStep(1)}
               className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
             >
