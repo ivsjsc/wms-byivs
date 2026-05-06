@@ -11,7 +11,7 @@
  *   - Mobile-friendly card mode
  *   - Keyboard: Esc close, / focus search, Ctrl+A select visible, Enter confirm
  */
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useProducts } from '../lib/useProducts';

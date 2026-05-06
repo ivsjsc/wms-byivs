@@ -1534,6 +1534,43 @@ const dict = {
   'debtSummary.customerList': { vi: 'Danh sách khách hàng', en: 'Customer List' },
   'debtSummary.noCustomers': { vi: 'Không có khách hàng nào', en: 'No customers' },
 
+  // Supplier Management
+  'supplier.name': { vi: 'Tên nhà cung cấp', en: 'Supplier Name' },
+  'supplier.code': { vi: 'Mã NCC', en: 'Supplier Code' },
+  'supplier.legalName': { vi: 'Tên pháp lý', en: 'Legal Name' },
+  'supplier.taxCode': { vi: 'Mã số thuế', en: 'Tax Code' },
+  'supplier.codePlaceholder': { vi: 'Mã nhà cung cấp (tự tạo nếu để trống)', en: 'Supplier code (auto-generated if empty)' },
+  'supplier.namePlaceholder': { vi: 'Tên nhà cung cấp', en: 'Supplier name' },
+  'supplier.legalNamePlaceholder': { vi: 'Tên công ty đầy đủ', en: 'Full company name' },
+  'suppliers.paused': { vi: 'Tạm dừng', en: 'Paused' },
+  'suppliers.blacklisted': { vi: 'Blacklist', en: 'Blacklisted' },
+
+  // Customer Management  
+  'customers.b2b': { vi: 'B2B', en: 'B2B' },
+  'customers.b2c': { vi: 'B2C', en: 'B2C' },
+  'customers.active': { vi: 'Hoạt động', en: 'Active' },
+  'customers.inactive': { vi: 'Tạm ngừng', en: 'Inactive' },
+  'customers.blocked': { vi: 'Đã khóa', en: 'Blocked' },
+  'customers.allTiers': { vi: 'Tất cả', en: 'All' },
+  'customers.new': { vi: 'Mới', en: 'New' },
+  'customers.regular': { vi: 'Thường', en: 'Regular' },
+  'customers.vip': { vi: 'VIP', en: 'VIP' },
+  'customers.wholesale': { vi: 'Buôn', en: 'Wholesale' },
+  'customers.outstandingDebt': { vi: 'Công nợ', en: 'Outstanding Debt' },
+  'customers.viewDetails': { vi: 'Xem chi tiết', en: 'View Details' },
+  'customers.edit': { vi: 'Sửa', en: 'Edit' },
+  'customers.delete': { vi: 'Xóa', en: 'Delete' },
+  'customers.individuals': { vi: 'Cá nhân', en: 'Individuals' },
+  'customers.businesses': { vi: 'Doanh nghiệp', en: 'Businesses' },
+
+  // Carrier Management
+  'carriers.standard_service': { vi: 'Tiêu chuẩn', en: 'Standard' },
+  'carriers.express_service': { vi: 'Hỏa tốc', en: 'Express' },
+  'carriers_standard_service': { vi: 'Tiêu chuẩn', en: 'Standard' },
+  'carriers_express_service': { vi: 'Hỏa tốc', en: 'Express' },
+  'customers_b2b': { vi: 'B2B', en: 'B2B' },
+  'customers_b2c': { vi: 'B2C', en: 'B2C' },
+
   } as const;
 
 export type TranslationKey = keyof typeof dict;

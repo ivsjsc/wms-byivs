@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLang } from '../../contexts/LangContext';
+import { useLang } from '../contexts/LangContext';
 
 interface SupplierFormData {
   // Basic Information

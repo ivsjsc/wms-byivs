@@ -166,7 +166,17 @@ function KpiCard({ title, value, icon: Icon, tone }: { title: string; value: num
 
 /* ─── Container Card ──────────────────────────────── */
 function ContainerCard({ container: c, onClick, ...rest }: { container: ContainerDoc; onClick: () => void; key?: string }) {
+  const { t } = useLang();
   const now = new Date();
+  
+  const statusLabels: Record<string, string> = {
+    BOOKED: t('logistic.statusBooked'), LOADING: t('logistic.statusLoading'), IN_TRANSIT: t('logistic.statusInTransit'),
+    AT_PORT: t('logistic.statusAtPort'), CLEARED: t('logistic.statusCleared'), DELIVERED: t('logistic.statusDelivered'),
+  };
+  const statusTone: Record<string, string> = {
+    BOOKED: 'tag-muted', LOADING: 'tag-info', IN_TRANSIT: 'tag-warning',
+    AT_PORT: 'tag-warning', CLEARED: 'tag-success', DELIVERED: 'tag-success',
+  };
   const daysLeft = c.freeTimeEnd ? Math.ceil((new Date(c.freeTimeEnd).getTime() - now.getTime()) / 86400000) : null;
   const isAlert = daysLeft !== null && daysLeft <= 3 && c.status !== 'DELIVERED';
 
@@ -206,6 +216,7 @@ function ContainerCard({ container: c, onClick, ...rest }: { container: Containe
 
 /* ─── Create Drawer ──────────────────────────────── */
 function ContainerDrawer({ orgId, userId, onClose }: { orgId: string | null; userId?: string; onClose: () => void }) {
+  const { t } = useLang();
   const [form, setForm] = useState({
     containerNo: '', type: '40HC' as string, shipLine: '', vessel: '', voyage: '',
     pol: '', pod: '', etd: '', eta: '', freeTimeDays: 14,
@@ -319,8 +330,18 @@ function ContainerDrawer({ orgId, userId, onClose }: { orgId: string | null; use
 
 /* ─── Detail Drawer ──────────────────────────────── */
 function ContainerDetailDrawer({ container, orgId, userId, onClose }: { container: ContainerDoc; orgId: string | null; userId?: string; onClose: () => void }) {
+  const { t } = useLang();
   const [status, setStatus] = useState(container.status ?? 'BOOKED');
   const [busy, setBusy] = useState(false);
+  
+  const statusLabels: Record<string, string> = {
+    BOOKED: t('logistic.statusBooked'), LOADING: t('logistic.statusLoading'), IN_TRANSIT: t('logistic.statusInTransit'),
+    AT_PORT: t('logistic.statusAtPort'), CLEARED: t('logistic.statusCleared'), DELIVERED: t('logistic.statusDelivered'),
+  };
+  const statusTone: Record<string, string> = {
+    BOOKED: 'tag-muted', LOADING: 'tag-info', IN_TRANSIT: 'tag-warning',
+    AT_PORT: 'tag-warning', CLEARED: 'tag-success', DELIVERED: 'tag-success',
+  };
 
   const updateStatus = async (newStatus: string) => {
     if (!orgId) return;
