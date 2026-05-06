@@ -126,8 +126,8 @@ export default function Admin() {
   if (role !== 'owner' && role !== 'admin') {
     return (
       <div className="p-6">
-        <h1 className="text-lg font-semibold">{t('admin.accessRequired')}</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-lg font-semibold" data-lang-key="admin.accessRequired">{t('admin.accessRequired')}</h1>
+        <p className="text-sm text-muted-foreground" data-lang-key="admin.accessDenied">
           {t('admin.accessDenied')}
         </p>
       </div>
@@ -155,13 +155,13 @@ export default function Admin() {
     <div className="page-container space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
-          <ShieldCheck className="h-6 w-6 text-primary" /> {t('nav.admin')}
+          <ShieldCheck className="h-6 w-6 text-primary" /> <span data-lang-key="nav.admin">{t('nav.admin')}</span>
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground" data-lang-key="admin.subtitle">
           {t('admin.subtitle')}
         </p>
-        <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded" data-lang-key="admin.testDb">
-          Test DB Access
+        <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded" data-lang-key="admin_test_db">
+          {t('admin_test_db')}
         </button>
       </header>
 
@@ -180,6 +180,7 @@ export default function Admin() {
                 ? 'border-primary text-primary font-medium'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
+            data-lang-key={`admin.${k}`}
           >
             <Icon className="h-4 w-4" /> {label}
           </button>
@@ -206,12 +207,14 @@ function TabWarehouses({ orgId, isOwner, userId }: { orgId: string | null; isOwn
         <button
           onClick={() => setSection('org')}
           className={`px-3 py-1.5 text-xs rounded-md font-medium ${section === 'org' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+          data-lang-key="admin.companyInfo"
         >
           <Building2 className="inline h-3.5 w-3.5 mr-1" /> {t('admin.companyInfo')}
         </button>
         <button
           onClick={() => setSection('wh')}
           className={`px-3 py-1.5 text-xs rounded-md font-medium ${section === 'wh' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+          data-lang-key="admin.warehouseList"
         >
           <Warehouse className="inline h-3.5 w-3.5 mr-1" /> {t('admin.warehouseList')}
         </button>
@@ -269,58 +272,64 @@ function OrgInfoSection({ orgId, isOwner, userId }: { orgId: string | null; isOw
   return (
     <div className="bg-card border border-border rounded-lg p-5 space-y-5">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-base inline-flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-primary" /> Thông tin tổ chức / Công ty
+        <h3 className="font-semibold text-base inline-flex items-center gap-2" data-lang-key="admin.companyInfo">
+          <Building2 className="h-5 w-5 text-primary" /> {t('admin.companyInfo')}
         </h3>
         <button
           onClick={save}
           disabled={busy}
           className="inline-flex items-center gap-2 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
         >
-          <Save className="h-4 w-4" /> {busy ? 'Đang lưu…' : saved ? '✓ Đã lưu' : 'Lưu thay đổi'}
+          <Save className="h-4 w-4" /> {busy ? t('common.loading') : saved ? t('admin.saved') : t('admin.save')}
         </button>
       </div>
 
       {/* Cơ bản */}
       <fieldset className="space-y-3">
-        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Thông tin cơ bản</legend>
+        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2" data-lang-key="common.basicInfo">
+          {t('common.basicInfo')}
+        </legend>
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Tên tổ chức (hiển thị)" value={info.name ?? ''} onChange={(v) => up('name', v)} placeholder="VD: IVS Logistics" icon={<Building2 className="h-4 w-4" />} />
-          <Field label="Tên pháp nhân (công ty)" value={info.companyName ?? ''} onChange={(v) => up('companyName', v)} placeholder="VD: Công ty TNHH IVS Việt Nam" icon={<FileText className="h-4 w-4" />} />
+          <Field label={t('common.orgName')} value={info.name ?? ''} onChange={(v) => up('name', v)} placeholder={t('common.orgNamePlaceholder')} icon={<Building2 className="h-4 w-4" />} />
+          <Field label={t('common.companyLegalName')} value={info.companyName ?? ''} onChange={(v) => up('companyName', v)} placeholder={t('common.companyLegalNamePlaceholder')} icon={<FileText className="h-4 w-4" />} />
         </div>
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Mã số thuế (MST)" value={info.taxId ?? ''} onChange={(v) => up('taxId', v)} placeholder="VD: 0123456789" icon={<Hash className="h-4 w-4" />} />
-          <Field label="Người đại diện" value={info.representative ?? ''} onChange={(v) => up('representative', v)} placeholder="Họ và tên" />
+          <Field label={t('common.taxId')} value={info.taxId ?? ''} onChange={(v) => up('taxId', v)} placeholder={t('common.taxIdPlaceholder')} icon={<Hash className="h-4 w-4" />} />
+          <Field label={t('common.representative')} value={info.representative ?? ''} onChange={(v) => up('representative', v)} placeholder={t('common.representativePlaceholder')} />
         </div>
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Chức danh" value={info.representativeTitle ?? ''} onChange={(v) => up('representativeTitle', v)} placeholder="VD: Giám đốc" />
-          <Field label="Địa chỉ" value={info.address ?? ''} onChange={(v) => up('address', v)} placeholder="Số nhà, đường, quận/huyện, tỉnh/TP" icon={<MapPin className="h-4 w-4" />} />
+          <Field label={t('common.representativeTitle')} value={info.representativeTitle ?? ''} onChange={(v) => up('representativeTitle', v)} placeholder={t('common.representativeTitlePlaceholder')} />
+          <Field label={t('common.address')} value={info.address ?? ''} onChange={(v) => up('address', v)} placeholder={t('common.addressPlaceholder')} icon={<MapPin className="h-4 w-4" />} />
         </div>
       </fieldset>
 
       {/* Liên hệ */}
       <fieldset className="space-y-3">
-        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Liên hệ</legend>
+        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2" data-lang-key="common.contactInfo">
+          {t('common.contactInfo')}
+        </legend>
         <div className="grid md:grid-cols-3 gap-3">
-          <Field label="Số điện thoại" value={info.phone ?? ''} onChange={(v) => up('phone', v)} placeholder="0901 234 567" icon={<Phone className="h-4 w-4" />} />
-          <Field label="Email" value={info.email ?? ''} onChange={(v) => up('email', v)} placeholder="info@company.vn" icon={<Mail className="h-4 w-4" />} type="email" />
-          <Field label="Website" value={info.website ?? ''} onChange={(v) => up('website', v)} placeholder="https://company.vn" icon={<Globe className="h-4 w-4" />} />
+          <Field label={t('common.phone')} value={info.phone ?? ''} onChange={(v) => up('phone', v)} placeholder={t('common.phonePlaceholder')} icon={<Phone className="h-4 w-4" />} />
+          <Field label={t('common.email')} value={info.email ?? ''} onChange={(v) => up('email', v)} placeholder={t('common.emailPlaceholder')} icon={<Mail className="h-4 w-4" />} type="email" />
+          <Field label={t('common.website')} value={info.website ?? ''} onChange={(v) => up('website', v)} placeholder={t('common.websitePlaceholder')} icon={<Globe className="h-4 w-4" />} />
         </div>
       </fieldset>
 
       {/* Ngân hàng */}
       <fieldset className="space-y-3">
-        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Thông tin ngân hàng</legend>
+        <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2" data-lang-key="common.bankInfo">
+          {t('common.bankInfo')}
+        </legend>
         <div className="grid md:grid-cols-3 gap-3">
-          <Field label="Ngân hàng" value={info.bankName ?? ''} onChange={(v) => up('bankName', v)} placeholder="VD: Vietcombank" />
-          <Field label="Số tài khoản" value={info.bankAccount ?? ''} onChange={(v) => up('bankAccount', v)} placeholder="0123456789" />
-          <Field label="Chi nhánh" value={info.bankBranch ?? ''} onChange={(v) => up('bankBranch', v)} placeholder="VD: Hà Nội" />
+          <Field label={t('common.bankName')} value={info.bankName ?? ''} onChange={(v) => up('bankName', v)} placeholder={t('common.bankNamePlaceholder')} />
+          <Field label={t('common.accountNumber')} value={info.bankAccount ?? ''} onChange={(v) => up('bankAccount', v)} placeholder={t('common.accountNumberPlaceholder')} />
+          <Field label={t('common.branch')} value={info.bankBranch ?? ''} onChange={(v) => up('bankBranch', v)} placeholder={t('common.branchPlaceholder')} />
         </div>
       </fieldset>
 
       <div className="text-[11px] text-muted-foreground bg-muted/40 rounded p-2">
-        Thông tin công ty sẽ hiển thị trên phiếu nhập/xuất kho, biên bản kiểm kê và các mẫu in A5.
-        {!isOwner && ' (Chỉ owner được phép thay đổi thông tin tổ chức.)'}
+        {t('common.orgInfoMessage')}
+        {!isOwner && ` ${t('common.ownerOnlyChangeInfo')}`}
       </div>
     </div>
   );
@@ -348,8 +357,8 @@ function WarehouseSection({ orgId, userId }: { orgId: string | null; userId?: st
     <div className="space-y-3">
       <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">{whs.length} {t('admin.warehouseList').toLowerCase()}</p>
-        <button onClick={() => setShowForm(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium" data-lang-key="admin.addWarehouse">
-          <Plus className="h-4 w-4" /> {t('admin.addWarehouse')}
+        <button onClick={() => setShowForm(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium" data-lang-key="admin_add_warehouse">
+          <Plus className="h-4 w-4" /> {t('admin_add_warehouse')}
         </button>
       </div>
 
@@ -428,21 +437,21 @@ function WarehouseCard({
 
   const deleteWh = async () => {
     if (!orgId) return;
-    if (!confirm(`Xoá kho "${wh.name}"? Thao tác này không thể hoàn tác.`)) return;
+    if (!confirm(t('admin.confirmDeleteWarehouse'))) return;
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'organizations', orgId, 'warehouses', wh.id));
       if (userId) {
         writeAuditLog(orgId, userId, {
           action: 'DELETE_WAREHOUSE',
-          detail: `Xoá kho: ${wh.name} (${wh.code ?? wh.id})`,
+          detail: t('admin.warehouseDeleteDetail', { name: wh.name, code: wh.code ?? wh.id }),
           collectionName: 'warehouses',
           docId: wh.id,
         });
       }
     } catch (e) {
       console.error(e);
-      alert('Xoá kho thất bại.');
+      alert(t('admin.warehouseDeleteFailed'));
     } finally {
       setBusy(false);
     }
@@ -455,7 +464,7 @@ function WarehouseCard({
     if (userId) {
       writeAuditLog(orgId, userId, {
         action: 'TOGGLE_WAREHOUSE',
-        detail: `${newActive ? 'Kích hoạt' : 'Vô hiệu'} kho: ${wh.name} (${wh.code ?? wh.id})`,
+        detail: t('admin.warehouseToggleDetail', { status: newActive ? 'Kích hoạt' : 'Vô hiệu', name: wh.name, code: wh.code ?? wh.id }),
         collectionName: 'warehouses',
         docId: wh.id,
         meta: { active: newActive },
@@ -471,16 +480,16 @@ function WarehouseCard({
         <Warehouse className="h-5 w-5 text-primary" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-medium">{wh.name || 'Chưa đặt tên'}</span>
+            <span className="font-medium">{wh.name || t('admin.noName')}</span>
             {wh.code && <span className="mono text-xs bg-muted px-1.5 py-0.5 rounded">{wh.code}</span>}
             <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${wh.active === false ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'}`}>
-              {wh.active === false ? 'Tạm ngừng' : 'Hoạt động'}
+              {wh.active === false ? t('common.inactive') : t('common.active')}
             </span>
           </div>
           <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-3">
             <span>{typeLabel}</span>
             {wh.address && <span className="truncate"><MapPin className="inline h-3 w-3 mr-0.5" />{wh.address}</span>}
-            {wh.zones && <span>{wh.zones.length} zones</span>}
+            {wh.zones && <span>{wh.zones.length} {t('admin.zones')}</span>}
           </div>
         </div>
       </button>
@@ -494,28 +503,28 @@ function WarehouseCard({
             <>
               {/* Info grid */}
               <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                <InfoItem label="Mã kho" value={wh.code} />
-                <InfoItem label="Loại kho" value={typeLabel} />
-                <InfoItem label="Trạng thái" value={wh.active === false ? 'Tạm ngừng' : 'Hoạt động'} />
-                <InfoItem label="Địa chỉ" value={wh.address} />
-                <InfoItem label="Người liên hệ" value={wh.contactPerson} />
-                <InfoItem label="SĐT liên hệ" value={wh.contactPhone} />
-                {wh.notes && <div className="sm:col-span-2 md:col-span-3"><InfoItem label="Ghi chú" value={wh.notes} /></div>}
+                <InfoItem label={t('admin.warehouseCode')} value={wh.code} />
+                <InfoItem label={t('admin.warehouseType')} value={typeLabel} />
+                <InfoItem label={t('common.status')} value={wh.active === false ? t('common.inactive') : t('common.active')} />
+                <InfoItem label={t('common.address')} value={wh.address} />
+                <InfoItem label={t('admin.contactPerson')} value={wh.contactPerson} />
+                <InfoItem label={t('admin.contactPhone')} value={wh.contactPhone} />
+                {wh.notes && <div className="sm:col-span-2 md:col-span-3"><InfoItem label={t('common.note')} value={wh.notes} /></div>}
               </div>
 
               {/* Zones */}
               <div>
                 <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                  Zones / Khu vực ({(wh.zones ?? []).length})
+                  {t('admin.zones')} ({(wh.zones ?? []).length})
                 </div>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {(wh.zones ?? []).length === 0 && (
-                    <span className="text-xs text-muted-foreground">Chưa có zone.</span>
+                    <span className="text-xs text-muted-foreground">{t('admin.noZones')}</span>
                   )}
                   {(wh.zones ?? []).map((z) => (
                     <span key={z} className="inline-flex items-center gap-1 bg-muted px-2 py-1 rounded text-xs font-medium group">
                       <MapPin className="h-3 w-3 text-primary" /> {z}
-                      <button onClick={() => removeZone(z)} className="text-muted-foreground hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity" title="Xoá zone">
+                      <button onClick={() => removeZone(z)} className="text-muted-foreground hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity" title={t('admin.removeZone')}>
                         <X className="h-3 w-3" />
                       </button>
                     </span>
@@ -525,12 +534,12 @@ function WarehouseCard({
                   <input
                     value={zoneInput}
                     onChange={(e) => setZoneInput(e.target.value)}
-                    placeholder="Thêm zone (vd: A1, A2, B1)"
+                    placeholder={t('admin.zonePlaceholder')}
                     className="flex-1 h-8 px-2 text-xs rounded-md border border-input bg-background focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addZone())}
                   />
                   <button onClick={addZone} className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium">
-                    <Plus className="h-3 w-3 inline mr-1" /> Thêm
+                    <Plus className="h-3 w-3 inline mr-1" /> {t('common.add')}
                   </button>
                 </div>
               </div>
@@ -538,13 +547,13 @@ function WarehouseCard({
               {/* Actions */}
               <div className="flex items-center gap-2 pt-2 border-t border-border">
                 <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-input text-xs font-medium hover:bg-muted">
-                  <Pencil className="h-3 w-3" /> Sửa thông tin
+                  <Pencil className="h-3 w-3" /> {t('common.edit')}
                 </button>
                 <button onClick={toggleActive} className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-input text-xs font-medium hover:bg-muted">
-                  {wh.active === false ? '▶ Kích hoạt' : '⏸ Tạm ngừng'}
+                  {wh.active === false ? t('admin.activate') : t('admin.pause')}
                 </button>
                 <button onClick={deleteWh} disabled={busy} className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-danger/40 text-danger text-xs font-medium hover:bg-danger/10 ml-auto disabled:opacity-50">
-                  <Trash2 className="h-3 w-3" /> Xoá kho
+                  <Trash2 className="h-3 w-3" /> {t('admin.deleteWarehouse')}
                 </button>
               </div>
             </>
@@ -600,7 +609,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
         if (userId) {
           writeAuditLog(orgId, userId, {
             action: 'UPDATE_WAREHOUSE',
-            detail: `Cập nhật kho: ${form.name} (${data.code})`,
+            detail: t('admin.warehouseUpdateDetail', { name: form.name, code: data.code }),
             collectionName: 'warehouses',
             docId: wh.id,
           });
@@ -613,7 +622,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
         if (userId) {
           writeAuditLog(orgId, userId, {
             action: 'CREATE_WAREHOUSE',
-            detail: `Tạo kho mới: ${form.name} (${data.code})`,
+            detail: t('admin.warehouseCreateDetail', { name: form.name, code: data.code }),
             collectionName: 'warehouses',
             docId: ref.id,
           });
@@ -622,7 +631,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
       onClose();
     } catch (e) {
       console.error(e);
-      alert('Lưu kho thất bại.');
+      alert(t('admin.warehouseSaveFailed'));
     } finally {
       setBusy(false);
     }
@@ -632,28 +641,28 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
 
   return (
     <form onSubmit={submit} className="bg-card border border-border rounded-lg p-4 space-y-3">
-      <h3 className="font-semibold text-sm">{wh ? 'Chỉnh sửa kho' : 'Thêm kho mới'}</h3>
+      <h3 className="font-semibold text-sm">{wh ? t('admin.editWarehouse') : t('admin.addWarehouse')}</h3>
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Tên kho *" value={form.name} onChange={(v) => up('name', v)} placeholder="VD: Kho Tân Bình" icon={<Warehouse className="h-4 w-4" />} />
-        <Field label="Mã kho" value={form.code} onChange={(v) => up('code', v)} placeholder="VD: kho-tb (tự tạo nếu để trống)" icon={<Hash className="h-4 w-4" />} />
+        <Field label={t('admin.warehouseName')} value={form.name} onChange={(v) => up('name', v)} placeholder={t('admin.warehouseNamePlaceholder')} icon={<Warehouse className="h-4 w-4" />} />
+        <Field label={t('admin.warehouseCode')} value={form.code} onChange={(v) => up('code', v)} placeholder={t('admin.warehouseCodePlaceholder')} icon={<Hash className="h-4 w-4" />} />
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         <label className="block">
-          <span className="text-xs font-medium text-foreground/80 mb-1 block">Loại kho</span>
+          <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('admin.warehouseType')}</span>
           <select value={form.type} onChange={(e) => up('type', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
             {warehouseTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
-        <Field label="Địa chỉ" value={form.address} onChange={(v) => up('address', v)} placeholder="Số nhà, đường, quận, TP" icon={<MapPin className="h-4 w-4" />} />
+        <Field label={t('common.address')} value={form.address} onChange={(v) => up('address', v)} placeholder={t('common.addressPlaceholder')} icon={<MapPin className="h-4 w-4" />} />
       </div>
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Người liên hệ" value={form.contactPerson} onChange={(v) => up('contactPerson', v)} placeholder="Họ tên" />
-        <Field label="SĐT liên hệ" value={form.contactPhone} onChange={(v) => up('contactPhone', v)} placeholder="0901 234 567" icon={<Phone className="h-4 w-4" />} />
+        <Field label={t('admin.contactPerson')} value={form.contactPerson} onChange={(v) => up('contactPerson', v)} placeholder={t('admin.contactPersonPlaceholder')} />
+        <Field label={t('admin.contactPhone')} value={form.contactPhone} onChange={(v) => up('contactPhone', v)} placeholder={t('admin.contactPhonePlaceholder')} icon={<Phone className="h-4 w-4" />} />
       </div>
-      <Field label="Zones / Khu vực (CSV)" value={form.zones} onChange={(v) => up('zones', v)} placeholder="A1, A2, B1, B2, C1" icon={<MapPin className="h-4 w-4" />} />
-      <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Mô tả thêm (không bắt buộc)" />
+      <Field label={t('admin.zones')} value={form.zones} onChange={(v) => up('zones', v)} placeholder={t('admin.zonesPlaceholder')} icon={<MapPin className="h-4 w-4" />} />
+      <Field label={t('common.note')} value={form.notes} onChange={(v) => up('notes', v)} placeholder={t('admin.notesPlaceholder')} />
       <div className="flex justify-end gap-2 pt-1">
-        <button data-lang-key="action_cancel" type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-input text-sm">Huỷ</button>
+        <button data-lang-key="common.cancel" type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-input text-sm">{t('common.cancel')}</button>
         <button type="submit" disabled={busy || !form.name} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
           {busy ? t('common.loading') : wh ? t('common.update') : t('common.create')}
         </button>
@@ -679,10 +688,10 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
       const backup = await exportOrgData(orgId, (m) => setMsg(m));
       downloadBackupJSON(backup);
       const totalDocs = Object.values(backup.collections).reduce((s, arr) => s + (arr?.length ?? 0), 0);
-      setMsg(`Xuất thành công ${totalDocs} bản ghi.`);
+      setMsg(`${t('admin.exportSuccess')} ${totalDocs} ${t('admin.records')}.`);
     } catch (e) {
       console.error(e);
-      setMsg('Xuất dữ liệu thất bại.');
+      setMsg(t('admin.exportFailed'));
     } finally {
       setBusy(false);
     }
@@ -696,7 +705,7 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
       const data = await readBackupJSON(file);
       setConfirmRestore({ file, data });
     } catch (err: any) {
-      alert(err?.message ?? 'Không đọc được file JSON.');
+      alert(err?.message ?? t('admin.invalidJson'));
     }
   };
 
@@ -706,11 +715,11 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
     setMsg('');
     try {
       const result = await importOrgData(orgId, userId, confirmRestore.data, { clearFirst }, (m) => setMsg(m));
-      setMsg(`Khôi phục thành công ${result.total} bản ghi.`);
+      setMsg(`${t('admin.restoreSuccess')} ${result.total} ${t('admin.records')}.`);
       setConfirmRestore(null);
     } catch (e) {
       console.error(e);
-      setMsg('Khôi phục dữ liệu thất bại.');
+      setMsg(t('admin.restoreFailed'));
     } finally {
       setBusy(false);
     }
@@ -721,15 +730,15 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
     setBusy(true);
     setMsg('');
     try {
-      setMsg('Đang tải file mẫu...');
+      setMsg(t('admin.loadingSample'));
       const resp = await fetch('/sample-backup.json');
       const data = await resp.json();
       data.orgId = orgId; // Override orgId to current org
       const result = await importOrgData(orgId, userId, data, { clearFirst: false }, (m) => setMsg(m));
-      setMsg(`Đã nhập ${result.total} bản ghi dữ liệu mẫu.`);
+      setMsg(`${t('admin.sampleImportSuccess')} ${result.total} ${t('admin.records')}.`);
     } catch (e) {
       console.error(e);
-      setMsg('Nhập dữ liệu mẫu thất bại.');
+      setMsg(t('admin.sampleImportFailed'));
     } finally {
       setBusy(false);
     }
@@ -739,28 +748,28 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
     <div className="space-y-4">
       {/* Export */}
       <div className="bg-card border border-border rounded-lg p-5 space-y-3">
-        <h3 className="font-semibold text-base inline-flex items-center gap-2">
-          <Download className="h-5 w-5 text-primary" /> Xuất / Sao lưu dữ liệu
+        <h3 className="font-semibold text-base inline-flex items-center gap-2" data-lang-key="admin.backup">
+          <Download className="h-5 w-5 text-primary" /> {t('admin.backup')}
         </h3>
-        <p className="text-sm text-muted-foreground">
-          Xuất toàn bộ dữ liệu tổ chức ra file JSON. Bao gồm: sản phẩm, kho, tồn kho, phiếu nhập/xuất, đơn hàng, điều chuyển, kiểm kê, nhật ký.
+        <p className="text-sm text-muted-foreground" data-lang-key="admin.backupDescription">
+          {t('admin.backupDescription')}
         </p>
         <button
           onClick={handleExport}
           disabled={busy}
           className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
         >
-          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang xuất...</> : <><Download className="h-4 w-4" /> Xuất file JSON</>}
+          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}...</> : <><Download className="h-4 w-4" /> {t('admin.exportJson')}</>}
         </button>
       </div>
 
       {/* Import */}
       <div className="bg-card border border-border rounded-lg p-5 space-y-3">
-        <h3 className="font-semibold text-base inline-flex items-center gap-2">
-          <Upload className="h-5 w-5 text-warning" /> Nhập / Khôi phục dữ liệu
+        <h3 className="font-semibold text-base inline-flex items-center gap-2" data-lang-key="admin.restore">
+          <Upload className="h-5 w-5 text-warning" /> {t('admin.restore')}
         </h3>
-        <p className="text-sm text-muted-foreground">
-          Khôi phục dữ liệu từ file JSON backup. Hỗ trợ merge (gộp) hoặc thay thế hoàn toàn.
+        <p className="text-sm text-muted-foreground" data-lang-key="admin.restoreDescription">
+          {t('admin.restoreDescription')}
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -768,7 +777,7 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
             disabled={busy}
             className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm font-medium disabled:opacity-50"
           >
-            <Upload className="h-4 w-4" /> Chọn file JSON
+            <Upload className="h-4 w-4" /> {t('admin.selectJson')}
           </button>
           <input ref={fileRef} type="file" accept=".json" className="hidden" onChange={handleFileSelect} />
           <button
@@ -776,7 +785,7 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
             disabled={busy}
             className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-primary/30 bg-primary/5 text-primary text-sm font-medium disabled:opacity-50"
           >
-            <Database className="h-4 w-4" /> Nhập dữ liệu mẫu
+            <Database className="h-4 w-4" /> {t('admin.loadSample')}
           </button>
         </div>
       </div>
@@ -785,26 +794,26 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
       {confirmRestore && (
         <div className="bg-warning/5 border border-warning/30 rounded-lg p-5 space-y-3">
           <div className="flex items-center gap-2 text-warning font-semibold">
-            <AlertTriangle className="h-5 w-5" /> Xác nhận khôi phục
+            <AlertTriangle className="h-5 w-5" /> {t('admin.confirmRestore')}
           </div>
           <div className="text-sm space-y-1">
-            <p>Org gốc: <b>{confirmRestore.data.orgId}</b></p>
-            <p>Ngày xuất: <b>{confirmRestore.data.exportedAt}</b></p>
-            <p>Collections: <b>{Object.keys(confirmRestore.data.collections).join(', ')}</b></p>
-            <p>Tổng bản ghi: <b>{Object.values(confirmRestore.data.collections as Record<string, any[]>).reduce((s: number, arr) => s + (arr?.length ?? 0), 0)}</b></p>
+            <p>{t('admin.orgId')}: <b>{confirmRestore.data.orgId}</b></p>
+            <p>{t('admin.exportDate')}: <b>{confirmRestore.data.exportedAt}</b></p>
+            <p>{t('admin.collections')}: <b>{Object.keys(confirmRestore.data.collections).join(', ')}</b></p>
+            <p>{t('admin.totalRecords')}: <b>{Object.values(confirmRestore.data.collections as Record<string, any[]>).reduce((s: number, arr) => s + (arr?.length ?? 0), 0)}</b></p>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={clearFirst} onChange={(e) => setClearFirst(e.target.checked)} className="rounded border-input" />
-            <span className="text-danger font-medium">Xoá dữ liệu cũ trước khi khôi phục</span>
+            <span className="text-danger font-medium">{t('admin.clearBeforeRestore')}</span>
           </label>
           <div className="flex gap-2">
-            <button onClick={() => setConfirmRestore(null)} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+            <button onClick={() => setConfirmRestore(null)} className="h-10 px-3 rounded-md border border-input text-sm">{t('common.cancel')}</button>
             <button
               onClick={handleRestore}
               disabled={busy}
               className="h-10 px-4 rounded-md bg-warning text-warning-foreground text-sm font-medium disabled:opacity-50"
             >
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang khôi phục...</> : 'Khôi phục ngay'}
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {t('admin.restoring')}...</> : t('admin.restoreNow')}
             </button>
           </div>
         </div>
@@ -812,8 +821,8 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
 
       {/* Status message */}
       {msg && (
-        <div className={`rounded-lg p-3 text-sm flex items-center gap-2 ${msg.includes('thất bại') ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'}`}>
-          {msg.includes('thất bại') ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+        <div className={`rounded-lg p-3 text-sm flex items-center gap-2 ${msg.includes(t('admin.failed')) ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'}`}>
+          {msg.includes(t('admin.failed')) ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
           {msg}
         </div>
       )}
@@ -823,6 +832,7 @@ function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string })
 
 /* ========== Tab: Nhật ký ========== */
 function TabLogs({ orgId }: { orgId: string | null }) {
+  const { t } = useLang();
   const [logs, setLogs] = useState<AuditLog[]>([]);
 
   useEffect(() => {
@@ -841,17 +851,17 @@ function TabLogs({ orgId }: { orgId: string | null }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Nhật ký bất biến — ghi lại mọi thao tác nhập/xuất/chỉnh sửa. Không thể xoá hoặc sửa.
+      <p className="text-sm text-muted-foreground" data-lang-key="admin.auditLogDescription">
+        {t('admin.auditLogDescription')}
       </p>
       <div className="bg-card border border-border rounded-lg overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr>
-              <th className="text-left px-3 py-2 w-[160px]">Thời gian</th>
-              <th className="text-left px-3 py-2">Hành động</th>
-              <th className="text-left px-3 py-2">Người thực hiện</th>
-              <th className="text-left px-3 py-2">Chi tiết</th>
+              <th className="text-left px-3 py-2 w-[160px]" data-lang-key="common.timestamp">{t('common.timestamp')}</th>
+              <th className="text-left px-3 py-2" data-lang-key="common.action">{t('common.action')}</th>
+              <th className="text-left px-3 py-2" data-lang-key="common.user">{t('common.user')}</th>
+              <th className="text-left px-3 py-2" data-lang-key="common.detail">{t('common.detail')}</th>
             </tr>
           </thead>
           <tbody>
@@ -859,7 +869,7 @@ function TabLogs({ orgId }: { orgId: string | null }) {
               <tr>
                 <td colSpan={4} className="text-center text-muted-foreground p-8">
                   <Clock className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
-                  Chưa có nhật ký. Các thao tác nhập/xuất/kiểm kê sẽ được ghi lại tại đây.
+                  <span data-lang-key="admin.noAuditLogs">{t('admin.noAuditLogs')}</span>
                 </td>
               </tr>
             )}
@@ -889,9 +899,12 @@ function TabLogs({ orgId }: { orgId: string | null }) {
 
 /* ========== Shared Components ========== */
 function InfoItem({ label, value }: { label: string; value?: string }) {
+  const { t } = useLang();
   return (
     <div>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-[11px] text-muted-foreground" data-lang-key={`admin.${label.replace(/\s+/g, '').toLowerCase()}`}>
+        {label}
+      </div>
       <div className="text-sm font-medium">{value || '—'}</div>
     </div>
   );
@@ -912,9 +925,12 @@ function Field({
   placeholder?: string;
   icon?: ReactNode;
 }) {
+  const { t } = useLang();
   return (
     <label className="block">
-      <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>
+      <span className="text-xs font-medium text-foreground/80 mb-1 block" data-lang-key={`common.${label.replace(/\s+/g, '')}`}>
+        {label}
+      </span>
       <div className="relative">
         {icon && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{icon}</span>}
         <input

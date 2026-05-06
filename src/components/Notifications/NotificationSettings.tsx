@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import { Settings, Volume2, Bell, Monitor, Smartphone, Moon, Sun } from 'lucide-react';
 import { useNotifications } from '../../contexts/NotificationContext';
-import { NOTIFICATION_CATEGORIES, NOTIFICATION_PRIORITIES } from '../../lib/notifications';
+import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationPriority } from '../../types/notifications';
+import { useLanguage } from '../../hooks/useLanguage';
 
 export default function NotificationSettings() {
   const { preferences, updatePreferences } = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
   const [localPreferences, setLocalPreferences] = useState(preferences);
+  const { currentLang } = useLanguage(); // Trigger re-render on language change
+  
+  // Get localized labels
+  const categories = getNotificationCategories();
+  const priorities = getNotificationPriorities();
 
   React.useEffect(() => {
     setLocalPreferences(preferences);
@@ -167,7 +173,7 @@ export default function NotificationSettings() {
               <section>
                 <h3 className="font-medium mb-4">Cài đặt theo danh mục</h3>
                 <div className="space-y-4">
-                  {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => {
+                  {Object.entries(categories).map(([key, label]) => {
                     const category = key as NotificationCategory;
                     const categoryPrefs = localPreferences.categoryPreferences[category];
 
@@ -215,7 +221,7 @@ export default function NotificationSettings() {
                             <div>
                               <p className="text-xs text-muted-foreground mb-2">Mức độ ưu tiên:</p>
                               <div className="flex flex-wrap gap-2">
-                                {Object.entries(NOTIFICATION_PRIORITIES).map(([priority, config]) => (
+                                {Object.entries(priorities).map(([priority, config]) => (
                                   <label
                                     key={priority}
                                     className="flex items-center gap-1 text-xs"

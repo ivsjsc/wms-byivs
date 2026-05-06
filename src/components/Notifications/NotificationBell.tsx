@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bell, BellRing, X, Check, Filter, Settings, Trash2 } from 'lucide-react';
 import { useNotifications } from '../../contexts/NotificationContext';
-import { NOTIFICATION_CATEGORIES, NOTIFICATION_PRIORITIES } from '../../lib/notifications';
+import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationData } from '../../types/notifications';
 import { formatDateVN, formatDateTimeVN } from '../../lib/format';
+import { useLanguage } from '../../hooks/useLanguage';
 
 export default function NotificationBell() {
   const {
@@ -23,6 +24,11 @@ export default function NotificationBell() {
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { currentLang } = useLanguage(); // Trigger re-render on language change
+  
+  // Get localized labels
+  const categories = getNotificationCategories();
+  const priorities = getNotificationPriorities();
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -85,12 +91,12 @@ export default function NotificationBell() {
   };
 
   const getPriorityColor = (priority: string) => {
-    const config = NOTIFICATION_PRIORITIES[priority as keyof typeof NOTIFICATION_PRIORITIES];
+    const config = priorities[priority as keyof typeof priorities];
     return config?.color || 'text-gray-600';
   };
 
   const getPriorityBgColor = (priority: string) => {
-    const config = NOTIFICATION_PRIORITIES[priority as keyof typeof NOTIFICATION_PRIORITIES];
+    const config = priorities[priority as keyof typeof priorities];
     return config?.bgColor || 'bg-gray-100';
   };
 
@@ -172,7 +178,7 @@ export default function NotificationBell() {
                 Tất cả ({notifications.length})
               </button>
               
-              {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => {
+              {Object.entries(categories).map(([key, label]) => {
                 const category = key as NotificationCategory;
                 const count = notifications.filter(n => n.category === category).length;
                 
@@ -206,7 +212,7 @@ export default function NotificationBell() {
                 <p className="text-sm">
                   {activeFilter === 'all' 
                     ? 'Chưa có thông báo nào' 
-                    : `Chưa có thông báo ${NOTIFICATION_CATEGORIES[activeFilter as NotificationCategory]} nào`
+                    : `Chưa có thông báo ${categories[activeFilter as NotificationCategory]} nào`
                   }
                 </p>
               </div>
@@ -235,7 +241,7 @@ export default function NotificationBell() {
                             {notification.title}
                           </h4>
                           <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${getPriorityBgColor(notification.priority)} ${getPriorityColor(notification.priority)}`}>
-                            {NOTIFICATION_PRIORITIES[notification.priority]?.label}
+                            {priorities[notification.priority]?.label}
                           </span>
                         </div>
                         
