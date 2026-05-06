@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useLang } from '../contexts/LangContext';
 import { useNotifications } from '../contexts/NotificationContext';
 import { createSubAccount, type Role } from '../lib/auth';
 import { NotificationService } from '../services/notificationService';
@@ -96,27 +97,28 @@ interface AuditLog {
   createdAt?: any;
 }
 
-const allRoles: Role[] = ['owner', 'admin', 'ketoankho', 'thukho', 'nhanviensale', 'khach3pl'];
-const roleLabels: Record<Role, string> = {
-  owner: 'Chủ sở hữu',
-  admin: 'Quản trị viên',
-  ketoankho: 'Kế toán kho',
-  thukho: 'Thủ kho',
-  nhanviensale: 'Nhân viên Sale',
-  khach3pl: 'Khách 3PL',
-};
-const warehouseTypes = [
-  { value: 'main', label: 'Kho chính' },
-  { value: 'branch', label: 'Kho chi nhánh' },
-  { value: 'cold', label: 'Kho lạnh' },
-  { value: 'bonded', label: 'Kho ngoại quan' },
-  { value: '3pl', label: 'Kho 3PL' },
-  { value: 'transit', label: 'Kho trung chuyển' },
-];
-
 /* ========== Main Component ========== */
 export default function Admin() {
   const { user, memberships, currentOrgId: orgId, role } = useAuth();
+  const { t } = useLang();
+  
+  const allRoles: Role[] = ['owner', 'admin', 'ketoankho', 'thukho', 'nhanviensale', 'khach3pl'];
+  const roleLabels: Record<Role, string> = {
+    owner: t('role.owner'),
+    admin: t('role.admin'),
+    ketoankho: t('role.ketoankho'),
+    thukho: t('role.thukho'),
+    nhanviensale: t('role.nhanviensale'),
+    khach3pl: t('role.khach3pl'),
+  };
+  const warehouseTypes = [
+    { value: 'main', label: t('admin.warehouseMain') },
+    { value: 'branch', label: t('admin.warehouseBranch') },
+    { value: 'cold', label: t('admin.warehouseCold') },
+    { value: 'bonded', label: t('admin.warehouseBonded') },
+    { value: '3pl', label: t('admin.warehouse3pl') },
+    { value: 'transit', label: t('admin.warehouseTransit') },
+  ];
   const userId = user?.uid ?? null;
   const [tab, setTab] = useState<'users' | 'warehouses' | 'logs' | 'backup'>('users');
   
@@ -124,7 +126,7 @@ export default function Admin() {
   if (role !== 'owner' && role !== 'admin') {
     return (
       <div className="p-6">
-        <h1 className="text-lg font-semibold">Cần quyền admin</h1>
+        <h1 className="text-lg font-semibold">{t('admin.accessRequired')}</h1>
         <p className="text-sm text-muted-foreground">
           Vai trò hiện tại: <b>{role ?? '—'}</b>. Chỉ owner/admin được phép vào trang Quản trị.
         </p>
@@ -153,10 +155,10 @@ export default function Admin() {
     <div className="page-container space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
-          <ShieldCheck className="h-6 w-6 text-primary" /> Quản trị
+          <ShieldCheck className="h-6 w-6 text-primary" /> {t('nav.admin')}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Người dùng, kho bãi, công ty & nhật ký hệ thống.
+          {t('admin.subtitle')}
         </p>
         <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded">
           Test DB Access
@@ -165,10 +167,10 @@ export default function Admin() {
 
       <div className="flex gap-2 border-b border-border overflow-x-auto">
         {([
-          { k: 'users', label: 'Người dùng', Icon: Users },
-          { k: 'warehouses', label: 'Kho & Công ty', Icon: Building2 },
-          { k: 'backup', label: 'Sao lưu', Icon: Database },
-          { k: 'logs', label: 'Nhật ký', Icon: FileText },
+          { k: 'users', label: t('admin.users'), Icon: Users },
+          { k: 'warehouses', label: t('admin.warehouses'), Icon: Building2 },
+          { k: 'backup', label: t('admin.backup'), Icon: Database },
+          { k: 'logs', label: t('admin.logs'), Icon: FileText },
         ] as const).map(({ k, label, Icon }) => (
           <button
             key={k}

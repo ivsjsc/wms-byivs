@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLang } from '../../contexts/LangContext';
 import { useSuppliers } from '../../lib/useSuppliers';
 import { cn } from '../../lib/cn';
 import { Building, Plus, Search, Filter, FileText, Star, Phone, Mail, MapPin, MoreVertical, Edit, Trash2, Eye } from 'lucide-react';
@@ -8,6 +9,7 @@ import SupplierDrawer from '../../components/partners/SupplierDrawer';
 
 export default function Suppliers() {
   const { currentOrgId } = useAuth();
+  const { t } = useLang();
   const { suppliers, search } = useSuppliers(currentOrgId);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSupplier, setSelectedSupplier] = useState<any>(null);
@@ -47,13 +49,13 @@ export default function Suppliers() {
   const columns: VTColumn<any>[] = [
     {
       key: 'code',
-      header: 'Mã NCC',
+      header: t('suppliers.code'),
       width: 120,
       render: (row: any) => <span className="font-medium">{row.code}</span>
     },
     {
       key: 'name',
-      header: 'Tên Nhà Cung Cấp',
+      header: t('suppliers.name'),
       width: 250,
       render: (row: any) => (
         <div>
@@ -64,7 +66,7 @@ export default function Suppliers() {
     },
     {
       key: 'contact',
-      header: 'Liên hệ',
+      header: t('suppliers.contactPerson'),
       width: 200,
       render: (row: any) => (
         <div className="space-y-1">
@@ -91,7 +93,7 @@ export default function Suppliers() {
     },
     {
       key: 'totalPurchase',
-      header: 'Tổng nhập',
+      header: t('suppliers.totalPurchase'),
       width: 120,
       render: (row: any) => (
         <span className="font-medium text-gray-900">
@@ -101,24 +103,11 @@ export default function Suppliers() {
     },
     {
       key: 'rating',
-      header: '★',
-      width: 80,
-      render: (row: any) => (
-        <div className="flex items-center">
-          {row.rating ? (
-            <div className="flex items-center text-yellow-600">
-              <Star className="w-4 h-4 fill-current" />
-              <span className="ml-1 text-sm font-medium">{row.rating.toFixed(1)}</span>
-            </div>
-          ) : (
-            <span className="text-gray-400">—</span>
-          )}
-        </div>
-      )
+      header: t('suppliers.rating'),
     },
     {
       key: 'status',
-      header: 'TT',
+      header: t('suppliers.status'),
       width: 100,
       render: (row: any) => (
         <span className={cn('px-2 py-1 text-xs font-medium rounded-full border', getStatusColor(row.status))}>
@@ -128,21 +117,21 @@ export default function Suppliers() {
     },
     {
       key: 'actions',
-      header: '',
+      header: t('suppliers.actions'),
       width: 80,
       render: (row: any) => (
         <div className="flex items-center space-x-1">
           <button
             onClick={() => { setSelectedSupplier(row); setDrawerOpen(true); }}
             className="p-1 text-gray-400 hover:text-gray-600"
-            title="Xem chi tiết"
+            title={t('suppliers.viewDetails')}
           >
             <Eye className="w-4 h-4" />
           </button>
           <button
             onClick={() => { setSelectedSupplier(row); setDrawerOpen(true); }}
             className="p-1 text-gray-400 hover:text-gray-600"
-            title="Sửa"
+            title={t('suppliers.edit')}
           >
             <Edit className="w-4 h-4" />
           </button>
@@ -165,9 +154,9 @@ export default function Suppliers() {
               <Building className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">Nhà cung cấp</h3>
+              <h3 className="text-lg font-semibold text-gray-900">{t('suppliers.title')}</h3>
               <p className="text-sm text-gray-500">
-                {suppliers.length} NCC · {activeCount} đang hợp tác · {pausedCount} tạm dừng · {blacklistedCount} ngừng
+                {suppliers.length} {t('suppliers.total')} · {activeCount} {t('suppliers.active')} · {pausedCount} {t('suppliers.pausedStatus')} · {blacklistedCount} {t('suppliers.blacklistStatus')}
               </p>
             </div>
           </div>
@@ -176,7 +165,7 @@ export default function Suppliers() {
             className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span className="text-sm font-medium">Thêm NCC</span>
+            <span className="text-sm font-medium">{t('suppliers.add')}</span>
           </button>
         </div>
       </div>
@@ -190,7 +179,7 @@ export default function Suppliers() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm tên/mã/MST/SĐT…"
+              placeholder={t('suppliers.searchPlaceholder')}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
@@ -199,14 +188,14 @@ export default function Suppliers() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hợp tác</option>
-            <option value="PAUSED">Tạm dừng</option>
-            <option value="BLACKLIST">Ngừng hợp tác</option>
+            <option value="all">{t('suppliers.allStatus')}</option>
+            <option value="ACTIVE">{t('suppliers.activeStatus')}</option>
+            <option value="PAUSED">{t('suppliers.pausedStatus')}</option>
+            <option value="BLACKLIST">{t('suppliers.blacklistStatus')}</option>
           </select>
           <button className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
             <Filter className="w-4 h-4" />
-            <span className="text-sm font-medium">Lọc</span>
+            <span className="text-sm font-medium">{t('suppliers.filter')}</span>
           </button>
         </div>
       </div>
