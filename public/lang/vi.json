@@ -215,6 +215,8 @@
   "common.searchPlaceholder": "Tìm kiếm...",
   "common.noResults": "Không tìm thấy kết quả",
   "common.loadingData": "Đang tải dữ liệu...",
+  "protected.accessDenied": "Không có quyền truy cập",
+  "protected.roleNotPermitted": "Vai trò <b>{role}</b> không được phép xem trang này.",
   "common.refresh": "Làm mới",
   "common.clear": "Xóa",
   "common.apply": "Áp dụng",

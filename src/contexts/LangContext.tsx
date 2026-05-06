@@ -21,7 +21,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
     let text = t(key, lang);
     if (params) {
       Object.entries(params).forEach(([param, value]) => {
+        // Support both %param% and {param} formats
         text = text.replace(new RegExp(`%${param}%`, 'g'), String(value));
+        text = text.replace(new RegExp(`\\{${param}\\}`, 'g'), String(value));
       });
     }
     return text;
