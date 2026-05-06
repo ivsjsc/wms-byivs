@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { User, Plus, Search, Filter, Download, TrendingUp, Users, DollarSign, Crown, Building, Star, Shield } from 'lucide-react';
 import { useCustomers, type Customer } from '../../lib/useCustomers';
 import VirtualTable from '../common/VirtualTable';
@@ -9,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function CustomersPage() {
   const { t } = useLang();
+  const navigate = useNavigate();
   const { currentOrgId, user } = useAuth();
   const { customers, createCustomer, updateCustomer } = useCustomers(currentOrgId);
   const loading = false;
@@ -154,9 +156,9 @@ export default function CustomersPage() {
       render: (customer: Customer) => (
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => {
-              setSelectedCustomer(customer);
-              setDrawerOpen(true);
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/admin/customers/${encodeURIComponent(customer.code)}`);
             }}
             className="p-1 text-gray-400 hover:text-blue-600"
             title={t('customers.viewDetails')}
@@ -167,7 +169,8 @@ export default function CustomersPage() {
             </svg>
           </button>
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setSelectedCustomer(customer);
               setDrawerOpen(true);
             }}
@@ -179,6 +182,7 @@ export default function CustomersPage() {
             </svg>
           </button>
           <button
+            onClick={(e) => e.stopPropagation()}
             className="p-1 text-muted-foreground hover:text-red-600"
             title={t('customers.delete')}
           >
@@ -312,6 +316,7 @@ export default function CustomersPage() {
           loading={loading}
           searchable={false}
           filterable={false}
+          onRowClick={(c: Customer) => navigate(`/admin/customers/${encodeURIComponent(c.code)}`)}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,

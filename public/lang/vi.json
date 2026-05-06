@@ -68,6 +68,7 @@
   "inbound.addLine": "Thêm dòng",
   "inbound.save": "Lưu phiếu nhập",
   "outbound.title": "Tạo phiếu xuất",
+  "outbound.pageTitle": "Xuất kho - Quản lý kho",
   "outbound.customer": "Khách hàng",
   "outbound.warehouse": "Kho xuất",
   "outbound.save": "Lưu phiếu xuất",
