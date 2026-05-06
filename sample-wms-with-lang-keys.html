@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WMS - Warehouse Management System</title>
+</head>
+<body>
+    <!-- Header Navigation -->
+    <header class="header">
+        <nav class="nav">
+            <ul class="nav-list">
+                <li data-lang-key="nav.dashboard">Bảng điều khiển</li>
+                <li data-lang-key="nav.products">Hàng hóa</li>
+                <li data-lang-key="nav.inventory">Tồn kho</li>
+                <li data-lang-key="nav.warehouse">Kho</li>
+                <li data-lang-key="nav.customer">Khách hàng</li>
+                <li data-lang-key="nav.report">Báo cáo</li>
+                <li data-lang-key="nav.admin">Quản trị</li>
+                <li data-lang-key="nav.settings">Cài đặt</li>
+            </ul>
+        </nav>
+        
+        <!-- Language Switcher -->
+        <div class="language-switcher">
+            <select id="languageSelect" onchange="setLanguage(this.value)">
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Dashboard Section -->
+        <section class="dashboard">
+            <h1 data-lang-key="dashboard.title">Tổng quan</h1>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 data-lang-key="dashboard.totalStock">Tổng tồn kho</h3>
+                    <p class="stat-number">1,234</p>
+                </div>
+                <div class="stat-card">
+                    <h3 data-lang-key="dashboard.inboundToday">Nhập hôm nay</h3>
+                    <p class="stat-number">15</p>
+                </div>
+                <div class="stat-card">
+                    <h3 data-lang-key="dashboard.outboundToday">Xuất hôm nay</h3>
+                    <p class="stat-number">8</p>
+                </div>
+                <div class="stat-card">
+                    <h3 data-lang-key="dashboard.alerts">Cảnh báo</h3>
+                    <p class="stat-number">2</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Products Section -->
+        <section class="products">
+            <div class="section-header">
+                <h2 data-lang-key="products.title">Hàng hóa</h2>
+                <button class="btn btn-primary" data-lang-key="actions.add">Thêm</button>
+            </div>
+            
+            <div class="search-bar">
+                <input 
+                    type="text" 
+                    placeholder="Tìm mã SKU, tên hàng..." 
+                    data-lang-key="products.searchPlaceholder"
+                    data-lang-placeholder="products.searchPlaceholder"
+                />
+                <button class="btn btn-secondary" data-lang-key="actions.search">Tìm kiếm</button>
+            </div>
+            
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th data-lang-key="products.code">Mã SKU</th>
+                        <th data-lang-key="products.name">Tên hàng</th>
+                        <th data-lang-key="products.category">Danh mục</th>
+                        <th data-lang-key="inventory.quantity">Số lượng</th>
+                        <th data-lang-key="products.price">Giá</th>
+                        <th data-lang-key="actions.view">Xem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Table rows will be populated dynamically -->
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p data-lang-key="common.copyright">© 2024 WMS. Mọi quyền được bảo lưu.</p>
+    </footer>
+
+    <!-- Language Loading Script -->
+    <script>
+        function setLanguage(lang) {
+            fetch(`/lang/${lang}.json`)
+                .then(res => res.json())
+                .then(data => {
+                    document.querySelectorAll("[data-lang-key]").forEach(el => {
+                        const key = el.getAttribute("data-lang-key");
+                        if (data[key]) {
+                            el.textContent = data[key];
+                        }
+                    });
+                    
+                    // Update placeholders
+                    document.querySelectorAll("[data-lang-placeholder]").forEach(el => {
+                        const key = el.getAttribute("data-lang-placeholder");
+                        if (data[key]) {
+                            el.placeholder = data[key];
+                        }
+                    });
+                    
+                    // Save preference
+                    localStorage.setItem('wms-language', lang);
+                })
+                .catch(error => console.error('Error loading language:', error));
+        }
+        
+        // Load saved language on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedLang = localStorage.getItem('wms-language') || 'vi';
+            document.getElementById('languageSelect').value = savedLang;
+            setLanguage(savedLang);
+        });
+    </script>
+</body>
+</html>

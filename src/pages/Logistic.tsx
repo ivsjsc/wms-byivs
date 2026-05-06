@@ -31,18 +31,19 @@ interface ContainerDoc {
 
 const containerTypes = ['20DC', '40DC', '40HC', '20RF', '40RF', 'LCL'] as const;
 const containerStatuses = ['BOOKED', 'LOADING', 'IN_TRANSIT', 'AT_PORT', 'CLEARED', 'DELIVERED'] as const;
-const statusLabels: Record<string, string> = {
-  BOOKED: t('logistic.statusBooked'), LOADING: t('logistic.statusLoading'), IN_TRANSIT: t('logistic.statusInTransit'),
-  AT_PORT: t('logistic.statusAtPort'), CLEARED: t('logistic.statusCleared'), DELIVERED: t('logistic.statusDelivered'),
-};
-const statusTone: Record<string, string> = {
-  BOOKED: 'tag-muted', LOADING: 'tag-info', IN_TRANSIT: 'tag-warning',
-  AT_PORT: 'tag-warning', CLEARED: 'tag-success', DELIVERED: 'tag-success',
-};
 
 export default function Logistic() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
+  
+  const statusLabels: Record<string, string> = {
+    BOOKED: t('logistic.statusBooked'), LOADING: t('logistic.statusLoading'), IN_TRANSIT: t('logistic.statusInTransit'),
+    AT_PORT: t('logistic.statusAtPort'), CLEARED: t('logistic.statusCleared'), DELIVERED: t('logistic.statusDelivered'),
+  };
+  const statusTone: Record<string, string> = {
+    BOOKED: 'tag-muted', LOADING: 'tag-info', IN_TRANSIT: 'tag-warning',
+    AT_PORT: 'tag-warning', CLEARED: 'tag-success', DELIVERED: 'tag-success',
+  };
   const [containers, setContainers] = useState<ContainerDoc[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [selected, setSelected] = useState<ContainerDoc | null>(null);

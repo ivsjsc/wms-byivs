@@ -336,7 +336,7 @@ export default function BaoCao() {
         showExported(key);
       } catch (e) {
         console.error(e);
-        alert('Xuất báo cáo thất bại.');
+        alert(t('report.exportFailed'));
       } finally {
         setLoading(false);
       }
@@ -350,7 +350,7 @@ export default function BaoCao() {
           <BarChart3 className="h-6 w-6 text-primary" /> {t('report.title')}
         </h1>
         <p className="text-sm text-muted-foreground">
-          CSV — Excel / Google Sheets
+          {t('report.subtitle')}
         </p>
       </header>
 
@@ -359,14 +359,14 @@ export default function BaoCao() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="text-xs font-medium text-foreground/80 mb-1 block inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" /> {t('report.from')}
+              <Calendar className="h-3.5 w-3.5" /> {t('report.fromDate')}
             </label>
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
             <p className="text-[10px] text-muted-foreground mt-1">{formatDateVN(from)}</p>
           </div>
           <div>
             <label className="text-xs font-medium text-foreground/80 mb-1 block inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" /> {t('report.to')}
+              <Calendar className="h-3.5 w-3.5" /> {t('report.toDate')}
             </label>
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
             <p className="text-[10px] text-muted-foreground mt-1">{formatDateVN(to)}</p>
@@ -376,7 +376,7 @@ export default function BaoCao() {
               onClick={exportAll}
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium"
             >
-              {exported === 'all' ? <><CheckCircle2 className="h-4 w-4" /> Đã tải!</> : <><FileSpreadsheet className="h-4 w-4" /> Xuất tổng hợp CSV</>}
+              {exported === 'all' ? <><CheckCircle2 className="h-4 w-4" /> {t('report.downloaded')}</> : <><FileSpreadsheet className="h-4 w-4" /> {t('report.exportSummary')}</>}
             </button>
           </div>
         </div>
@@ -384,19 +384,19 @@ export default function BaoCao() {
         {/* Period summary */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-border text-sm">
           <div>
-            <div className="text-[11px] text-muted-foreground">Phiếu trong kỳ</div>
+            <div className="text-[11px] text-muted-foreground">{t('report.receiptsInPeriod')}</div>
             <div className="font-bold tabular">{formatNumberVN(filteredTxns.length)}</div>
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground">Phiếu nhập</div>
+            <div className="text-[11px] text-muted-foreground">{t('report.inboundReceipts')}</div>
             <div className="font-bold tabular text-success">{formatNumberVN(inTxns.length)}</div>
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground">Phiếu xuất</div>
+            <div className="text-[11px] text-muted-foreground">{t('report.outboundReceipts')}</div>
             <div className="font-bold tabular text-warning">{formatNumberVN(outTxns.length)}</div>
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground">Tổng giá trị</div>
+            <div className="text-[11px] text-muted-foreground">{t('report.totalValue')}</div>
             <div className="font-bold tabular">{formatVND(filteredTxns.reduce((s, t) => s + (t.total ?? 0), 0))}</div>
           </div>
         </div>
@@ -404,7 +404,20 @@ export default function BaoCao() {
 
       {/* Report cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {reports.map((r) => (
+        {[
+          { key: 'nxt', label: t('report.inventoryInOut'), desc: t('report.summaryBySku') },
+          { key: 'value', label: t('report.inventoryValue'), desc: t('report.byAverageCost') },
+          { key: 'gross', label: t('report.grossMargin'), desc: t('report.byFifoAverage') },
+          { key: 'in', label: t('report.inboundDetails'), desc: t('report.allInboundPeriod') },
+          { key: 'out', label: t('report.outboundDetails'), desc: t('report.allOutboundPeriod') },
+          { key: 'slow', label: t('report.slowMoving'), desc: t('report.expiryWarning') },
+          { key: 'expiry', label: t('report.expiryWarning'), desc: t('report.expiry30') },
+          { key: 'lowstock', label: t('report.lowStock'), desc: t('report.expiry60') },
+          { key: 'supplier_debt', label: t('report.supplierDebt') },
+          { key: 'customer_debt', label: t('report.customerDebt') },
+          { key: 'invoices', label: t('report.invoices'), desc: t('report.carrierPerformance') },
+          { key: 'disposal', label: t('report.disposalByPeriod'), desc: t('report.expiry90') },
+        ].map((r) => (
           <div key={r.key} className="bg-card border border-border rounded-lg p-4 hover:shadow-sm transition-shadow flex flex-col">
             <div className="flex-1">
               <h3 className="font-semibold">{r.label}</h3>
@@ -417,11 +430,11 @@ export default function BaoCao() {
                 className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
               >
                 {exported === r.key ? (
-                  <><CheckCircle2 className="h-4 w-4" /> Đã tải!</>
+                  <><CheckCircle2 className="h-4 w-4" /> {t('report.downloaded')}</>
                 ) : loading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin" /> Đang xuất…</>
+                  <><Loader2 className="h-4 w-4 animate-spin" /> {t('report.exporting')}</>
                 ) : (
-                  <><Download className="h-4 w-4" /> Xuất CSV</>
+                  <><Download className="h-4 w-4" /> {t('report.exportSummary')}</>
                 )}
               </button>
             </div>
