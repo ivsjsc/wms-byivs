@@ -147,6 +147,30 @@ export default function PhieuNhapXuat() {
     return rows.filter((r) => {
       if (typeFilter !== 'ALL' && r.type !== typeFilter) return false;
       if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
+
+      // Supplier filter (only relevant for IN)
+      if (supplierFilter !== 'ALL' && r.type === 'IN') {
+        const code = r.supplierCode ?? r.supplier ?? '';
+        if (code !== supplierFilter) return false;
+      } else if (supplierFilter !== 'ALL' && r.type === 'OUT') {
+        return false; // hide OUT when filtering by supplier
+      }
+
+      // Customer filter (only relevant for OUT)
+      if (customerFilter !== 'ALL' && r.type === 'OUT') {
+        const code = r.customerCode ?? r.customer ?? '';
+        if (code !== customerFilter) return false;
+      } else if (customerFilter !== 'ALL' && r.type === 'IN') {
+        return false;
+      }
+
+      // Payment status (from linked invoice)
+      if (paymentFilter !== 'ALL') {
+        const inv = invByTxnId.get(r.id);
+        if (!inv) return false;
+        if (inv.paymentStatus !== paymentFilter) return false;
+      }
+
       if (dateFrom || dateTo) {
         const d = r.date?.slice(0, 10) ?? '';
         if (dateFrom && d < dateFrom) return false;
@@ -167,7 +191,7 @@ export default function PhieuNhapXuat() {
       }
       return true;
     });
-  }, [rows, typeFilter, statusFilter, dateFrom, dateTo, search]);
+  }, [rows, typeFilter, statusFilter, dateFrom, dateTo, search, supplierFilter, customerFilter, paymentFilter, invByTxnId]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -272,9 +296,13 @@ export default function PhieuNhapXuat() {
     setDateFrom('');
     setDateTo('');
     setSearch('');
+    setSupplierFilter('ALL');
+    setCustomerFilter('ALL');
+    setPaymentFilter('ALL');
   };
 
-  const hasFilters = typeFilter !== 'ALL' || statusFilter !== 'ALL' || dateFrom || dateTo || search;
+  const hasFilters = typeFilter !== 'ALL' || statusFilter !== 'ALL' || dateFrom || dateTo || search
+    || supplierFilter !== 'ALL' || customerFilter !== 'ALL' || paymentFilter !== 'ALL';
 
   return (
     <div className="page-container space-y-4">
@@ -319,6 +347,28 @@ export default function PhieuNhapXuat() {
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
             <option value="ALL">{lang === 'vi' ? 'Tất cả trạng thái' : 'All statuses'}</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+
+        {/* Partner + payment status filters */}
+        <div className="flex flex-wrap gap-2 items-center text-xs">
+          {typeFilter !== 'OUT' && (
+            <select value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)} className="h-8 px-2 rounded-md border border-input bg-background text-xs min-w-[160px]">
+              <option value="ALL">{lang === 'vi' ? 'Tất cả NCC' : 'All suppliers'}</option>
+              {suppliers.map((s) => <option key={s.code} value={s.code}>{s.code} — {s.name}</option>)}
+            </select>
+          )}
+          {typeFilter !== 'IN' && (
+            <select value={customerFilter} onChange={(e) => setCustomerFilter(e.target.value)} className="h-8 px-2 rounded-md border border-input bg-background text-xs min-w-[160px]">
+              <option value="ALL">{lang === 'vi' ? 'Tất cả KH' : 'All customers'}</option>
+              {customers.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+            </select>
+          )}
+          <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value as any)} className="h-8 px-2 rounded-md border border-input bg-background text-xs">
+            <option value="ALL">{lang === 'vi' ? 'TT thanh toán' : 'Payment'}</option>
+            <option value="UNPAID">{lang === 'vi' ? 'Chưa trả' : 'Unpaid'}</option>
+            <option value="PARTIAL">{lang === 'vi' ? 'Trả một phần' : 'Partial'}</option>
+            <option value="PAID">{lang === 'vi' ? 'Đã trả' : 'Paid'}</option>
           </select>
         </div>
         <div className="flex flex-wrap gap-2 items-center text-xs">
