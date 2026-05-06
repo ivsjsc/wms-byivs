@@ -487,6 +487,7 @@ export default function EnhancedUserManagement({
         <CreateUserModal
           onClose={() => setShowCreateModal(false)}
           onSubmit={handleCreateUser}
+          t={t}
         />
       )}
 
@@ -506,9 +507,10 @@ export default function EnhancedUserManagement({
 }
 
 // Create User Modal Component
-function CreateUserModal({ onClose, onSubmit }: {
+function CreateUserModal({ onClose, onSubmit, t }: {
   onClose: () => void;
   onSubmit: (request: UserCreateRequest) => void;
+  t: (key: string) => string;
 }) {
   const [form, setForm] = useState<UserCreateRequest>({
     username: '',
@@ -540,11 +542,11 @@ function CreateUserModal({ onClose, onSubmit }: {
     <div className="fixed inset-0 z-50 flex">
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <div className="w-full max-w-md bg-card border-l border-border p-6 overflow-y-auto">
-        <h2 className="text-lg font-semibold mb-4">Tạo người dùng mới</h2>
+        <h2 className="text-lg font-semibold mb-4">{t('admin.createUserTitle')}</h2>
         
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Họ tên đầy đủ *</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.fullNameRequired')}</label>
             <input
               type="text"
               required
@@ -555,7 +557,7 @@ function CreateUserModal({ onClose, onSubmit }: {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Username *</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.usernameRequired')}</label>
             <input
               type="text"
               required
@@ -566,7 +568,7 @@ function CreateUserModal({ onClose, onSubmit }: {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Mật khẩu *</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.passwordRequired')}</label>
             <input
               type="password"
               required
@@ -577,23 +579,23 @@ function CreateUserModal({ onClose, onSubmit }: {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Vai trò *</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.roleRequired')}</label>
             <select
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
             >
-              <option value="thukho">Thủ kho</option>
-              <option value="ketoankho">Kế toán kho</option>
-              <option value="nhanviensale">Nhân viên Sale</option>
-              <option value="khach3pl">Khách 3PL</option>
-              <option value="admin">Quản trị viên</option>
-              <option value="owner">Chủ sở hữu</option>
+              <option value="thukho">{t('admin.role.warehouse')}</option>
+              <option value="ketoankho">{t('admin.role.accountant')}</option>
+              <option value="nhanviensale">{t('admin.role.sales')}</option>
+              <option value="khach3pl">{t('admin.role.customer3pl')}</option>
+              <option value="admin">{t('admin.role.admin')}</option>
+              <option value="owner">{t('admin.role.owner')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Phòng ban</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.department')}</label>
             <input
               type="text"
               value={form.department}
@@ -603,7 +605,7 @@ function CreateUserModal({ onClose, onSubmit }: {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Chức vụ</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.position')}</label>
             <input
               type="text"
               value={form.position}
@@ -613,7 +615,7 @@ function CreateUserModal({ onClose, onSubmit }: {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Số điện thoại</label>
+            <label className="block text-sm font-medium mb-1">{t('admin.phoneNumber')}</label>
             <input
               type="tel"
               value={form.phone}
@@ -628,14 +630,14 @@ function CreateUserModal({ onClose, onSubmit }: {
               onClick={onClose}
               className="h-10 px-4 rounded-md border border-input text-sm"
             >
-              Hủy
+              {t('admin.cancel')}
             </button>
             <button
               type="submit"
               disabled={loading}
               className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
             >
-              {loading ? 'Đang tạo...' : 'Tạo người dùng'}
+              {loading ? t('admin.creating') : t('admin.createUserButton')}
             </button>
           </div>
         </form>
