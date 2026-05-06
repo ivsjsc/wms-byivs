@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc, limit } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, orderBy, query, serverTimestamp, updateDoc, doc, getDoc, setDoc, limit, deleteDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import { useWarehouses } from '../lib/useWarehouses';
 import { useProducts } from '../lib/useProducts';
-import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw, Clock } from 'lucide-react';
+import { ShoppingCart, Package, Box, Truck, Plus, X, Loader2, FileSpreadsheet, Trash2, Search, CheckCircle2, AlertTriangle, RotateCcw, Clock, Edit } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
@@ -41,6 +41,8 @@ export default function DonHang() {
   const [filter, setFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [detail, setDetail] = useState<Order | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
@@ -121,6 +123,28 @@ export default function DonHang() {
     a.click();
   };
 
+  const handleDeleteOrder = async (orderId: string) => {
+    if (!currentOrgId || !user?.uid) return;
+    
+    if (!confirm('Bạn có chắc chắn muốn xóa đơn hàng này?')) return;
+    
+    try {
+      await deleteDoc(doc(db, 'organizations', currentOrgId, 'orders', orderId));
+      
+      writeAuditLog(currentOrgId, user.uid, {
+        action: 'DELETE' as any,
+        detail: `Xóa đơn hàng #${orderId.slice(-8).toUpperCase()}`,
+        collectionName: 'orders',
+        docId: orderId,
+      });
+      
+      setToast({ type: 'success', msg: 'Xóa đơn hàng thành công' });
+    } catch (error) {
+      console.error('Error deleting order:', error);
+      setToast({ type: 'error', msg: 'Xóa đơn hàng thất bại' });
+    }
+  };
+
   const cols: VTColumn<Order>[] = [
     { key: 'id', header: t('orders.tableCode'), width: 120, render: (r) => <span className="mono">#{r.id.slice(-8).toUpperCase()}</span> },
     { key: 'src', header: t('orders.tableSource'), width: 90, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
@@ -191,14 +215,15 @@ export default function DonHang() {
 
       <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 380px)" onRowClick={(r) => setDetail(r)} emptyText={search ? `${t('orders.noOrdersSearch')} "${search}"` : t('orders.noOrdersFound')} />
 
-      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} t={t} />}
-      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} onToast={setToast} t={t} />}
+      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} onToast={setToast} t={t} />}
+      {showEdit && editOrder && <OrderEditDrawer order={editOrder} orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => { setShowEdit(false); setEditOrder(null); }} onToast={setToast} t={t} />}
+      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} onToast={setToast} onEdit={(order) => { setEditOrder(order); setShowEdit(true); setDetail(null); }} onDelete={(orderId) => handleDeleteOrder(orderId)} t={t} />}
     </div>
   );
 }
 
 /* ---- Create drawer ---- */
-function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void; t: (key: string) => string }) {
+function OrderCreateDrawer({ orgId, userId, warehouses, onClose, onToast, t }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void; onToast: (t: { type: 'success' | 'error'; msg: string }) => void; t: (key: string) => string }) {
   const { lookup, search } = useProducts(orgId);
   const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', warehouse: '', notes: '' });
   const [items, setItems] = useState<OrderItem[]>([{ sku: '', name: '', qty: 1, price: 0 }]);
@@ -207,13 +232,29 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: s
   const total = items.reduce((s, it) => s + it.qty * it.price, 0);
 
   const save = async () => {
-    if (!orgId || !form.customer) return;
+    if (!orgId || !form.customer) {
+      onToast({ type: 'error', msg: 'Vui lòng nhập tên khách hàng' });
+      return;
+    }
+
+    if (!form.warehouse) {
+      onToast({ type: 'error', msg: 'Vui lòng chọn kho' });
+      return;
+    }
+
+    // Validate that order has at least one product with SKU
+    const validItems = items.filter((it) => it.sku && it.sku.trim() !== '');
+    if (validItems.length === 0) {
+      onToast({ type: 'error', msg: 'Đơn hàng phải có ít nhất một sản phẩm' });
+      return;
+    }
+
     setBusy(true);
     try {
       const ref = await addDoc(collection(db, 'organizations', orgId, 'orders'), {
         orgId,
         ...form,
-        items: items.filter((it) => it.sku),
+        items: validItems,
         total,
         status: 'NEW',
         createdBy: userId,
@@ -223,7 +264,7 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: s
       if (userId) {
         writeAuditLog(orgId, userId, {
           action: 'CREATE_ORDER',
-          detail: `Tạo đơn hàng #${ref.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${items.filter((it) => it.sku).length} dòng, kho: ${form.warehouse}`,
+          detail: `Tạo đơn hàng #${ref.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${validItems.length} dòng, kho: ${form.warehouse}`,
           collectionName: 'orders',
           docId: ref.id,
           meta: { customer: form.customer, source: form.source, total, warehouse: form.warehouse },
@@ -232,7 +273,7 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: s
       onClose();
     } catch (e) {
       console.error(e);
-      alert(t('orders.createFailed'));
+      onToast({ type: 'error', msg: 'Tạo đơn hàng thất bại' });
     } finally {
       setBusy(false);
     }
@@ -305,12 +346,17 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: s
                 <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="col-span-1 h-9 text-danger hover:text-danger/80 flex items-center justify-center"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
+            {items.filter((it) => it.sku && it.sku.trim() !== '').length === 0 && (
+              <div className="text-xs text-warning bg-warning/10 border border-warning/30 rounded-md p-2">
+                Đơn hàng phải có ít nhất một sản phẩm với SKU
+              </div>
+            )}
             <div className="text-right text-sm font-semibold mt-1">{t('orders.totalLabel')} <span className="text-primary tabular">{formatVND(total)}</span></div>
           </div>
         </div>
         <div className="p-4 border-t border-border flex justify-end gap-2">
           <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">{t('orders.cancelBtn')}</button>
-          <button onClick={save} disabled={busy || !form.customer || !form.warehouse} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+          <button onClick={save} disabled={busy || !form.customer || !form.warehouse || items.filter((it) => it.sku && it.sku.trim() !== '').length === 0} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> {t('orders.creating')}</> : t('orders.createBtn')}
           </button>
         </div>
@@ -320,7 +366,16 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: s
 }
 
 /* ---- Detail drawer ---- */
-function OrderDetailDrawer({ order, orgId, userId, onClose, onToast, t }: { order: Order; orgId: string | null; userId?: string; onClose: () => void; onToast: (t: { type: 'success' | 'error'; msg: string }) => void; t: (key: string) => string }) {
+function OrderDetailDrawer({ order, orgId, userId, onClose, onToast, onEdit, onDelete, t }: { 
+  order: Order; 
+  orgId: string | null; 
+  userId?: string; 
+  onClose: () => void; 
+  onToast: (t: { type: 'success' | 'error'; msg: string }) => void; 
+  onEdit?: (order: Order) => void;
+  onDelete?: (orderId: string) => void;
+  t: (key: string) => string 
+}) {
   const [status, setStatus] = useState(order.status ?? 'NEW');
   const [busy, setBusy] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
@@ -546,7 +601,19 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast, t }: { orde
             <div className="text-xs text-muted-foreground">{t('orders.detailTitle')}</div>
             <div className="font-semibold mono">#{order.id.slice(-8).toUpperCase()}</div>
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+          <div className="flex items-center gap-2">
+            {onEdit && (order.status === 'NEW' || order.status === 'PENDING_STOCK') && (
+              <button onClick={() => onEdit(order)} className="text-primary hover:text-primary/80" title="Chỉnh sửa">
+                <Edit className="h-4 w-4" />
+              </button>
+            )}
+            {onDelete && (order.status === 'NEW' || order.status === 'PENDING_STOCK') && (
+              <button onClick={() => onDelete(order.id)} className="text-danger hover:text-danger/80" title="Xóa">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+            <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-3">
@@ -652,5 +719,162 @@ function Field({ label, value, onChange, type = 'text', placeholder }: { label: 
       <span className="text-xs font-medium text-foreground/80 mb-1 block">{label}</span>
       <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
     </label>
+  );
+}
+
+/* ---- Edit drawer ---- */
+function OrderEditDrawer({ order, orgId, userId, warehouses, onClose, onToast, t }: { 
+  order: Order; 
+  orgId: string | null; 
+  userId?: string; 
+  warehouses: { id: string; code: string; name: string; active: boolean }[]; 
+  onClose: () => void; 
+  onToast: (t: { type: 'success' | 'error'; msg: string }) => void; 
+  t: (key: string) => string 
+}) {
+  const { lookup, search } = useProducts(orgId);
+  const [form, setForm] = useState({ 
+    customer: order.customer || '', 
+    phone: order.phone || '', 
+    address: order.address || '', 
+    source: order.source || 'POS', 
+    warehouse: order.warehouse || '', 
+    notes: order.notes || '' 
+  });
+  const [items, setItems] = useState<OrderItem[]>(order.items && order.items.length > 0 ? order.items : [{ sku: '', name: '', qty: 1, price: 0 }]);
+  const [busy, setBusy] = useState(false);
+
+  const total = items.reduce((s, it) => s + it.qty * it.price, 0);
+
+  const save = async () => {
+    if (!orgId || !form.customer) {
+      onToast({ type: 'error', msg: 'Vui lòng nhập tên khách hàng' });
+      return;
+    }
+
+    if (!form.warehouse) {
+      onToast({ type: 'error', msg: 'Vui lòng chọn kho' });
+      return;
+    }
+
+    // Validate that order has at least one product with SKU
+    const validItems = items.filter((it) => it.sku && it.sku.trim() !== '');
+    if (validItems.length === 0) {
+      onToast({ type: 'error', msg: 'Đơn hàng phải có ít nhất một sản phẩm' });
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, 'organizations', orgId, 'orders', order.id), {
+        ...form,
+        items: validItems,
+        total,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (userId) {
+        writeAuditLog(orgId, userId, {
+          action: 'UPDATE' as any,
+          detail: `Cập nhật đơn hàng #${order.id.slice(-8).toUpperCase()} — KH: ${form.customer}, ${validItems.length} dòng, kho: ${form.warehouse}`,
+          collectionName: 'orders',
+          docId: order.id,
+          meta: { customer: form.customer, source: form.source, total, warehouse: form.warehouse },
+        });
+      }
+
+      onToast({ type: 'success', msg: 'Cập nhật đơn hàng thành công' });
+      onClose();
+    } catch (e) {
+      console.error(e);
+      onToast({ type: 'error', msg: 'Cập nhật đơn hàng thất bại' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/30" onClick={onClose} />
+      <aside className="w-full max-w-lg bg-card border-l border-border flex flex-col">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">Chỉnh sửa đơn hàng #{order.id.slice(-8).toUpperCase()}</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.customerRequired')} <span className="text-danger">*</span></span>
+            <CustomerAutocomplete
+              value={form.customer}
+              onChange={(v) => setForm({ ...form, customer: v || '' })}
+              placeholder={t('orders.customerPlaceholder')}
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('orders.phone')} value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.source')}</span>
+              <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                {['POS', 'Shopee', 'Lazada', 'TikTok', 'Website', 'Khác'].map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="block">
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.warehouseRequired')} <span className="text-danger">*</span></span>
+            {warehouses.length > 0 ? (
+              <select value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
+                <option value="">{t('orders.selectWarehouse')}</option>
+                {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
+              </select>
+            ) : (
+              <input value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} placeholder={t('orders.enterWarehouse')} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+            )}
+          </label>
+          <Field label={t('orders.deliveryAddress')} value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
+          <Field label={t('orders.notes')} value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} />
+
+          <div className="pt-2 border-t border-border">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-muted-foreground uppercase">{t('orders.products')}</span>
+              <button onClick={() => setItems([...items, { sku: '', name: '', qty: 1, price: 0 }])} className="text-xs text-primary font-medium inline-flex items-center gap-1"><Plus className="h-3 w-3" /> {t('orders.addProduct')}</button>
+            </div>
+            {items.map((it, i) => (
+              <div key={i} className="grid grid-cols-12 gap-2 mb-2">
+                <div className="col-span-3">
+                  <SkuAutocomplete
+                    value={it.sku}
+                    onChange={(v) => { const n = [...items]; n[i] = { ...it, sku: v }; setItems(n); }}
+                    onSelect={(p) => {
+                      const n = [...items];
+                      n[i] = { ...it, sku: p.sku, name: p.name || it.name, price: p.price ?? it.price };
+                      setItems(n);
+                    }}
+                    search={search}
+                    lookup={lookup}
+                    placeholder={t('orders.skuPlaceholder')}
+                  />
+                </div>
+                <input className="col-span-4 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder={t('orders.namePlaceholder')} value={it.name} onChange={(e) => { const n = [...items]; n[i] = { ...it, name: e.target.value }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder={t('orders.qtyPlaceholder')} value={it.qty} onChange={(e) => { const n = [...items]; n[i] = { ...it, qty: Number(e.target.value) }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder={t('orders.pricePlaceholder')} value={it.price} onChange={(e) => { const n = [...items]; n[i] = { ...it, price: Number(e.target.value) }; setItems(n); }} />
+                <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="col-span-1 h-9 text-danger hover:text-danger/80 flex items-center justify-center"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+            {items.filter((it) => it.sku && it.sku.trim() !== '').length === 0 && (
+              <div className="text-xs text-warning bg-warning/10 border border-warning/30 rounded-md p-2">
+                Đơn hàng phải có ít nhất một sản phẩm với SKU
+              </div>
+            )}
+            <div className="text-right text-sm font-semibold mt-1">{t('orders.totalLabel')} <span className="text-primary tabular">{formatVND(total)}</span></div>
+          </div>
+        </div>
+        <div className="p-4 border-t border-border flex justify-end gap-2">
+          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">{t('orders.cancelBtn')}</button>
+          <button onClick={save} disabled={busy || !form.customer || !form.warehouse || items.filter((it) => it.sku && it.sku.trim() !== '').length === 0} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang cập nhật...</> : 'Cập nhật'}
+          </button>
+        </div>
+      </aside>
+    </div>
   );
 }

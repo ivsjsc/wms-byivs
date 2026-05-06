@@ -349,7 +349,13 @@ export async function createSubAccount(input: {
     }
     // CORS / network failure shows up as "internal" with no useful details, or as a raw TypeError
     if (e?.code === 'functions/internal' || e?.code === 'internal' || e?.name === 'TypeError' || e?.message?.toLowerCase?.()?.includes?.('fetch')) {
-      throw new Error('Không kết nối được đến máy chủ (CORS hoặc Cloud Functions chưa được triển khai). Vui lòng liên hệ quản trị viên.');
+      console.error('Network/CORS error details:', {
+        code: e?.code,
+        name: e?.name,
+        message: e?.message,
+        details: e?.details
+      });
+      throw new Error('Không kết nối được đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.');
     }
     throw e;
   }

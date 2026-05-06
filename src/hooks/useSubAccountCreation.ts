@@ -1,18 +1,21 @@
 // Hook for creating sub-accounts with error handling and retry logic
 
 import { useState, useCallback } from 'react';
+import { httpsCallable } from '../lib/firebase';
+import { functions } from '../lib/firebase';
 
 export interface SubAccountData {
-  email: string;
+  orgId: string;
+  username: string;
   password: string;
-  displayName: string;
-  organizationId?: string;
+  role: 'owner' | 'admin' | 'ketoankho' | 'thukho' | 'nhanviensale' | 'khach3pl';
+  warehouseAccess: string[];
 }
 
 export interface CreateSubAccountResult {
   success: boolean;
   uid?: string;
-  email?: string;
+  message?: string;
   error?: {
     code: string;
     message: string;
@@ -41,28 +44,23 @@ export const useSubAccountCreation = (options: UseSubAccountCreationOptions = {}
     setError(null);
 
     try {
-      const token = await getAuthToken();
+      // Use Firebase callable function instead of REST API
+      const createSubAccountFn = httpsCallable(functions, 'createSubAccount');
       
-      const response = await fetch('/api/createSubAccount', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-          'X-Client-Version': '1.0.0'
-        },
-        body: JSON.stringify(userData)
+      const response = await createSubAccountFn({
+        orgId: userData.orgId,
+        username: userData.username,
+        password: userData.password,
+        role: userData.role,
+        warehouseAccess: userData.warehouseAccess,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to create sub-account');
-      }
+      const data = response.data as any;
 
       const successResult: CreateSubAccountResult = {
         success: true,
         uid: data.uid,
-        email: data.email,
+        message: data.message,
         error: undefined
       };
 
@@ -77,7 +75,7 @@ export const useSubAccountCreation = (options: UseSubAccountCreationOptions = {}
         error: {
           code: error.code || 'unknown_error',
           message: error.message || 'Unknown error occurred',
-          requestId: error.requestId
+          requestId: error.details?.requestId
         }
       };
 
@@ -122,28 +120,6 @@ export const useSubAccountCreation = (options: UseSubAccountCreationOptions = {}
     reset
   };
 };
-
-// Helper function to get Firebase auth token
-async function getAuthToken(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const unsubscribe = (window as any).firebase.auth().onAuthStateChanged(
-      async (user: any) => {
-        unsubscribe();
-        if (user) {
-          try {
-            const token = await user.getIdToken();
-            resolve(token);
-          } catch (error) {
-            reject(error);
-          }
-        } else {
-          reject(new Error('User not authenticated'));
-        }
-      },
-      reject
-    );
-  });
-}
 
 // Hook for displaying user-friendly error messages
 export const useSubAccountErrorHandler = () => {
