@@ -36,6 +36,7 @@ const dict = {
   'nav.admin': { vi: 'Quản trị', en: 'Admin' },
   'nav.help': { vi: 'Trợ giúp', en: 'Help' },
   'nav.notifications': { vi: 'Thông báo', en: 'Notifications' },
+  'nav.warehouseOps': { vi: 'Xuất Nhập Tồn', en: 'Stock Operations' },
   'nav.search': { vi: 'Tìm hàng hoá, phiếu, đơn…', en: 'Search products, receipts, orders…' },
 
   // Topbar

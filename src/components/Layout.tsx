@@ -46,19 +46,28 @@ import ProfileModal from './ProfileModal';
 import { isPathAllowed } from '../lib/pagePermissions';
 import type { TranslationKey } from '../lib/i18n';
 
+// Sidebar layout — note: notifications now lives only in the header (bell icon).
+// "Xuất Nhập Tồn" is a grouping that bundles 5 stock-flow pages under one parent
+// so the sidebar stays compact. The parent navigates to the first sub-item.
 const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
   { key: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard },
   { key: 'nav.products', path: '/hang-hoa', icon: Package },
-  { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
-  { key: 'nav.inbound', path: '/nhap-kho', icon: Download },
-  { key: 'nav.outbound', path: '/xuat-kho', icon: Upload },
-  { key: 'nav.receipts', path: '/phieu-nhap-xuat', icon: FileText },
-  { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList },
+  {
+    key: 'nav.warehouseOps',
+    path: '/ton-kho',
+    icon: ArrowLeftRight,
+    subItems: [
+      { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
+      { key: 'nav.inbound', path: '/nhap-kho', icon: Download },
+      { key: 'nav.outbound', path: '/xuat-kho', icon: Upload },
+      { key: 'nav.receipts', path: '/phieu-nhap-xuat', icon: FileText },
+      { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList },
+    ],
+  },
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
   { key: 'nav.debts', path: '/cong-no', icon: Wallet },
-  { key: 'nav.notifications', path: '/thong-bao', icon: Bell },
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
   { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];
@@ -102,7 +111,11 @@ export default function Layout() {
         if (!item.subItems) return item;
         const filteredSubs = item.subItems.filter((s) => isPathAllowed(s.path, allowedPages, role));
         if (filteredSubs.length === 0) return null;
-        return { ...item, subItems: filteredSubs };
+        // If the parent's default path isn't reachable for this user, redirect
+        // parent click to the first allowed sub-item so clicking the group label
+        // doesn't dump them on a "page disabled" screen.
+        const parentPath = isPathAllowed(item.path, allowedPages, role) ? item.path : filteredSubs[0].path;
+        return { ...item, path: parentPath, subItems: filteredSubs };
       })
       .filter((item): item is NonNullable<typeof item> => {
         if (!item) return false;
