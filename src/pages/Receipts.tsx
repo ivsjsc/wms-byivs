@@ -7,11 +7,14 @@ import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc } from '
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, Search, X, Loader2, Lock, CheckCircle2, AlertTriangle, Printer, Calendar } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, Search, X, Loader2, Lock, CheckCircle2, AlertTriangle, Printer, Calendar, Wallet } from 'lucide-react';
 import { VirtualTable, type VTColumn } from '../components/VirtualTable';
 import { formatDateTimeVN, formatVND, formatNumberVN } from '../lib/format';
 import { writeAuditLog } from '../lib/auditLog';
 import { ReceiptA5 } from '../components/ReceiptA5';
+import { useSuppliers } from '../lib/useSuppliers';
+import { useCustomers } from '../lib/useCustomers';
+import type { Invoice, PaymentStatus } from '../lib/useInvoices';
 
 interface TransactionItem {
   sku: string;
@@ -79,6 +82,41 @@ export default function PhieuNhapXuat() {
   const [dateTo, setDateTo] = useState<string>('');
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<Transaction | null>(null);
+  const [supplierFilter, setSupplierFilter] = useState<string>('ALL');
+  const [customerFilter, setCustomerFilter] = useState<string>('ALL');
+  const [paymentFilter, setPaymentFilter] = useState<'ALL' | PaymentStatus>('ALL');
+  const { suppliers } = useSuppliers(currentOrgId);
+  const { customers } = useCustomers(currentOrgId);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+
+  // Subscribe to invoices to derive payment status per transaction
+  useEffect(() => {
+    if (!currentOrgId) { setInvoices([]); return; }
+    const unsub = onSnapshot(
+      query(collection(db, 'organizations', currentOrgId, 'invoices')),
+      (snap) => {
+        const list: Invoice[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
+        setInvoices(list);
+      },
+      (err) => console.error('invoices snapshot error:', err),
+    );
+    return () => unsub();
+  }, [currentOrgId]);
+
+  // Map transactionId → primary invoice (PURCHASE/SALES, not the CARRIER one).
+  const invByTxnId = useMemo(() => {
+    const m = new Map<string, Invoice>();
+    for (const inv of invoices) {
+      if (!inv.transactionId) continue;
+      // Prefer non-CARRIER invoice as the primary one for payment status display.
+      const existing = m.get(inv.transactionId);
+      if (!existing || (existing.partnerType === 'CARRIER' && inv.partnerType !== 'CARRIER')) {
+        m.set(inv.transactionId, inv);
+      }
+    }
+    return m;
+  }, [invoices]);
 
   useEffect(() => {
     if (!currentOrgId) return;
