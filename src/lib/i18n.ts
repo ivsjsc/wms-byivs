@@ -22,6 +22,7 @@ const dict = {
   'nav.inventory': { vi: 'Tồn kho', en: 'Inventory' },
   'nav.inbound': { vi: 'Nhập kho', en: 'Inbound' },
   'nav.outbound': { vi: 'Xuất kho', en: 'Outbound' },
+  'nav.receipts': { vi: 'Phiếu nhập/xuất', en: 'Receipts' },
   'nav.transfer': { vi: 'Điều chuyển', en: 'Transfer' },
   'nav.stocktake': { vi: 'Kiểm kê', en: 'Stocktake' },
   'nav.orders': { vi: 'Đơn hàng', en: 'Orders' },

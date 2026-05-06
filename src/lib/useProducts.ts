@@ -1,18 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  collection,
-  query,
-  where,
-  orderBy,
-  limit,
-  getDocs,
-  getDoc,
-  onSnapshot,
-  doc,
-  setDoc,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore';
+import { useState, useEffect, useCallback } from 'react';
+import { collection, query, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { normalizeVietnamese } from './useProductSearch';
 
@@ -65,86 +52,58 @@ export function useProducts(orgId: string | null) {
     return products.find((p) => p.sku === sku || p.barcode === sku) || null;
   }, [cache, products, orgId]);
 
-  // Optimized search with debouncing and caching
+  /**
+   * Client-side search using already-loaded products.
+   * Strategy:
+   *   1. Normalize query + each product's name to non-diacritic lowercase
+   *   2. Exact SKU/barcode match \u2192 relevance 3
+   *   3. Prefix on SKU/name \u2192 relevance 2
+   *   4. Substring on name/sku/barcode \u2192 relevance 1
+   *   5. Sort desc by relevance, return top N
+   * No Firestore round-trip = instant (<10ms).
+   */
   const search = useCallback(async (q: string, options?: { limit?: number; warehouse?: string; category?: string }) => {
-    if (!orgId || q.length < 2) return [];
-    
-    const cacheKey = `${orgId}:${q}:${options?.warehouse || ''}:${options?.category || ''}`;
-    
-    // Check cache first
-    if (searchCache.has(cacheKey)) {
-      const cached = searchCache.get(cacheKey);
-      if (cached && Date.now() - cached._cachedAt < CACHE_TTL) {
-        return cached;
+    if (!orgId || !q || q.length < 1) return [];
+
+    const max = options?.limit ?? 15;
+    const queryRaw = q.trim();
+    const queryNorm = normalizeVietnamese(queryRaw);
+    const queryLower = queryRaw.toLowerCase();
+
+    const scored: (Product & { _relevance: number })[] = [];
+
+    for (const p of products) {
+      // Apply category filter
+      if (options?.category && p.category !== options.category) continue;
+
+      const skuLower = (p.sku || '').toLowerCase();
+      const nameLower = (p.nameLower || normalizeVietnamese(p.name || ''));
+      const barcodeLower = (p.barcode || '').toLowerCase();
+
+      let relevance = 0;
+      // Exact SKU or barcode
+      if (skuLower === queryLower || barcodeLower === queryLower) {
+        relevance = 3;
+      } else if (skuLower.startsWith(queryLower) || nameLower.startsWith(queryNorm)) {
+        // Prefix
+        relevance = 2;
+      } else if (
+        skuLower.includes(queryLower) ||
+        nameLower.includes(queryNorm) ||
+        barcodeLower.includes(queryLower) ||
+        (p.keywords ?? []).some((k) => normalizeVietnamese(String(k)).includes(queryNorm))
+      ) {
+        relevance = 1;
+      }
+
+      if (relevance > 0) {
+        scored.push({ ...p, _relevance: relevance });
       }
     }
 
-    const searchQuery = q.toLowerCase().trim();
-    
-    try {
-      // Multi-field search strategy for maximum relevance
-      const exactResults = await getDocs(query(
-        collection(db, 'organizations', orgId, 'products'),
-        where('active', '==', true),
-        where('sku', '==', searchQuery.toUpperCase()),
-        limit(3)
-      ));
-      
-      const startsWithResults = await getDocs(query(
-        collection(db, 'organizations', orgId, 'products'),
-        where('active', '==', true),
-        where('nameLower', '>=', searchQuery),
-        where('nameLower', '<=', searchQuery + '\uf8ff'),
-        limit(10)
-      ));
-      
-      const containsResults = await getDocs(query(
-        collection(db, 'organizations', orgId, 'products'),
-        where('active', '==', true),
-        where('keywords', 'array-contains-any', searchQuery.split(' ').slice(0, 5)),
-        limit(options?.limit || 15)
-      ));
-
-      // Merge and deduplicate results with relevance scoring
-      const exactMap = new Map();
-      exactResults.docs.forEach(d => exactMap.set(d.id, { ...d.data(), _relevance: 3 }));
-      
-      const startsWithMap = new Map();
-      startsWithResults.docs.forEach(d => startsWithMap.set(d.id, { ...d.data(), _relevance: 2 }));
-      
-      const containsMap = new Map();
-      containsResults.docs.forEach(d => containsMap.set(d.id, { ...d.data(), _relevance: 1 }));
-      
-      const mergedResults = [
-        ...Array.from(exactMap.values()),
-        ...Array.from(startsWithMap.values()),
-        ...Array.from(containsMap.values())
-      ];
-
-      // Sort by relevance and limit
-      const sortedResults = mergedResults
-        .sort((a, b) => b._relevance - a._relevance)
-        .slice(0, options?.limit || 15);
-
-      // Apply additional filters
-      let filteredResults = sortedResults;
-      if (options?.warehouse) {
-        filteredResults = filteredResults.filter(p => p.location === options.warehouse);
-      }
-      if (options?.category) {
-        filteredResults = filteredResults.filter(p => p.category === options.category);
-      }
-
-      // Cache results with timestamp
-      const resultsWithCache = filteredResults.map(p => ({ ...p, _cachedAt: Date.now() }));
-      setSearchCache(prev => new Map(prev).set(cacheKey, resultsWithCache));
-
-      return filteredResults;
-    } catch (error) {
-      console.error('Search error:', error);
-      return [];
-    }
-  }, [orgId, searchCache]);
+    scored.sort((a, b) => b._relevance - a._relevance);
+    return scored.slice(0, max);
+  }, [orgId, products]);
 
   useEffect(() => {
     if (!orgId) {
@@ -154,19 +113,22 @@ export function useProducts(orgId: string | null) {
     }
 
     setLoading(true);
-    const q = query(
-      collection(db, 'organizations', orgId, 'products'),
-      where('active', '==', true),
-      orderBy('createdAt', 'desc')
-    );
+    // FIX: don't filter by `active==true` (legacy data uses status:'active' string).
+    // Load all, filter client-side. Sort client-side to avoid composite index.
+    const q = query(collection(db, 'organizations', orgId, 'products'));
 
     const unsub = onSnapshot(q, (snapshot) => {
       const list: Product[] = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
+      snapshot.forEach((d) => {
+        const data = d.data();
+        // Skip explicitly inactive products (status === 'inactive' or 'DISCONTINUED' or active === false)
+        const status = data.status;
+        const isInactive = status === 'inactive' || status === 'DISCONTINUED' || data.active === false;
+        if (isInactive) return;
+        const sku = data.sku ?? d.id;
         list.push({
-          id: doc.id,
-          sku: data.sku ?? '',
+          id: d.id,
+          sku,
           name: data.name ?? '',
           nameLower: normalizeVietnamese(data.name || ''),
           unit: data.unit,
@@ -174,19 +136,22 @@ export function useProducts(orgId: string | null) {
           price: data.price,
           category: data.category,
           stock: data.stock ?? data.qty,
+          minStock: data.minStock,
           barcode: data.barcode,
           description: data.description,
           image: data.image,
-          active: data.active,
+          active: data.active !== false,
           keywords: data.keywords,
           createdAt: data.createdAt,
           updatedAt: data.updatedAt,
           _cachedAt: Date.now(),
         } as Product);
       });
+      // Sort by SKU client-side
+      list.sort((a, b) => (a.sku || '').localeCompare(b.sku || ''));
       setProducts(list);
       setLoading(false);
-      
+
       // Update cache with new data
       const updatedCache = new Map(cache);
       list.forEach(product => {
@@ -196,6 +161,9 @@ export function useProducts(orgId: string | null) {
         }
       });
       setCache(updatedCache);
+    }, (err) => {
+      console.error('useProducts snapshot error:', err);
+      setLoading(false);
     });
 
     return () => unsub();

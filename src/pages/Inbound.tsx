@@ -15,6 +15,7 @@ import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
 import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
+import ProductPickerDrawer, { type PickedItem } from '../components/ProductPickerDrawer';
 import { useNavigate } from 'react-router-dom';
 
 // Helper component for form fields
@@ -77,6 +78,7 @@ export default function NhapKho() {
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [showOcr, setShowOcr] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
 
   const importCSV = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -376,6 +378,12 @@ export default function NhapKho() {
                 <Upload className="h-4 w-4" /> Import CSV
               </button>
               <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={importCSV} />
+              <button
+                onClick={() => setShowPicker(true)}
+                className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-primary/40 bg-primary/5 text-primary text-sm font-medium hover:bg-primary/10"
+              >
+                <FileSpreadsheet className="h-4 w-4" /> Chọn từ danh sách
+              </button>
               <button onClick={addItem} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
                 <Plus className="h-4 w-4" /> Thêm dòng
               </button>

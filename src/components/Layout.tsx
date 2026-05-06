@@ -27,6 +27,7 @@ import {
   Users,
   User,
   Building,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -46,6 +47,7 @@ const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: {
   { key: 'nav.inventory', path: '/ton-kho', icon: Boxes },
   { key: 'nav.inbound', path: '/nhap-kho', icon: Download },
   { key: 'nav.outbound', path: '/xuat-kho', icon: Upload },
+  { key: 'nav.receipts', path: '/phieu-nhap-xuat', icon: FileText },
   { key: 'nav.stocktake', path: '/kiem-ke', icon: ClipboardList },
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
