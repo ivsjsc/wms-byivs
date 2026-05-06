@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Truck, Phone, Mail, MapPin, Save, XCircle, Settings, BarChart3, FileText, Globe, Clock, TrendingDown, AlertTriangle } from 'lucide-react';
 import { useCarriers, type Carrier } from '../../lib/useCarriers';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLang } from '../../contexts/LangContext';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
@@ -15,6 +16,7 @@ interface CarrierDrawerProps {
 export default function CarrierDrawer({ carrier, open, onClose, onSave }: CarrierDrawerProps) {
   const { currentOrgId, user } = useAuth();
   const { createCarrier, updateCarrier } = useCarriers(currentOrgId);
+  const { t } = useLang();
   const [activeTab, setActiveTab] = useState<'profile' | 'performance' | 'integration' | 'history'>('profile');
   const [formData, setFormData] = useState<Partial<Carrier>>({
     code: carrier?.code || '',
@@ -77,7 +79,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
             </div>
             <div>
               <h3 className="text-lg font-semibold text-gray-900">
-                {carrier ? `${carrier.code} · ${carrier.name}` : 'Thêm Đơn Vị Vận Chuyển Mới'}
+                {carrier ? `${carrier.code} · ${carrier.name}` : t('carriers.addNew')}
               </h3>
               {carrier && (
                 <div className="flex items-center space-x-2 mt-1">
@@ -107,10 +109,10 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
         <div className="border-b border-gray-200">
           <nav className="flex space-x-8 px-6">
             {[
-              { id: 'profile', name: 'Hồ sơ', icon: Settings },
-              { id: 'performance', name: 'Hiệu suất', icon: BarChart3 },
-              { id: 'integration', name: 'Tích hợp', icon: Globe },
-              { id: 'history', name: 'Lịch sử', icon: FileText }
+              { id: 'profile', name: t('carriers.profile'), icon: Settings },
+              { id: 'performance', name: t('carriers.performance'), icon: BarChart3 },
+              { id: 'integration', name: t('carriers.integration'), icon: Globe },
+              { id: 'history', name: t('carriers.history'), icon: FileText }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -137,7 +139,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mã Carrier *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.codeRequired')}</label>
                   <input
                     type="text"
                     value={formData.code}
@@ -147,7 +149,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Tên viết tắt</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.shortName')}</label>
                   <input
                     type="text"
                     value={formData.shortName}
@@ -159,7 +161,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tên đầy đủ *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.nameRequired')}</label>
                 <input
                   type="text"
                   value={formData.name}
@@ -170,7 +172,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">Loại dịch vụ</label>
+                <label className="block text-sm font-medium text-gray-700 mb-3">{t('carriers.serviceTypes')}</label>
                 <div className="flex flex-wrap gap-2">
                   {['DOMESTIC', 'INTERNATIONAL', 'EXPRESS', 'STANDARD', 'COD', 'COLD_CHAIN'].map((type) => (
                     <button
@@ -190,10 +192,10 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Thông tin liên hệ</h4>
+                <h4 className="text-sm font-medium text-gray-700 mb-3">{t('carriers.contactInfo')}</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Người liên hệ</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.contactPerson')}</label>
                     <input
                       type="text"
                       value={formData.contactPerson}
@@ -202,7 +204,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.phone')}</label>
                     <input
                       type="text"
                       value={formData.phone}
@@ -211,7 +213,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.email')}</label>
                     <input
                       type="email"
                       value={formData.email}
@@ -220,7 +222,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.address')}</label>
                     <input
                       type="text"
                       value={formData.address}
@@ -232,10 +234,10 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Giá cước</h4>
+                <h4 className="text-sm font-medium text-gray-700 mb-3">{t('carriers.pricing')}</h4>
                 <div className="grid grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Giá cơ bản</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.basePrice')}</label>
                     <input
                       type="number"
                       value={formData.basePrice}
@@ -244,7 +246,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Giá/km</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.pricePerKm')}</label>
                     <input
                       type="number"
                       value={formData.pricePerKm}
@@ -253,7 +255,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Giá/kg</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.pricePerKg')}</label>
                     <input
                       type="number"
                       value={formData.pricePerKg}
@@ -265,10 +267,10 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Hợp đồng & Trạng thái</h4>
+                <h4 className="text-sm font-medium text-gray-700 mb-3">{t('carriers.contractStatus')}</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày bắt đầu</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.startDate')}</label>
                     <input
                       type="date"
                       value={formData.contractStartDate}
@@ -277,7 +279,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày kết thúc</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.endDate')}</label>
                     <input
                       type="date"
                       value={formData.contractEndDate}
@@ -286,7 +288,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.status')}</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
@@ -299,7 +301,7 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
                   </div>
                 </div>
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('carriers.notes')}</label>
                   <textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -415,14 +417,14 @@ export default function CarrierDrawer({ carrier, open, onClose, onSave }: Carrie
             className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
           >
             <XCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">Huỷ</span>
+            <span className="text-sm font-medium">{t('carriers.cancel')}</span>
           </button>
           <button
             onClick={handleSubmit}
             className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
           >
             <Save className="w-4 h-4" />
-            <span className="text-sm font-medium">Lưu</span>
+            <span className="text-sm font-medium">{t('carriers.save')}</span>
           </button>
         </div>
       </div>

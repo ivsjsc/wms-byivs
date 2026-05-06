@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, User, Building, Phone, Mail, MapPin, Star, FileText, Calendar, DollarSign, Save, XCircle, Crown, Shield, TrendingUp, BarChart3, Clock, CheckCircle } from 'lucide-react';
 import { useCustomers, type Customer } from '../../lib/useCustomers';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLang } from '../../contexts/LangContext';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
@@ -15,6 +16,7 @@ interface CustomerDrawerProps {
 export default function CustomerDrawer({ customer, open, onClose, onSave }: CustomerDrawerProps) {
   const { currentOrgId, user } = useAuth();
   const { createCustomer, updateCustomer } = useCustomers(currentOrgId);
+  const { t } = useLang();
   const [activeTab, setActiveTab] = useState<'profile' | 'orders' | 'debt' | 'activity'>('profile');
   const [formData, setFormData] = useState<Partial<Customer>>({
     code: customer?.code || '',
@@ -69,7 +71,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
             </div>
             <div>
               <h3 className="text-lg font-semibold text-gray-900">
-                {customer ? `${customer.code} · ${customer.name}` : 'Thêm Khách Hàng Mới'}
+                {customer ? `${customer.code} · ${customer.name}` : t('customers.addNew')}
               </h3>
               {customer && (
                 <div className="flex items-center space-x-2 mt-1">
@@ -83,8 +85,8 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     customer.status === 'INACTIVE' ? 'bg-gray-100 text-gray-700' :
                     'bg-red-100 text-red-700'
                   }`}>
-                    {customer.status === 'ACTIVE' ? 'Đang hoạt động' :
-                     customer.status === 'INACTIVE' ? 'Ngừng hoạt động' : 'Đã chặn'}
+                    {customer.status === 'ACTIVE' ? t('customers.status.active') :
+                     customer.status === 'INACTIVE' ? t('customers.status.inactive') : t('customers.status.blocked')}
                   </span>
                 </div>
               )}
@@ -99,10 +101,10 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
         <div className="border-b border-gray-200">
           <nav className="flex space-x-8 px-6">
             {[
-              { id: 'profile', name: 'Hồ sơ', icon: User },
-              { id: 'orders', name: 'Đơn hàng', icon: FileText },
-              { id: 'debt', name: 'Công nợ', icon: DollarSign },
-              { id: 'activity', name: 'Hoạt động', icon: Calendar }
+              { id: 'profile', name: t('customers.profile'), icon: User },
+              { id: 'orders', name: t('customers.orders'), icon: FileText },
+              { id: 'debt', name: t('customers.debt'), icon: DollarSign },
+              { id: 'activity', name: t('customers.activity'), icon: Calendar }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -129,7 +131,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mã KH *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.codeRequired')}</label>
                   <input
                     type="text"
                     value={formData.code}
@@ -139,7 +141,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Loại khách *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.typeRequired')}</label>
                   <select
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
@@ -152,7 +154,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.nameRequired')}</label>
                 <input
                   type="text"
                   value={formData.name}
@@ -177,7 +179,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mã số thuế</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.taxId')}</label>
                   <input
                     type="text"
                     value={formData.taxId}
@@ -186,7 +188,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Ngày sinh</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.birthday')}</label>
                   <input
                     type="date"
                     value={formData.birthday}
@@ -197,10 +199,10 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Thông tin liên hệ</h4>
+                <h4 className="text-sm font-medium text-gray-700 mb-3">{t('customers.contactInfo')}</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại *</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.phoneRequired')}</label>
                     <input
                       type="text"
                       value={formData.phone}
@@ -209,7 +211,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.email')}</label>
                     <input
                       type="email"
                       value={formData.email}
@@ -218,7 +220,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Thành phố</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.city')}</label>
                     <input
                       type="text"
                       value={formData.city}
@@ -243,7 +245,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                   </div>
                 </div>
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.address')}</label>
                   <input
                     type="text"
                     value={formData.address}
@@ -254,10 +256,10 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Phân loại & Tài chính</h4>
+                <h4 className="text-sm font-medium text-gray-700 mb-3">{t('customers.classificationFinance')}</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Hạng khách hàng</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.tier')}</label>
                     <select
                       value={formData.tier}
                       onChange={(e) => setFormData({ ...formData, tier: e.target.value as any })}
@@ -270,7 +272,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Hạn mức công nợ</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.creditLimit')}</label>
                     <input
                       type="number"
                       value={formData.creditLimit}
@@ -279,7 +281,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Điều khoản thanh toán</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.paymentTerms')}</label>
                     <select
                       value={formData.paymentTerms}
                       onChange={(e) => setFormData({ ...formData, paymentTerms: e.target.value })}
@@ -292,7 +294,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.status')}</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
@@ -305,7 +307,7 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
                   </div>
                 </div>
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('customers.notes')}</label>
                   <textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -410,14 +412,14 @@ export default function CustomerDrawer({ customer, open, onClose, onSave }: Cust
             className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
           >
             <XCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">Huỷ</span>
+            <span className="text-sm font-medium">{t('customers.cancel')}</span>
           </button>
           <button
             onClick={handleSubmit}
             className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
           >
             <Save className="w-4 h-4" />
-            <span className="text-sm font-medium">Lưu</span>
+            <span className="text-sm font-medium">{t('customers.save')}</span>
           </button>
         </div>
       </div>
