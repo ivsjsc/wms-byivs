@@ -14,7 +14,11 @@ import {
   Home,
   Warehouse,
   FileText,
-  Bell
+  Bell,
+  ArrowUpDown,
+  PackageOpen,
+  Receipt,
+  ClipboardList
 } from 'lucide-react';
 
 interface WMSLayoutProps {
@@ -22,13 +26,42 @@ interface WMSLayoutProps {
   currentModule?: string;
 }
 
-const navigationModules = [
+interface NavigationItem {
+  id: string;
+  name: string;
+  href: string;
+  icon?: any;
+}
+
+interface NavigationModule {
+  id: string;
+  name: string;
+  icon: any;
+  href: string;
+  description: string;
+  subItems?: NavigationItem[];
+}
+
+const navigationModules: NavigationModule[] = [
   {
     id: 'dashboard',
     name: 'Dashboard',
     icon: Home,
     href: '/dashboard',
     description: 'Tổng quan hệ thống'
+  },
+  {
+    id: 'warehouse-operations',
+    name: 'Xuất Nhập Tồn',
+    icon: ArrowUpDown,
+    href: '/inventory',
+    description: 'Quản lý kho hàng',
+    subItems: [
+      { id: 'inventory', name: 'Tồn kho', href: '/inventory', icon: Package },
+      { id: 'inbound', name: 'Nhập kho', href: '/inbound', icon: PackageOpen },
+      { id: 'outbound', name: 'Xuất kho', href: '/outbound', icon: Truck },
+      { id: 'receipts', name: 'Phiếu nhập/xuất', href: '/receipts', icon: ClipboardList }
+    ]
   },
   {
     id: 'inventory',
@@ -177,17 +210,24 @@ export default function WMSLayout({ children, currentModule = 'dashboard' }: WMS
                     <div className="ml-8 mt-1 space-y-1">
                       {module.subItems.map((subItem) => {
                         const isSubActive = currentModule === subItem.id;
+                        const SubIcon = subItem.icon;
                         return (
                           <a
                             key={subItem.id}
                             href={subItem.href}
                             className={cn(
-                              "block px-3 py-2 text-sm rounded-lg transition-colors duration-200",
+                              "flex items-center px-3 py-2 text-sm rounded-lg transition-colors duration-200",
                               isSubActive
                                 ? "bg-blue-100 text-blue-700 font-medium"
                                 : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                             )}
                           >
+                            {SubIcon && (
+                              <SubIcon className={cn(
+                                "w-4 h-4 mr-2",
+                                isSubActive ? "text-blue-700" : "text-gray-500"
+                              )} />
+                            )}
                             {subItem.name}
                           </a>
                         );
