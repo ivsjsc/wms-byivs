@@ -25,7 +25,7 @@ function assertString(value: unknown, field: string, max = 128): string {
 
 function assertRole(value: unknown): Role {
   if (typeof value !== 'string' || !roles.includes(value as Role)) {
-    throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
+    throw new HttpsError('invalid-argument', 'Vai trò không hợp lại.');
   }
   return value as Role;
 }
@@ -64,7 +64,7 @@ async function requireOrgAdmin(orgId: string, uid: string): Promise<void> {
 }
 
 export const createSubAccount = onCall({
-  cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
+  cors: true, // Changed from specific origins to allow all origins during debugging
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -160,7 +160,7 @@ export const createSubAccount = onCall({
 });
 
 export const createUserProfile = onCall({
-  cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
+  cors: true, // Changed from specific origins to allow all origins during debugging
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');

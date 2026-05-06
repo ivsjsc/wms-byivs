@@ -20,7 +20,7 @@ function assertString(value, field, max = 128) {
 }
 function assertRole(value) {
     if (typeof value !== 'string' || !roles.includes(value)) {
-        throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
+        throw new HttpsError('invalid-argument', 'Vai trò không hợp lại.');
     }
     return value;
 }
@@ -56,7 +56,7 @@ async function requireOrgAdmin(orgId, uid) {
     }
 }
 export const createSubAccount = onCall({
-    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
+    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'], // Explicitly define allowed origins
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -139,7 +139,7 @@ export const createSubAccount = onCall({
     }
 });
 export const createUserProfile = onCall({
-    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'],
+    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'], // Explicitly define allowed origins
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -197,7 +197,7 @@ export const createUserProfile = onCall({
     }
 });
 export const issueSubAccountToken = onCall({
-    cors: true,
+    cors: ['http://localhost:3000', 'http://localhost:3001', 'https://wms-byivs.web.app', 'https://wms-byivs.firebaseapp.com'], // Explicitly define allowed origins
 }, async (request) => {
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
