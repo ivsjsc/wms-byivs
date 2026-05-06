@@ -4,9 +4,11 @@ import { useCarriers, type Carrier } from '../../lib/useCarriers';
 import VirtualTable from '../common/VirtualTable';
 import KPICard from '../common/KPICard';
 import CarrierDrawer from './CarrierDrawer';
+import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function CarriersPage() {
+  const { t } = useLang();
   const { currentOrgId, user } = useAuth();
   const { carriers, createCarrier, updateCarrier } = useCarriers(currentOrgId);
   const loading = false;
@@ -55,7 +57,7 @@ export default function CarriersPage() {
   const columns = [
     {
       key: 'code',
-      label: 'Mã DV',
+      label: t('carriers.code'),
       width: '100px',
       render: (carrier: Carrier) => (
         <span className="font-mono text-sm font-medium">{carrier.code}</span>
@@ -63,7 +65,7 @@ export default function CarriersPage() {
     },
     {
       key: 'name',
-      label: 'Tên Đơn Vị',
+      label: t('carriers.name'),
       width: '300px',
       render: (carrier: Carrier) => (
         <div className="flex items-center space-x-3">
@@ -81,7 +83,7 @@ export default function CarriersPage() {
     },
     {
       key: 'serviceType',
-      label: 'Loại DV',
+      label: t('carriers.serviceType'),
       width: '120px',
       render: (carrier: Carrier) => (
         <span className="px-2 py-1 text-xs bg-purple-100 text-purple-700 rounded-full">
@@ -91,19 +93,19 @@ export default function CarriersPage() {
     },
     {
       key: 'phone',
-      label: 'SĐT',
+      label: t('carriers.phone'),
       width: '120px',
       render: (carrier: Carrier) => carrier.phone || '—'
     },
     {
       key: 'email',
-      label: 'Email',
+      label: t('carriers.email'),
       width: '200px',
       render: (carrier: Carrier) => carrier.email || '—'
     },
     {
       key: 'status',
-      label: 'Trạng thái',
+      label: t('carriers.status'),
       width: '120px',
       render: (carrier: Carrier) => (
         <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -113,14 +115,14 @@ export default function CarriersPage() {
             ? 'bg-yellow-100 text-yellow-700'
             : 'bg-red-100 text-red-700'
         }`}>
-          {carrier.status === 'ACTIVE' ? 'Hoạt động' : 
-           carrier.status === 'PAUSED' ? 'Tạm dừng' : 'Đã chấm dứt'}
+          {carrier.status === 'ACTIVE' ? t('carriers.active') : 
+           carrier.status === 'PAUSED' ? t('carriers.paused') : t('carriers.terminated')}
         </span>
       )
     },
     {
       key: 'onTimeRate',
-      label: 'Đúng hạn',
+      label: t('carriers.onTimeRate'),
       width: '100px',
       render: (carrier: Carrier) => {
         const rate = (carrier.onTimeRate || 0) * 100;
@@ -145,7 +147,7 @@ export default function CarriersPage() {
     },
     {
       key: 'avgCost',
-      label: 'Chi phí TB',
+      label: t('carriers.avgCost'),
       width: '120px',
       render: (carrier: Carrier) => (
         <span className="font-medium text-gray-900">
@@ -155,7 +157,7 @@ export default function CarriersPage() {
     },
     {
       key: 'actions',
-      label: 'Thao tác',
+      label: t('common.actions'),
       width: '120px',
       render: (carrier: Carrier) => (
         <div className="flex items-center space-x-1">
@@ -165,7 +167,7 @@ export default function CarriersPage() {
               setDrawerOpen(true);
             }}
             className="p-1 text-gray-400 hover:text-blue-600"
-            title="Xem chi tiết"
+            title={t('carriers.viewDetails')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -178,7 +180,7 @@ export default function CarriersPage() {
               setDrawerOpen(true);
             }}
             className="p-1 text-gray-400 hover:text-green-600"
-            title="Sửa"
+            title={t('carriers.edit')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -186,7 +188,7 @@ export default function CarriersPage() {
           </button>
           <button
             className="p-1 text-muted-foreground hover:text-red-600"
-            title="Xóa"
+            title={t('carriers.delete')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -207,8 +209,8 @@ export default function CarriersPage() {
               <Truck className="w-5 h-5 text-purple-600" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold">Đơn Vị Vận Chuyển</h1>
-              <p className="text-sm text-muted-foreground">Quản lý đơn vị vận chuyển</p>
+              <h1 className="text-xl font-semibold" data-lang-key="carriers_title">{t('carriers.title')}</h1>
+              <p className="text-sm text-muted-foreground" data-lang-key="carriers_subtitle">{t('carriers.subtitle')}</p>
             </div>
           </div>
           <button
@@ -219,7 +221,7 @@ export default function CarriersPage() {
             className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span className="text-sm font-medium">Thêm DV</span>
+            <span className="text-sm font-medium" data-lang-key="carriers_add">{t('carriers.add')}</span>
           </button>
         </div>
       </div>
@@ -227,26 +229,26 @@ export default function CarriersPage() {
       {/* KPI Dashboard */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Tổng DV"
+          title={t('carriers.total')}
           value={kpis.total}
           icon={<Truck className="w-5 h-5 text-purple-600" />}
           color="purple"
         />
         <KPICard
-          title="Đang hoạt động"
+          title={t('carriers.active')}
           value={kpis.active}
-          subtitle={`${kpis.activeRate}% tỷ lệ`}
+          subtitle={`${kpis.activeRate}% ${t('carriers.activeRate')}`}
           icon={<CheckCircle className="w-5 h-5 text-green-600" />}
           color="green"
         />
         <KPICard
-          title="Đúng hạn TB"
+          title={t('carriers.avgOnTime')}
           value={`${kpis.avgOnTime}%`}
           icon={<Clock className="w-5 h-5 text-blue-600" />}
           color="blue"
         />
         <KPICard
-          title="Chi phí TB"
+          title={t('carriers.avgCost')}
           value={`₫${(Number(kpis.avgCost) / 1000).toFixed(0)}K`}
           icon={<Package className="w-5 h-5 text-orange-600" />}
           color="orange"
@@ -262,7 +264,8 @@ export default function CarriersPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo tên, mã DV, SĐT, email..."
+              placeholder={t('carriers.searchPlaceholder')}
+              data-lang-key="carriers_search"
               className="w-full pl-10 pr-4 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             />
           </div>
@@ -273,10 +276,10 @@ export default function CarriersPage() {
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="PAUSED">Tạm dừng</option>
-              <option value="TERMINATED">Đã chấm dứt</option>
+              <option value="all">{t('carriers.allStatus')}</option>
+              <option value="ACTIVE">{t('carriers.active')}</option>
+              <option value="PAUSED">{t('carriers.paused')}</option>
+              <option value="TERMINATED">{t('carriers.terminated')}</option>
             </select>
             
             <select
@@ -284,18 +287,18 @@ export default function CarriersPage() {
               onChange={(e) => setFilters({ ...filters, serviceType: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả DV</option>
-              <option value="DOMESTIC">Nội địa</option>
-              <option value="INTERNATIONAL">Quốc tế</option>
-              <option value="EXPRESS">Hỏa tốc</option>
-              <option value="STANDARD">Tiêu chuẩn</option>
-              <option value="COD">COD</option>
-              <option value="COLD_CHAIN">Lạnh</option>
+              <option value="all">{t('carriers.allTypes')}</option>
+              <option value="DOMESTIC">{t('carriers.domestic')}</option>
+              <option value="INTERNATIONAL">{t('carriers.international')}</option>
+              <option value="EXPRESS">{t('carriers.express')}</option>
+              <option value="STANDARD">{t('carriers.standard')}</option>
+              <option value="COD">{t('carriers.cod')}</option>
+              <option value="COLD_CHAIN">{t('carriers.coldChain')}</option>
             </select>
 
             <button className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
               <Download className="w-4 h-4" />
-              <span className="text-sm font-medium">Xuất Excel</span>
+              <span className="text-sm font-medium" data-lang-key="carriers_export_excel">{t('carriers.exportExcel')}</span>
             </button>
           </div>
         </div>

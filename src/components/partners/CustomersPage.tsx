@@ -4,9 +4,11 @@ import { useCustomers, type Customer } from '../../lib/useCustomers';
 import VirtualTable from '../common/VirtualTable';
 import KPICard from '../common/KPICard';
 import CustomerDrawer from './CustomerDrawer';
+import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function CustomersPage() {
+  const { t } = useLang();
   const { currentOrgId, user } = useAuth();
   const { customers, createCustomer, updateCustomer } = useCustomers(currentOrgId);
   const loading = false;
@@ -58,7 +60,7 @@ export default function CustomersPage() {
   const columns = [
     {
       key: 'code',
-      label: 'Mã KH',
+      label: t('customers.code'),
       width: '100px',
       render: (customer: Customer) => (
         <span className="font-mono text-sm font-medium">{customer.code}</span>
@@ -66,7 +68,7 @@ export default function CustomersPage() {
     },
     {
       key: 'name',
-      label: 'Tên Khách Hàng',
+      label: t('customers.name'),
       width: '300px',
       render: (customer: Customer) => (
         <div className="flex items-center space-x-3">
@@ -92,7 +94,7 @@ export default function CustomersPage() {
     },
     {
       key: 'type',
-      label: 'Loại',
+      label: t('customers.type'),
       width: '120px',
       render: (customer: Customer) => (
         <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -100,25 +102,25 @@ export default function CustomersPage() {
             ? 'bg-blue-100 text-blue-700' 
             : 'bg-green-100 text-green-700'
         }`}>
-          {customer.type === 'BUSINESS' ? 'Doanh nghiệp' : 'Cá nhân'}
+          {customer.type === 'BUSINESS' ? t('customers.business') : t('customers.individual')}
         </span>
       )
     },
     {
       key: 'phone',
-      label: 'SĐT',
+      label: t('customers.phone'),
       width: '120px',
       render: (customer: Customer) => customer.phone || '—'
     },
     {
       key: 'email',
-      label: 'Email',
+      label: t('customers.email'),
       width: '200px',
       render: (customer: Customer) => customer.email || '—'
     },
     {
       key: 'status',
-      label: 'Trạng thái',
+      label: t('customers.status'),
       width: '120px',
       render: (customer: Customer) => (
         <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -128,14 +130,14 @@ export default function CustomersPage() {
             ? 'bg-gray-100 text-gray-700'
             : 'bg-red-100 text-red-700'
         }`}>
-          {customer.status === 'ACTIVE' ? 'Hoạt động' : 
-           customer.status === 'INACTIVE' ? 'Ngừng HD' : 'Đã chặn'}
+          {customer.status === 'ACTIVE' ? t('customers.active') : 
+           customer.status === 'INACTIVE' ? t('customers.inactive') : t('customers.blocked')}
         </span>
       )
     },
     {
       key: 'outstandingDebt',
-      label: 'Công nợ',
+      label: t('customers.outstandingDebt'),
       width: '120px',
       render: (customer: Customer) => (
         <span className={`font-medium ${
@@ -147,7 +149,7 @@ export default function CustomersPage() {
     },
     {
       key: 'actions',
-      label: 'Thao tác',
+      label: t('common.actions'),
       width: '120px',
       render: (customer: Customer) => (
         <div className="flex items-center space-x-1">
@@ -157,7 +159,7 @@ export default function CustomersPage() {
               setDrawerOpen(true);
             }}
             className="p-1 text-gray-400 hover:text-blue-600"
-            title="Xem chi tiết"
+            title={t('customers.viewDetails')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -170,7 +172,7 @@ export default function CustomersPage() {
               setDrawerOpen(true);
             }}
             className="p-1 text-gray-400 hover:text-green-600"
-            title="Sửa"
+            title={t('customers.edit')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -178,7 +180,7 @@ export default function CustomersPage() {
           </button>
           <button
             className="p-1 text-muted-foreground hover:text-red-600"
-            title="Xóa"
+            title={t('customers.delete')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -199,8 +201,8 @@ export default function CustomersPage() {
               <User className="w-5 h-5 text-green-600" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold">Khách Hàng</h1>
-              <p className="text-sm text-muted-foreground">Quản lý danh sách khách hàng</p>
+              <h1 className="text-xl font-semibold" data-lang-key="customers_title">{t('customers.title')}</h1>
+              <p className="text-sm text-muted-foreground" data-lang-key="customers_subtitle">{t('customers.subtitle')}</p>
             </div>
           </div>
           <button
@@ -211,7 +213,7 @@ export default function CustomersPage() {
             className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span className="text-sm font-medium">Thêm KH</span>
+            <span className="text-sm font-medium" data-lang-key="customers_add">{t('customers.add')}</span>
           </button>
         </div>
       </div>
@@ -219,26 +221,26 @@ export default function CustomersPage() {
       {/* KPI Dashboard */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Tổng KH"
+          title={t('customers.total')}
           value={kpis.total}
           icon={<Users className="w-5 h-5 text-green-600" />}
           color="green"
         />
         <KPICard
-          title="Cá nhân"
+          title={t('customers.individuals')}
           value={kpis.individuals}
           icon={<User className="w-5 h-5 text-blue-600" />}
           color="blue"
         />
         <KPICard
-          title="Doanh nghiệp"
+          title={t('customers.businesses')}
           value={kpis.businesses}
-          subtitle={`${kpis.businessRate}% tỷ lệ`}
+          subtitle={`${kpis.businessRate}% ${t('customers.rate')}`}
           icon={<Building className="w-5 h-5 text-purple-600" />}
           color="purple"
         />
         <KPICard
-          title="Công nợ"
+          title={t('customers.debt')}
           value={`₫${(kpis.totalDebt / 1000000).toFixed(1)}M`}
           icon={<DollarSign className="w-5 h-5 text-red-600" />}
           color="red"
@@ -254,7 +256,8 @@ export default function CustomersPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo tên, mã KH, SĐT, email..."
+              placeholder={t('customers.searchPlaceholder')}
+              data-lang-key="customers_search"
               className="w-full pl-10 pr-4 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             />
           </div>
@@ -265,10 +268,10 @@ export default function CustomersPage() {
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="INACTIVE">Ngừng hoạt động</option>
-              <option value="BLOCKED">Đã chặn</option>
+              <option value="all">{t('customers.allStatus')}</option>
+              <option value="ACTIVE">{t('customers.active')}</option>
+              <option value="INACTIVE">{t('customers.inactive')}</option>
+              <option value="BLOCKED">{t('customers.blocked')}</option>
             </select>
             
             <select
@@ -276,9 +279,9 @@ export default function CustomersPage() {
               onChange={(e) => setFilters({ ...filters, type: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả loại</option>
-              <option value="INDIVIDUAL">Cá nhân</option>
-              <option value="BUSINESS">Doanh nghiệp</option>
+              <option value="all">{t('customers.allTypes')}</option>
+              <option value="INDIVIDUAL">{t('customers.individual')}</option>
+              <option value="BUSINESS">{t('customers.business')}</option>
             </select>
 
             <select
@@ -286,16 +289,16 @@ export default function CustomersPage() {
               onChange={(e) => setFilters({ ...filters, tier: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả hạng</option>
-              <option value="NEW">Mới</option>
-              <option value="REGULAR">Thường</option>
-              <option value="VIP">VIP</option>
-              <option value="WHOLESALE">Sỉ</option>
+              <option value="all">{t('customers.allTiers')}</option>
+              <option value="NEW">{t('customers.new')}</option>
+              <option value="REGULAR">{t('customers.regular')}</option>
+              <option value="VIP">{t('customers.vip')}</option>
+              <option value="WHOLESALE">{t('customers.wholesale')}</option>
             </select>
 
             <button className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
               <Download className="w-4 h-4" />
-              <span className="text-sm font-medium">Xuất Excel</span>
+              <span className="text-sm font-medium" data-lang-key="customers_export_excel">{t('customers.exportExcel')}</span>
             </button>
           </div>
         </div>

@@ -32,7 +32,7 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="suppliers.title">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="suppliers_title">
           {t('suppliers.title')}
         </h1>
         <button 
@@ -51,6 +51,7 @@ export default function SuppliersPage() {
             <input
               type="text"
               placeholder={t('common.searchPlaceholder')}
+              data-lang-key="suppliers_search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-blue-500"
@@ -62,11 +63,11 @@ export default function SuppliersPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700">
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers.code">{t('suppliers.code')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers.name">{t('suppliers.name')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="common.contact">{t('common.contact')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers.status">{t('suppliers.status')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="common.actions">{t('common.actions')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers_code">{t('suppliers.code')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers_name">{t('suppliers.name')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers_contact">{t('common.contact')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="suppliers_status">{t('suppliers.status')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="suppliers_action">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -119,6 +120,7 @@ export default function SuppliersPage() {
                           onClick={() => handleEdit(supplier)}
                           className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded"
                           title={t('common.edit')}
+                          data-lang-key="common_edit"
                         >
                           <Edit size={18} />
                         </button>
@@ -126,6 +128,7 @@ export default function SuppliersPage() {
                           onClick={() => deleteSupplier(supplier.id, user.uid)}
                           className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
                           title={t('common.delete')}
+                          data-lang-key="common_delete"
                         >
                           <Trash2 size={18} />
                         </button>

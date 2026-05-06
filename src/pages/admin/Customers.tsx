@@ -19,6 +19,14 @@ export default function CustomersPage() {
     c.code.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleDelete = async (customerId: string, userId: string) => {
+    try {
+      await deleteCustomer(customerId, userId);
+    } catch (error) {
+      console.error('Error deleting customer:', error);
+    }
+  };
+
   const handleEdit = (customer: any) => {
     setEditingCustomer(customer);
     setIsDrawerOpen(true);
@@ -32,7 +40,7 @@ export default function CustomersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="customers.title">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="customers_title">
           {t('customers.title')}
         </h1>
         <button 
@@ -51,6 +59,7 @@ export default function CustomersPage() {
             <input
               type="text"
               placeholder={t('common.searchPlaceholder')}
+              data-lang-key="customers_search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-blue-500"
@@ -62,11 +71,11 @@ export default function CustomersPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700">
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers.code">{t('customers.code')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers.name">{t('customers.name')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="common.contact">{t('common.contact')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers.type">{t('customers.type')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="common.actions">{t('common.actions')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers_code">{t('customers.code')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers_name">{t('customers.name')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers_contact">{t('common.contact')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="customers_type">{t('customers.type')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="customers_action">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -100,7 +109,7 @@ export default function CustomersPage() {
                       )}
                     </td>
                     <td className="p-4 text-sm text-gray-600 dark:text-gray-300">
-                      {customer.type === 'b2b' ? 'B2B' : 'B2C'}
+                      {customer.type === 'b2b' ? t('customers_b2b') : t('customers_b2c')}
                     </td>
                     <td className="p-4 text-right">
                       <div className="flex justify-end gap-2">
@@ -108,13 +117,15 @@ export default function CustomersPage() {
                           onClick={() => handleEdit(customer)}
                           className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded"
                           title={t('common.edit')}
+                          data-lang-key="common_edit"
                         >
                           <Edit size={18} />
                         </button>
                         <button 
-                          onClick={() => deleteCustomer(customer.id, user.uid)}
+                          onClick={() => handleDelete(customer.id, user.uid)}
                           className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
                           title={t('common.delete')}
+                          data-lang-key="common_delete"
                         >
                           <Trash2 size={18} />
                         </button>

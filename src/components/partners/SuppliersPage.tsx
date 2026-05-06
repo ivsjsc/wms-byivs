@@ -4,13 +4,14 @@ import { useSuppliers, type Supplier } from '../../lib/useSuppliers';
 import VirtualTable from '../common/VirtualTable';
 import KPICard from '../common/KPICard';
 import SupplierDrawer from './SupplierDrawer';
+import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function SuppliersPage() {
-  try {
-    const { currentOrgId, user } = useAuth();
-    const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
-    const loading = false;
+  const { t } = useLang();
+  const { currentOrgId, user } = useAuth();
+  const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
+  const loading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -87,7 +88,7 @@ export default function SuppliersPage() {
   const columns = [
     {
       key: 'code',
-      label: 'Mã NCC',
+      label: t('suppliers.code'),
       width: '100px',
       render: (supplier: Supplier) => (
         <span className="font-mono text-sm font-medium">{supplier.code}</span>
@@ -95,7 +96,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'name',
-      label: 'Tên Nhà Cung Cấp',
+      label: t('suppliers.name'),
       width: '300px',
       render: (supplier: Supplier) => (
         <div className="flex items-center space-x-3">
@@ -113,7 +114,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'category',
-      label: 'Loại sản phẩm',
+      label: t('suppliers.productType'),
       width: '150px',
       render: (supplier: Supplier) => (
         <span className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded-full">
@@ -123,25 +124,25 @@ export default function SuppliersPage() {
     },
     {
       key: 'phone',
-      label: 'SĐT',
+      label: t('suppliers.phone'),
       width: '120px',
       render: (supplier: Supplier) => supplier.phone || '—'
     },
     {
       key: 'email',
-      label: 'Email',
+      label: t('suppliers.email'),
       width: '200px',
       render: (supplier: Supplier) => supplier.email || '—'
     },
     {
       key: 'taxId',
-      label: 'Mã thuế',
+      label: t('suppliers.taxId'),
       width: '120px',
       render: (supplier: Supplier) => supplier.taxId || '—'
     },
     {
       key: 'status',
-      label: 'Trạng thái',
+      label: t('suppliers.status'),
       width: '120px',
       render: (supplier: Supplier) => (
         <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -158,7 +159,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'actions',
-      label: 'Thao tác',
+      label: t('common.actions'),
       width: '120px',
       render: (supplier: Supplier) => (
         <div className="flex items-center space-x-1">
@@ -210,8 +211,8 @@ export default function SuppliersPage() {
               <Building className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold">Nhà Cung Cấp</h1>
-              <p className="text-sm text-muted-foreground">Quản lý danh sách nhà cung cấp</p>
+              <h1 className="text-xl font-semibold" data-lang-key="suppliers_title">{t('suppliers.title')}</h1>
+              <p className="text-sm text-muted-foreground" data-lang-key="suppliers_subtitle">{t('suppliers.subtitle')}</p>
             </div>
           </div>
           <button
@@ -222,7 +223,7 @@ export default function SuppliersPage() {
             className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span className="text-sm font-medium">Thêm NCC</span>
+            <span className="text-sm font-medium" data-lang-key="suppliers_add">{t('suppliers.add')}</span>
           </button>
         </div>
       </div>
@@ -230,26 +231,26 @@ export default function SuppliersPage() {
       {/* KPI Dashboard */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Tổng NCC"
+          title={t('suppliers.total')}
           value={kpis.total}
           icon={<Building className="w-5 h-5 text-blue-600" />}
           color="blue"
         />
         <KPICard
-          title="Đang hoạt động"
+          title={t('suppliers.active')}
           value={kpis.active}
-          subtitle={`${kpis.activeRate}% tỷ lệ`}
+          subtitle={`${kpis.activeRate}% ${t('suppliers.activeRate')}`}
           icon={<Users className="w-5 h-5 text-green-600" />}
           color="green"
         />
         <KPICard
-          title="Ngừng hoạt động"
+          title={t('suppliers.inactive')}
           value={kpis.inactive}
           icon={<AlertCircle className="w-5 h-5 text-gray-600" />}
           color="gray"
         />
         <KPICard
-          title="Sản phẩm"
+          title={t('suppliers.products')}
           value={kpis.products.toLocaleString()}
           icon={<Package className="w-5 h-5 text-purple-600" />}
           color="purple"
@@ -265,7 +266,8 @@ export default function SuppliersPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo tên, mã NCC, SĐT, email..."
+              placeholder={t('suppliers.searchPlaceholder')}
+              data-lang-key="suppliers_search"
               className="w-full pl-10 pr-4 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             />
           </div>
@@ -276,10 +278,10 @@ export default function SuppliersPage() {
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="PAUSED">Tạm dừng</option>
-              <option value="BLACKLIST">Đã chặn</option>
+              <option value="all">{t('suppliers.allStatus')}</option>
+              <option value="ACTIVE">{t('suppliers.active')}</option>
+              <option value="PAUSED">{t('suppliers.paused')}</option>
+              <option value="BLACKLIST">{t('suppliers.blacklisted')}</option>
             </select>
             
             <select
@@ -287,7 +289,7 @@ export default function SuppliersPage() {
               onChange={(e) => setFilters({ ...filters, category: e.target.value })}
               className="px-3 py-2 border border-input bg-background rounded-md focus:ring-2 focus:ring-ring focus:border-primary outline-none"
             >
-              <option value="all">Tất cả loại</option>
+              <option value="all">{t('suppliers.allTypes')}</option>
               <option value="Thực phẩm">Thực phẩm</option>
               <option value="Đồ uống">Đồ uống</option>
               <option value="Điện tử">Điện tử</option>
@@ -297,7 +299,7 @@ export default function SuppliersPage() {
 
             <button className="flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
               <Download className="w-4 h-4" />
-              <span className="text-sm font-medium">Xuất Excel</span>
+              <span className="text-sm font-medium" data-lang-key="suppliers_export_excel">{t('suppliers.exportExcel')}</span>
             </button>
           </div>
         </div>
@@ -334,23 +336,4 @@ export default function SuppliersPage() {
       />
     </div>
   );
-  } catch (error) {
-    console.error('Error in SuppliersPage:', error);
-    return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 className="text-red-800 font-medium">Lỗi tải trang Nhà cung cấp</h3>
-          <p className="text-red-600 text-sm mt-1">
-            Đã có lỗi xảy ra khi tải dữ liệu. Vui lòng thử lại sau.
-          </p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
-          >
-            Tải lại trang
-          </button>
-        </div>
-      </div>
-    );
-  }
 }

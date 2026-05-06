@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLanguage } from '../hooks/useLanguage';
+import { useLang } from '../../contexts/LangContext';
 
 interface SupplierFormData {
   // Basic Information
@@ -44,7 +44,7 @@ export function SupplierForm({
   onCancel, 
   isLoading = false 
 }: SupplierFormProps) {
-  const { t } = useLanguage();
+  const { t } = useLang();
   const [activeTab, setActiveTab] = useState<'info' | 'history' | 'products' | 'analysis'>('info');
   
   const [formData, setFormData] = useState<SupplierFormData>({
@@ -154,7 +154,7 @@ export function SupplierForm({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    <span data-lang-key="supplier.code">Mã NCC</span>
+                    <span data-lang-key="supplier_code">{t('supplier.code')}</span>
                     <span className="text-red-500 ml-1">*</span>
                   </label>
                   <input
@@ -162,7 +162,7 @@ export function SupplierForm({
                     value={formData.code}
                     onChange={(e) => handleInputChange('code', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="NCC-001"
+                    placeholder={t('supplier.codePlaceholder')}
                     data-lang-key="supplier.codePlaceholder"
                     required
                   />
@@ -170,7 +170,7 @@ export function SupplierForm({
                 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    <span data-lang-key="supplier.name">Tên NCC</span>
+                    <span data-lang-key="supplier_name">{t('supplier.name')}</span>
                     <span className="text-red-500 ml-1">*</span>
                   </label>
                   <input
@@ -178,22 +178,20 @@ export function SupplierForm({
                     value={formData.name}
                     onChange={(e) => handleInputChange('name', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Công ty TNHH ABC"
+                    placeholder={t('supplier.namePlaceholder')}
                     data-lang-key="supplier.namePlaceholder"
                     required
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1" data-lang-key="supplier.legalName">
-                    Tên pháp lý
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1" data-lang-key="supplier_legal_name">{t('supplier.legalName')}</label>
                   <input
                     type="text"
                     value={formData.legalName}
                     onChange={(e) => handleInputChange('legalName', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="CÔNG TY TNHH ABC SUPPLY"
+                    placeholder={t('supplier.legalNamePlaceholder')}
                     data-lang-key="supplier.legalNamePlaceholder"
                   />
                 </div>
