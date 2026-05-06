@@ -415,7 +415,12 @@ export default function EnhancedUserManagement({
                             </span>
                           </div>
                           <div>
-                            <div className="font-medium">{user.displayName}</div>
+                            <div className="font-medium flex items-center gap-1.5 flex-wrap">
+                              <span>{user.displayName}</span>
+                              {user.username && (
+                                <span className="text-[11px] font-mono text-muted-foreground">·&nbsp;@{user.username}</span>
+                              )}
+                            </div>
                             {user.position && (
                               <div className="text-xs text-muted-foreground">{user.position}</div>
                             )}

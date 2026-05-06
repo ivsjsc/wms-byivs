@@ -72,6 +72,24 @@ export class EnhancedUserService {
         createdAt: serverTimestamp(),
       });
 
+      // Mirror displayName/department/position into the subAccount doc the function created
+      // so any list keyed by username (e.g. login picker) carries the same friendly name.
+      try {
+        await setDoc(
+          doc(db, 'organizations', orgId, 'subAccounts', request.username.toLowerCase()),
+          {
+            displayName: request.displayName,
+            department: request.department ?? null,
+            position: request.position ?? null,
+            phone: request.phone ?? null,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (e) {
+        console.warn('subAccount displayName backfill failed (non-critical):', e);
+      }
+
       // Log the user creation
       await AuditService.logUserManagement(
         orgId,
@@ -239,6 +257,38 @@ export class EnhancedUserService {
 
       // Use setDoc with merge to handle case where doc was just created or has incomplete data
       await setDoc(userRef, updateData, { merge: true });
+
+      // Propagate displayName/role changes to the subAccounts collection so the username
+      // dropdown, list-by-username queries and audit-log fallbacks see the same value.
+      if (currentUser.username && (request.displayName !== undefined || request.role !== undefined)) {
+        const subAccountUpdate: Record<string, any> = { updatedAt: serverTimestamp() };
+        if (request.displayName !== undefined) subAccountUpdate.displayName = request.displayName;
+        if (request.role !== undefined) subAccountUpdate.role = request.role;
+        try {
+          await setDoc(
+            doc(db, 'organizations', orgId, 'subAccounts', currentUser.username.toLowerCase()),
+            subAccountUpdate,
+            { merge: true }
+          );
+        } catch (e) {
+          // Non-fatal: userProfiles is the source of truth for the admin UI.
+          console.warn('subAccount displayName mirror failed (non-critical):', e);
+        }
+      }
+
+      // Mirror displayName into organizations/{orgId}/users/{uid} too — that's what audit
+      // logs read for the "by" attribution and what the header reads via useAuth().
+      if (request.displayName !== undefined) {
+        try {
+          await setDoc(
+            doc(db, 'organizations', orgId, 'users', userId),
+            { displayName: request.displayName, updatedAt: serverTimestamp() },
+            { merge: true }
+          );
+        } catch (e) {
+          console.warn('users/{uid} displayName mirror failed (non-critical):', e);
+        }
+      }
 
       // Log general update if no specific action was taken
       if (!request.role && !request.status) {

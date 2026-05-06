@@ -43,6 +43,28 @@ const dict = {
   'topbar.notifications': { vi: 'Thông báo', en: 'Notifications' },
   'topbar.logout': { vi: 'Đăng xuất', en: 'Logout' },
   'topbar.noOrg': { vi: 'Chưa có org', en: 'No org' },
+  'topbar.guest': { vi: 'Khách', en: 'Guest' },
+
+  // Profile menu / modal
+  'profile.openMenu': { vi: 'Mở hồ sơ cá nhân', en: 'Open profile menu' },
+  'profile.editProfile': { vi: 'Hồ sơ cá nhân', en: 'My Profile' },
+  'profile.title': { vi: 'Hồ sơ cá nhân', en: 'My Profile' },
+  'profile.displayName': { vi: 'Tên hiển thị', en: 'Display Name' },
+  'profile.displayNamePlaceholder': {
+    vi: 'Ví dụ: Nguyễn Văn A',
+    en: 'e.g. John Doe',
+  },
+  'profile.displayNameHint': {
+    vi: 'Tên này hiện ở góc phải, trong nhật ký và khi tạo phiếu (tối đa 60 ký tự).',
+    en: 'Shown in the top-right, audit logs, and on receipts (max 60 chars).',
+  },
+  'profile.displayNameRequired': { vi: 'Vui lòng nhập tên hiển thị.', en: 'Please enter a display name.' },
+  'profile.displayNameTooLong': { vi: 'Tên hiển thị tối đa 60 ký tự.', en: 'Display name must be 60 characters or fewer.' },
+  'profile.role': { vi: 'Vai trò', en: 'Role' },
+  'profile.organization': { vi: 'Tổ chức', en: 'Organization' },
+  'profile.savedSuccess': { vi: 'Đã lưu hồ sơ.', en: 'Profile saved.' },
+  'profile.saveFailed': { vi: 'Không thể lưu hồ sơ. Vui lòng thử lại.', en: 'Could not save profile. Please try again.' },
+  'profile.saving': { vi: 'Đang lưu...', en: 'Saving...' },
 
   // Sidebar
   'sidebar.subtitle': { vi: 'Quản lý kho thông minh', en: 'Smart Warehouse Management' },
