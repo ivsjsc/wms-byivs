@@ -18,6 +18,7 @@ import SkuAutocomplete from '../components/SkuAutocomplete';
 import OutboundRow from '../components/OutboundRow';
 import CustomerAutocomplete from '../components/partners/CustomerAutocomplete';
 import CarrierAutocomplete from '../components/partners/CarrierAutocomplete';
+import PartnerAutocomplete from '../components/partners/PartnerAutocomplete';
 
 // Outbound reasons - Updated with new validation logic
 const OUTBOUND_REASONS = [
@@ -444,23 +445,20 @@ export default function XuatKho() {
           </label>
 
           {/* Customer — required only for sales */}
-          <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">
-              Khách hàng {reasonRules.requiresCustomer && <span className="text-danger">*</span>}
-              {!reasonRules.requiresCustomer && <span className="text-muted-foreground"> (tuỳ chọn)</span>}
-            </span>
-            <CustomerAutocomplete
-              value={info.customer}
-              onChange={(v) => setInfo({ ...info, customer: v || '' })}
-              placeholder={reasonRules.requiresCustomer ? 'Chọn KH từ danh sách' : 'Không bắt buộc cho lý do này'}
-              strict={reasonRules.requiresCustomer}
-              required={reasonRules.requiresCustomer}
-              disabled={!reasonRules.requiresCustomer}
-            />
-            {reasonRules.requiresCustomer && info.customer && !customerObj && (
-              <span className="text-[10px] text-danger mt-0.5 block">⚠ KH không có trong danh sách. Tạo KH ở trang Đối tác.</span>
-            )}
-          </label>
+          {reasonRules.requiresCustomer && (
+            <label className="block">
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">
+                Khách hàng <span className="text-danger">*</span>
+              </span>
+              <PartnerAutocomplete
+                value={info.customer}
+                onChange={(v) => setInfo({ ...info, customer: v || '' })}
+                placeholder="Chọn Khách hàng"
+                filterType="customer"
+                required={reasonRules.requiresCustomer}
+              />
+            </label>
+          )}
 
           {/* Warehouse */}
           <label className="block">

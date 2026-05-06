@@ -15,6 +15,7 @@ import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
 import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
+import PartnerAutocomplete from '../components/partners/PartnerAutocomplete';
 import ProductPickerDrawer, { type PickedItem } from '../components/ProductPickerDrawer';
 import { useNavigate } from 'react-router-dom';
 
@@ -279,11 +280,11 @@ export default function NhapKho() {
             <span className="text-xs font-medium text-foreground/80 mb-1 block">
               {t('inbound.supplier')} <span className="text-danger">*</span>
             </span>
-            <SupplierAutocomplete
+            <PartnerAutocomplete
               value={info.supplier}
               onChange={(v) => setInfo({ ...info, supplier: v || '' })}
-              placeholder="Chọn NCC từ danh sách"
-              strict
+              placeholder="Chọn Nhà cung cấp"
+              filterType="supplier"
               required
             />
             {info.supplier && !supplierValid && (
