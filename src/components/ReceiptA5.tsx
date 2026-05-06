@@ -49,7 +49,7 @@ export function ReceiptA5({
           <tr className="border-b-2 border-black">
             <th className="text-left py-1.5 w-8">#</th>
             <th className="text-left py-1.5">SKU</th>
-            <th className="text-left py-1.5">Tên hàng</th>
+            <th data-lang-key="products_name" className="text-left py-1.5">Tên hàng</th>
             <th className="text-right py-1.5 w-16">SL</th>
             <th className="text-right py-1.5 w-28">Đơn giá</th>
             <th className="text-right py-1.5 w-28">Thành tiền</th>
