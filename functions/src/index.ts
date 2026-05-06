@@ -64,7 +64,8 @@ async function requireOrgAdmin(orgId: string, uid: string): Promise<void> {
 }
 
 export const createSubAccount = onCall({
-  cors: true
+  cors: true,
+  invoker: 'public',
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -160,7 +161,8 @@ export const createSubAccount = onCall({
 });
 
 export const createUserProfile = onCall({
-  cors: true
+  cors: true,
+  invoker: 'public',
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -227,7 +229,8 @@ export const createUserProfile = onCall({
 });
 
 export const issueSubAccountToken = onCall({
-  cors: true
+  cors: true,
+  invoker: 'public',
 }, async (request) => {
   const orgId = assertString(request.data?.orgId, 'orgId');
   const username = assertString(request.data?.username, 'username').toLowerCase();
