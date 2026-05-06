@@ -3,13 +3,13 @@ import { Settings, Volume2, Bell, Monitor, Smartphone, Moon, Sun } from 'lucide-
 import { useNotifications } from '../../contexts/NotificationContext';
 import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationPriority } from '../../types/notifications';
-import { useLanguage } from '../../hooks/useLanguage';
+import { useLang } from '../../contexts/LangContext';
 
 export default function NotificationSettings() {
   const { preferences, updatePreferences } = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
   const [localPreferences, setLocalPreferences] = useState(preferences);
-  const { currentLang } = useLanguage(); // Trigger re-render on language change
+  const { t } = useLang();
   
   // Get localized labels
   const categories = getNotificationCategories();
@@ -87,7 +87,7 @@ export default function NotificationSettings() {
       <button
         onClick={() => setIsOpen(true)}
         className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-        title="Cài đặt thông báo"
+        title={t('notifications.settingsTooltip')}
       >
         <Settings className="h-5 w-5" />
       </button>
@@ -100,7 +100,7 @@ export default function NotificationSettings() {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Settings className="h-5 w-5" />
-                Cài đặt thông báo
+                {t('notifications.settingsTitle')}
               </h2>
               <button
                 onClick={() => setIsOpen(false)}
@@ -113,12 +113,12 @@ export default function NotificationSettings() {
             <div className="space-y-6">
               {/* Global Settings */}
               <section>
-                <h3 className="font-medium mb-4">Cài đặt chung</h3>
+                <h3 className="font-medium mb-4">{t('notifications.general')}</h3>
                 <div className="space-y-3">
                   <label className="flex items-center justify-between">
                     <span className="text-sm flex items-center gap-2">
                       <Bell className="h-4 w-4" />
-                      Bật thông báo
+                      {t('notifications.enable')}
                     </span>
                     <input
                       type="checkbox"
@@ -131,7 +131,7 @@ export default function NotificationSettings() {
                   <label className="flex items-center justify-between">
                     <span className="text-sm flex items-center gap-2">
                       <Smartphone className="h-4 w-4" />
-                      Thông báo đẩy (Push)
+                      {t('notifications.push')}
                     </span>
                     <input
                       type="checkbox"
@@ -144,7 +144,7 @@ export default function NotificationSettings() {
                   <label className="flex items-center justify-between">
                     <span className="text-sm flex items-center gap-2">
                       <Volume2 className="h-4 w-4" />
-                      Âm thanh
+                      {t('notifications.sound')}
                     </span>
                     <input
                       type="checkbox"
@@ -157,7 +157,7 @@ export default function NotificationSettings() {
                   <label className="flex items-center justify-between">
                     <span className="text-sm flex items-center gap-2">
                       <Monitor className="h-4 w-4" />
-                      Thông báo desktop
+                      {t('notifications.desktop')}
                     </span>
                     <input
                       type="checkbox"
@@ -171,7 +171,7 @@ export default function NotificationSettings() {
 
               {/* Category Settings */}
               <section>
-                <h3 className="font-medium mb-4">Cài đặt theo danh mục</h3>
+                <h3 className="font-medium mb-4">{t('notifications.category')}</h3>
                 <div className="space-y-4">
                   {Object.entries(categories).map(([key, label]) => {
                     const category = key as NotificationCategory;
@@ -182,7 +182,7 @@ export default function NotificationSettings() {
                         <div className="flex items-center justify-between mb-3">
                           <h4 className="font-medium text-sm">{label}</h4>
                           <label className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground">Bật</span>
+                            <span className="text-xs text-muted-foreground">{t('notifications.enableCategory')}</span>
                             <input
                               type="checkbox"
                               checked={categoryPrefs.enabled}
@@ -203,7 +203,7 @@ export default function NotificationSettings() {
                                   onChange={() => handleToggleCategory(category, 'pushEnabled')}
                                   className="h-3 w-3"
                                 />
-                                Push
+                                {t('notifications.push')}
                               </label>
 
                               <label className="flex items-center gap-2">
@@ -214,12 +214,12 @@ export default function NotificationSettings() {
                                   onChange={() => handleToggleCategory(category, 'soundEnabled')}
                                   className="h-3 w-3"
                                 />
-                                Âm thanh
+                                {t('notifications.sound')}
                               </label>
                             </div>
 
                             <div>
-                              <p className="text-xs text-muted-foreground mb-2">Mức độ ưu tiên:</p>
+                              <p className="text-xs text-muted-foreground mb-2">{t('notifications.priority')}</p>
                               <div className="flex flex-wrap gap-2">
                                 {Object.entries(priorities).map(([priority, config]) => (
                                   <label
@@ -251,11 +251,11 @@ export default function NotificationSettings() {
               <section>
                 <h3 className="font-medium mb-4 flex items-center gap-2">
                   <Moon className="h-4 w-4" />
-                  Giờ yên tĩnh
+                  {t('notifications.quietHours')}
                 </h3>
                 
                 <label className="flex items-center justify-between mb-3">
-                  <span className="text-sm">Bật giờ yên tĩnh</span>
+                  <span className="text-sm">{t('notifications.enableQuietHours')}</span>
                   <input
                     type="checkbox"
                     checked={localPreferences.quietHours.enabled}
@@ -276,7 +276,7 @@ export default function NotificationSettings() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-muted-foreground mb-1">
-                        Bắt đầu
+                        {t('notifications.quietStart')}
                       </label>
                       <input
                         type="time"
@@ -287,7 +287,7 @@ export default function NotificationSettings() {
                     </div>
                     <div>
                       <label className="block text-xs text-muted-foreground mb-1">
-                        Kết thúc
+                        {t('notifications.quietEnd')}
                       </label>
                       <input
                         type="time"
@@ -307,13 +307,13 @@ export default function NotificationSettings() {
                 onClick={() => setIsOpen(false)}
                 className="h-10 px-4 rounded-md border border-input text-sm"
               >
-                Hủy
+                {t('notifications.cancel')}
               </button>
               <button
                 onClick={handleSave}
                 className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium"
               >
-                Lưu thay đổi
+                {t('notifications.save')}
               </button>
             </div>
           </div>
