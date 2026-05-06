@@ -4,7 +4,7 @@ import { useNotifications } from '../../contexts/NotificationContext';
 import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationData } from '../../types/notifications';
 import { formatDateVN, formatDateTimeVN } from '../../lib/format';
-import { useLanguage } from '../../hooks/useLanguage';
+import { useLang } from '../../contexts/LangContext';
 
 export default function NotificationBell() {
   const {
@@ -24,7 +24,7 @@ export default function NotificationBell() {
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { currentLang } = useLanguage(); // Trigger re-render on language change
+  const { t } = useLang();
   
   // Get localized labels
   const categories = getNotificationCategories();
@@ -123,7 +123,7 @@ export default function NotificationBell() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 text-muted-foreground hover:text-foreground transition-colors"
-        title="Thông báo"
+        title={t('notifications.tooltip')}
       >
         {unreadCount > 0 ? (
           <BellRing className="h-5 w-5" />
@@ -145,7 +145,7 @@ export default function NotificationBell() {
           {/* Header */}
           <div className="p-4 border-b border-border">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-foreground">Thông báo</h3>
+              <h3 className="font-semibold text-foreground">{t('notifications.title')}</h3>
               <div className="flex items-center gap-2">
                 {unreadCount > 0 && (
                   <button
@@ -153,7 +153,7 @@ export default function NotificationBell() {
                     className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   >
                     <Check className="h-3 w-3" />
-                    Đọc tất cả
+                    {t('notifications.markAllRead')}
                   </button>
                 )}
                 <button
@@ -175,7 +175,7 @@ export default function NotificationBell() {
                     : 'bg-muted text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Tất cả ({notifications.length})
+                {t('notifications.filterAll', { count: notifications.length })}
               </button>
               
               {Object.entries(categories).map(([key, label]) => {
@@ -192,7 +192,7 @@ export default function NotificationBell() {
                         : 'bg-muted text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    {label} ({count})
+                    {t('notifications.filterCategory', { category: label, count })}
                   </button>
                 );
               })}
@@ -204,15 +204,15 @@ export default function NotificationBell() {
             {loading ? (
               <div className="p-4 text-center text-muted-foreground">
                 <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full mx-auto mb-2"></div>
-                Đang tải...
+                {t('notifications.loading')}
               </div>
             ) : filteredNotifications.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
                 <Bell className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p className="text-sm">
                   {activeFilter === 'all' 
-                    ? 'Chưa có thông báo nào' 
-                    : `Chưa có thông báo ${categories[activeFilter as NotificationCategory]} nào`
+                    ? t('notifications.none')
+                    : t('notifications.noneCategory', { category: categories[activeFilter as NotificationCategory] })
                   }
                 </p>
               </div>
@@ -278,7 +278,7 @@ export default function NotificationBell() {
                                   markAsRead(notification.id);
                                 }}
                                 className="text-xs text-muted-foreground hover:text-foreground"
-                                title="Đánh dấu đã đọc"
+                                title={t('notifications.markReadTooltip')}
                               >
                                 <Check className="h-3 w-3" />
                               </button>
@@ -290,7 +290,7 @@ export default function NotificationBell() {
                                 deleteNotification(notification.id);
                               }}
                               className="text-xs text-muted-foreground hover:text-danger"
-                              title="Xóa"
+                              title={t('notifications.deleteTooltip')}
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -309,7 +309,7 @@ export default function NotificationBell() {
             <div className="p-3 border-t border-border bg-muted/30">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                  {unreadCount} chưa đọc / {notifications.length} tổng cộng
+                  {t('notifications.unreadCount', { count: unreadCount, total: notifications.length })}
                 </span>
                 
                 {notifications.some(n => n.isRead) && (
@@ -318,7 +318,7 @@ export default function NotificationBell() {
                     className="hover:text-danger flex items-center gap-1"
                   >
                     <Trash2 className="h-3 w-3" />
-                    Xóa đã đọc
+                    {t('notifications.deleteAllRead')}
                   </button>
                 )}
               </div>

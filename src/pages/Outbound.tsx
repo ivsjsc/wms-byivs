@@ -35,7 +35,7 @@ interface Item { sku: string; name: string; qty: number; price: number; unit?: s
 
 export default function XuatKho() {
   const { currentOrgId, user } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const steps = [t('outbound.info'), t('outbound.addProduct'), t('common.confirm')] as const;
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
@@ -49,6 +49,11 @@ export default function XuatKho() {
   const [showOcr, setShowOcr] = useState(false);
   const [invMap, setInvMap] = useState<Record<string, number>>({}); // key: `${sku}|${warehouse}` → qty
   
+  // Update document title when language changes
+  useEffect(() => {
+    document.title = t('outbound.pageTitle');
+  }, [lang, t]);
+
   // Fallback variables to prevent white screen issues
   const reason = info.reason || 'bán hàng';
   const customerId = info.customer || '';
