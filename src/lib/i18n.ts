@@ -889,6 +889,19 @@ const dict = {
   'admin.warehouseUpdated': { vi: 'Đã cập nhật kho', en: 'Warehouse updated' },
   'admin.orgInfoUpdated': { vi: 'Đã cập nhật thông tin công ty', en: 'Company information updated' },
 
+  // Admin user creation
+  'admin.createUserTitle': { vi: 'Tạo người dùng mới', en: 'Create New User' },
+  'admin.fullNameRequired': { vi: 'Họ tên đầy đủ *', en: 'Full Name *' },
+  'admin.usernameRequired': { vi: 'Username *', en: 'Username *' },
+  'admin.passwordRequired': { vi: 'Mật khẩu *', en: 'Password *' },
+  'admin.roleRequired': { vi: 'Vai trò *', en: 'Role *' },
+  'admin.role.warehouse': { vi: 'Thủ kho', en: 'Warehouse Keeper' },
+  'admin.department': { vi: 'Phòng ban', en: 'Department' },
+  'admin.position': { vi: 'Chức vụ', en: 'Position' },
+  'admin.phoneNumber': { vi: 'Số điện thoại', en: 'Phone Number' },
+  'admin.cancel': { vi: 'Huỷ', en: 'Cancel' },
+  'admin.createUserButton': { vi: 'Tạo người dùng', en: 'Create User' },
+
   // Login
   'login.title': { vi: 'Hệ thống quản lý kho thông minh', en: 'Smart Warehouse Management System' },
   'login.google': { vi: 'Đăng nhập với Google', en: 'Sign in with Google' },
