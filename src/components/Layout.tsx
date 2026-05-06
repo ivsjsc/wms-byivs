@@ -57,6 +57,7 @@ const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: {
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
   { key: 'nav.debts', path: '/cong-no', icon: Wallet },
+  { key: 'nav.notifications', path: '/thong-bao', icon: Bell },
   { key: 'nav.admin', path: '/quan-tri', icon: Settings },
   { key: 'nav.help', path: '/help', icon: HelpCircle },
 ];

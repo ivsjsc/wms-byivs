@@ -120,26 +120,45 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       try {
         const prefsRef = doc(db, 'organizations', currentOrgId, 'users', user.uid, 'preferences', 'notifications');
         const prefsSnap = await getDoc(prefsRef);
-        
-        let userPrefs: NotificationPreferences | null = null;
-        
+        const defaultPrefs = getDefaultNotificationPreferences(role);
+
         if (prefsSnap.exists()) {
-          userPrefs = prefsSnap.data() as NotificationPreferences;
-          setPreferences(userPrefs);
-        } else {
-          // Create default preferences
-          const defaultPrefs = getDefaultNotificationPreferences(role);
+          // Merge stored prefs over defaults so users created before new fields
+          // (priorityPreferences, per-category desktopEnabled) get sensible values.
+          const stored = prefsSnap.data() as Partial<NotificationPreferences>;
           if (defaultPrefs) {
-            const fullPrefs: NotificationPreferences = {
-              ...defaultPrefs,
+            const mergedCategoryPrefs = Object.fromEntries(
+              Object.keys(defaultPrefs.categoryPreferences).map((key) => {
+                const storedCat = (stored.categoryPreferences as any)?.[key] ?? {};
+                const defaultCat = (defaultPrefs.categoryPreferences as any)[key];
+                return [key, { ...defaultCat, ...storedCat, priorities: { ...defaultCat.priorities, ...(storedCat.priorities ?? {}) } }];
+              })
+            );
+            const merged: NotificationPreferences = {
+              ...(defaultPrefs as any),
+              ...stored,
               userId: user.uid,
               orgId: currentOrgId,
-              categoryPreferences: defaultPrefs.categoryPreferences as any,
-              typePreferences: defaultPrefs.typePreferences as any,
+              priorityPreferences: { ...defaultPrefs.priorityPreferences, ...(stored.priorityPreferences ?? {}) },
+              categoryPreferences: mergedCategoryPrefs as any,
+              typePreferences: { ...(defaultPrefs.typePreferences as any), ...(stored.typePreferences ?? {}) },
+              quietHours: { ...defaultPrefs.quietHours, ...(stored.quietHours ?? {}) },
             };
-            await setDoc(prefsRef, fullPrefs as any);
-            setPreferences(fullPrefs);
+            setPreferences(merged);
+          } else {
+            setPreferences(stored as NotificationPreferences);
           }
+        } else if (defaultPrefs) {
+          // First load: persist defaults so the user can edit them.
+          const fullPrefs: NotificationPreferences = {
+            ...defaultPrefs,
+            userId: user.uid,
+            orgId: currentOrgId,
+            categoryPreferences: defaultPrefs.categoryPreferences as any,
+            typePreferences: defaultPrefs.typePreferences as any,
+          };
+          await setDoc(prefsRef, fullPrefs as any);
+          setPreferences(fullPrefs);
         }
       } catch (error) {
         console.error('Error loading notification preferences:', error);
@@ -189,21 +208,29 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         setHasMore(snapshot.docs.length === 50);
         setLoading(false);
 
-        // Play sound and show desktop notification for new unread notifications
+        // Play sound and show desktop notification for new unread notifications.
+        // Respects: master enabled, master channel toggles, master priority filter,
+        // per-category enable + per-category channel toggle.
         snapshot.docChanges().forEach((change) => {
-          if (change.type === 'added') {
-            const notification = {
-              ...change.doc.data() as NotificationData,
-              id: change.doc.id,
-            };
-            
-            if (!notification.isRead && preferences?.soundEnabled) {
-              playNotificationSound(notification.priority);
-            }
-            
-            if (!notification.isRead && preferences?.desktopEnabled) {
-              showDesktopNotification(notification);
-            }
+          if (change.type !== 'added') return;
+          const notification = {
+            ...(change.doc.data() as NotificationData),
+            id: change.doc.id,
+          };
+          if (notification.isRead || !preferences?.enabled) return;
+
+          // Master priority filter — user can mute "low" alerts globally, etc.
+          if (preferences.priorityPreferences && preferences.priorityPreferences[notification.priority] === false) return;
+
+          const catPrefs = preferences.categoryPreferences?.[notification.category];
+          if (catPrefs && catPrefs.enabled === false) return;
+          if (catPrefs && catPrefs.priorities && catPrefs.priorities[notification.priority] === false) return;
+
+          if (preferences.soundEnabled && (catPrefs ? catPrefs.soundEnabled !== false : true)) {
+            playNotificationSound(notification.priority);
+          }
+          if (preferences.desktopEnabled && (catPrefs ? catPrefs.desktopEnabled !== false : true)) {
+            showDesktopNotification(notification);
           }
         });
       },
