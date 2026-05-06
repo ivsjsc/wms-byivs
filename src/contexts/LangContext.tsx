@@ -4,7 +4,7 @@ import { getStoredLang, setStoredLang, t, type Lang, type TranslationKey } from 
 interface LangState {
   lang: Lang;
   setLang: (l: Lang) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 const LangContext = createContext<LangState | undefined>(undefined);
@@ -17,7 +17,15 @@ export function LangProvider({ children }: { children: ReactNode }) {
     setStoredLang(l);
   }, []);
 
-  const translate = useCallback((key: TranslationKey) => t(key, lang), [lang]);
+  const translate = useCallback((key: TranslationKey, params?: Record<string, string | number>) => {
+    let text = t(key, lang);
+    if (params) {
+      Object.entries(params).forEach(([param, value]) => {
+        text = text.replace(new RegExp(`%${param}%`, 'g'), String(value));
+      });
+    }
+    return text;
+  }, [lang]);
 
   return (
     <LangContext.Provider value={{ lang, setLang, t: translate }}>
