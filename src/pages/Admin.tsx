@@ -632,7 +632,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
       <Field label="Zones / Khu vực (CSV)" value={form.zones} onChange={(v) => up('zones', v)} placeholder="A1, A2, B1, B2, C1" icon={<MapPin className="h-4 w-4" />} />
       <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Mô tả thêm (không bắt buộc)" />
       <div className="flex justify-end gap-2 pt-1">
-        <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-input text-sm">Huỷ</button>
+        <button data-lang-key="action_cancel" type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-input text-sm">Huỷ</button>
         <button type="submit" disabled={busy || !form.name} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
           {busy ? 'Đang lưu…' : wh ? 'Cập nhật' : 'Tạo kho'}
         </button>

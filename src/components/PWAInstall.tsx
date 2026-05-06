@@ -102,7 +102,7 @@ export default function PWAInstall() {
               <Download className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">Cài đặt WMS</h3>
+              <h3 data-lang-key="settings" className="font-semibold text-gray-900">Cài đặt WMS</h3>
               <p className="text-sm text-gray-600">Trải nghiệm tốt hơn với ứng dụng</p>
             </div>
           </div>

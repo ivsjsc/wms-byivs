@@ -697,7 +697,7 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
           <thead>
             <tr className="text-left text-xs text-muted-foreground border-b border-border">
               <th className="py-2 pr-2">SKU</th>
-              <th className="py-2 pr-2">Tên hàng</th>
+              <th data-lang-key="products_name" className="py-2 pr-2">Tên hàng</th>
               <th className="py-2 pr-2 w-20 text-right">SL</th>
               <th className="py-2 pr-2 w-24 text-right">Tồn</th>
               <th className="py-2 pr-2 w-28 text-right">Đơn giá</th>
@@ -733,7 +733,7 @@ function ItemEditor({ items, setItems, onBack, onNext, total, onOcr, warehouse, 
         <div className="text-sm text-muted-foreground">Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng</div>
         <div className="flex items-center gap-3">
           <span className="text-sm">Tổng: <b className="text-primary tabular">{formatVND(total)}</b></span>
-          <button onClick={onBack} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+          <button data-lang-key="action_back" onClick={onBack} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
           <button disabled={items.length === 0} onClick={onNext} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Tiếp tục</button>
         </div>
       </div>

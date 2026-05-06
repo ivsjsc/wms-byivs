@@ -544,7 +544,7 @@ function ProductDrawer({ orgId, userId, product, rows, onClose }: { orgId: strin
             </button>
           )}
           <div className="flex-1" />
-          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+          <button data-lang-key="action_cancel" onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
           <button onClick={save} disabled={busy || !form.sku || !form.name} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang lưu…</> : <><Save className="h-4 w-4 inline mr-1" /> {isEdit ? 'Cập nhật' : 'Tạo'}</>}
           </button>
