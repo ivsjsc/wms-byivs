@@ -326,15 +326,30 @@ export async function createSubAccount(input: {
     // The function will handle all the necessary writes and custom claims
     console.log('Sub-account created successfully:', result.data);
   } catch (e: any) {
+    // Detailed log for ops/debugging — surfaces the real cause behind opaque "internal" errors
+    console.error('createSubAccount failed:', {
+      code: e?.code,
+      message: e?.message,
+      details: e?.details,
+      raw: e,
+    });
+
     // Handle Firebase Function errors
-    if (e?.code === 'permission-denied') {
+    if (e?.code === 'functions/permission-denied' || e?.code === 'permission-denied') {
       throw new Error('Bạn không có quyền tạo người dùng trong tổ chức này.');
     }
-    if (e?.code === 'already-exists' || e?.message?.includes('đã tồn tại')) {
+    if (e?.code === 'functions/already-exists' || e?.code === 'already-exists' || e?.message?.includes('đã tồn tại')) {
       throw new Error(`Tài khoản "${username}" đã tồn tại trong tổ chức này.`);
     }
-    if (e?.code === 'invalid-argument') {
+    if (e?.code === 'functions/invalid-argument' || e?.code === 'invalid-argument') {
       throw new Error(e?.message || 'Dữ liệu không hợp lệ.');
+    }
+    if (e?.code === 'functions/unauthenticated' || e?.code === 'unauthenticated') {
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+    // CORS / network failure shows up as "internal" with no useful details, or as a raw TypeError
+    if (e?.code === 'functions/internal' || e?.code === 'internal' || e?.name === 'TypeError' || e?.message?.toLowerCase?.()?.includes?.('fetch')) {
+      throw new Error('Không kết nối được đến máy chủ (CORS hoặc Cloud Functions chưa được triển khai). Vui lòng liên hệ quản trị viên.');
     }
     throw e;
   }
