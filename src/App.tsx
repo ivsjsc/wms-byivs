@@ -43,6 +43,13 @@ const CustomersPage = lazy(() => import('./components/partners/CustomersPage'));
 const CarriersPage = lazy(() => import('./components/partners/CarriersPage'));
 const PartnerDetail = lazy(() => import('./pages/PartnerDetail'));
 
+// New Debt and Receipts Management Pages
+const SupplierDetail = lazy(() => import('./pages/SupplierDetail'));
+const CustomerDetail = lazy(() => import('./pages/CustomerDetail'));
+const InboundReceipts = lazy(() => import('./pages/InboundReceipts'));
+const OutboundReceipts = lazy(() => import('./pages/OutboundReceipts'));
+const DebtSummary = lazy(() => import('./pages/DebtSummary'));
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center p-12">
@@ -134,11 +141,18 @@ export default function App() {
 
               {/* Partner Management Routes */}
               <Route path="admin/suppliers" element={<SuppliersPage />} />
-              <Route path="admin/suppliers/:code" element={<PartnerDetail />} />
+              <Route path="admin/suppliers/:code" element={<SupplierDetail />} />
               <Route path="admin/customers" element={<CustomersPage />} />
-              <Route path="admin/customers/:code" element={<PartnerDetail />} />
+              <Route path="admin/customers/:code" element={<CustomerDetail />} />
               <Route path="admin/carriers" element={<CarriersPage />} />
               <Route path="admin/carriers/:code" element={<PartnerDetail />} />
+
+              {/* New Debt and Receipts Management Routes */}
+              <Route path="suppliers/:code" element={<SupplierDetail />} />
+              <Route path="customers/:code" element={<CustomerDetail />} />
+              <Route path="inbound-receipts" element={<InboundReceipts />} />
+              <Route path="outbound-receipts" element={<OutboundReceipts />} />
+              <Route path="debt-summary" element={<DebtSummary />} />
 
               {/* Legacy redirects */}
               <Route path="inventory" element={<Navigate to="/ton-kho" replace />} />
