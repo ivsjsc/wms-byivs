@@ -164,7 +164,7 @@ export default function Dashboard() {
     <div className="page-container space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('dash.title')}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('nav.dashboard')}</h1>
           <p className="text-sm text-muted-foreground">{t('dash.subtitle')}</p>
         </div>
       </header>

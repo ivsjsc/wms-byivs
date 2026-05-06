@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Download, Smartphone, Monitor } from 'lucide-react';
+import { useLanguage } from '../hooks/useLanguage';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -11,6 +12,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export default function PWAInstall() {
+  const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstall, setShowInstall] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -102,8 +104,8 @@ export default function PWAInstall() {
               <Download className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h3 data-lang-key="settings" className="font-semibold text-gray-900">Cài đặt WMS</h3>
-              <p className="text-sm text-gray-600">Trải nghiệm tốt hơn với ứng dụng</p>
+              <h3 data-lang-key="pwa.title" className="font-semibold text-gray-900">{t('pwa.title')}</h3>
+              <p className="text-sm text-gray-600">{t('pwa.description')}</p>
             </div>
           </div>
           <button
@@ -117,11 +119,11 @@ export default function PWAInstall() {
         <div className="space-y-3">
           <div className="flex items-center space-x-2 text-sm text-gray-600">
             <Smartphone className="w-4 h-4" />
-            <span>Truy cập nhanh từ màn hình chính</span>
+            <span>{t('pwa.quickAccess')}</span>
           </div>
           <div className="flex items-center space-x-2 text-sm text-gray-600">
             <Monitor className="w-4 h-4" />
-            <span>Làm việc offline khi cần</span>
+            <span>{t('pwa.offline')}</span>
           </div>
         </div>
 

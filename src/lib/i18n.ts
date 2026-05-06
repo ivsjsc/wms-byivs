@@ -72,6 +72,13 @@ const dict = {
   'dash.totalTxn': { vi: 'Tổng giao dịch', en: 'Total Transactions' },
   'dash.alertAction': { vi: 'Cảnh báo Action', en: 'Action Alerts' },
 
+  // PWA Install
+  'pwa.title': { vi: 'Cài đặt WMS', en: 'Install WMS' },
+  'pwa.description': { vi: 'Trải nghiệm tốt hơn với ứng dụng', en: 'Better experience with the app' },
+  'pwa.quickAccess': { vi: 'Truy cập nhanh từ màn hình chính', en: 'Quick access from home screen' },
+  'pwa.offline': { vi: 'Làm việc offline khi cần', en: 'Work offline when needed' },
+  'pwa.install': { vi: 'Cài đặt ngay', en: 'Install Now' },
+
   // Products (HangHoa)
   'product.title': { vi: 'Hàng hoá', en: 'Products' },
   'product.addSku': { vi: 'Thêm SKU', en: 'Add SKU' },
