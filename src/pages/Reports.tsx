@@ -29,6 +29,7 @@ const reports = [
   { key: 'lowstock', label: 'Tồn dưới định mức', desc: 'SKU dưới Min Stock — cần đặt hàng' },
   { key: 'supplier_debt', label: 'Công nợ NCC', desc: 'Công nợ phải trả theo nhà cung cấp' },
   { key: 'customer_debt', label: 'Công nợ KH', desc: 'Công nợ phải thu theo khách hàng' },
+  { key: 'carrier_debt', label: 'Công nợ Vận chuyển', desc: 'Công nợ phải trả theo carrier' },
   { key: 'invoices', label: 'Danh sách hoá đơn', desc: 'HĐ mua + bán theo kỳ, trạng thái thanh toán' },
   { key: 'carrier_perf', label: 'Hiệu suất Carrier', desc: 'Số lô, đúng hạn, hư hỏng theo carrier' },
   { key: 'disposal', label: 'Hủy / Hết hạn', desc: 'Phiếu xuất hủy hàng / hết hạn theo kỳ' },
@@ -266,6 +267,28 @@ export default function BaoCao() {
             downloadCSV(`cong-no-kh_${from}_${to}.csv`, headers, rows);
             break;
           }
+          case 'carrier_debt': {
+            const carrSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'carriers'));
+            const headers = ['Mã', 'Tên', 'Tổng phí VC', 'Còn nợ', 'Số lô', '0-30', '31-60', '61-90', '>90', 'Trạng thái'];
+            const rows: string[][] = [];
+            carrSnap.forEach((d) => {
+              const c = d.data() as any;
+              rows.push([
+                c.code ?? d.id,
+                c.name ?? '',
+                String(c.totalCost ?? 0),
+                String(c.outstandingDebt ?? 0),
+                String(c.totalShipments ?? 0),
+                String(c.days30 ?? 0),
+                String(c.days60 ?? 0),
+                String(c.days90 ?? 0),
+                String(c.daysOver90 ?? 0),
+                c.debtStatus ?? c.status ?? '',
+              ]);
+            });
+            downloadCSV(`cong-no-vc_${from}_${to}.csv`, headers, rows);
+            break;
+          }
           case 'invoices': {
             const invSnap = await getDocs(collection(db, 'organizations', currentOrgId!, 'invoices'));
             const headers = ['Mã HĐ', 'Số HĐ', 'Loại', 'Đối tác', 'Mã đối tác', 'Tổng', 'Đã trả', 'Còn nợ', 'TT thanh toán', 'Ngày', 'Người tạo'];
@@ -415,6 +438,7 @@ export default function BaoCao() {
           { key: 'lowstock', label: t('report.lowStock'), desc: t('report.expiry60') },
           { key: 'supplier_debt', label: t('report.supplierDebt') },
           { key: 'customer_debt', label: t('report.customerDebt') },
+          { key: 'carrier_debt', label: t('report.carrierDebt') },
           { key: 'invoices', label: t('report.invoices'), desc: t('report.carrierPerformance') },
           { key: 'disposal', label: t('report.disposalByPeriod'), desc: t('report.expiry90') },
         ].map((r) => (
