@@ -19,6 +19,14 @@ export default function CarriersPage() {
     c.code.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleDelete = async (carrierId: string, userId: string) => {
+    try {
+      await deleteCarrier(carrierId, userId);
+    } catch (error) {
+      console.error('Error deleting carrier:', error);
+    }
+  };
+
   const handleEdit = (carrier: any) => {
     setEditingCarrier(carrier);
     setIsDrawerOpen(true);
@@ -32,7 +40,7 @@ export default function CarriersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="carriers.title">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white" data-lang-key="carriers_title">
           {t('carriers.title')}
         </h1>
         <button 
@@ -51,6 +59,7 @@ export default function CarriersPage() {
             <input
               type="text"
               placeholder={t('common.searchPlaceholder')}
+              data-lang-key="carriers_search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-blue-500"
@@ -62,11 +71,11 @@ export default function CarriersPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700">
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers.code">{t('carriers.code')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers.name">{t('carriers.name')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers.services">{t('carriers.services')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers.status">{t('carriers.status')}</th>
-                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="common.actions">{t('common.actions')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers_code">{t('carriers.code')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers_name">{t('carriers.name')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers_services">{t('carriers.services')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300" data-lang-key="carriers_status">{t('carriers.status')}</th>
+                <th className="p-4 font-medium text-gray-600 dark:text-gray-300 text-right" data-lang-key="carriers_action">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -89,11 +98,11 @@ export default function CarriersPage() {
                     <td className="p-4">
                       <div className="flex items-center gap-2">
                         <Truck size={16} className="text-gray-400" />
-                        <span className="font-medium text-gray-900 dark:text-white">{carrier.name}</span>
+                        <td className="p-4 font-medium text-gray-900 dark:text-white">{carrier.name}</td>
                       </div>
                     </td>
                     <td className="p-4 text-sm text-gray-600 dark:text-gray-300">
-                      {carrier.serviceTypes?.join(', ') || 'Standard'}
+                      {carrier.serviceType === 'standard' ? t('carriers_standard_service') : t('carriers_express_service')}
                     </td>
                     <td className="p-4">
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -110,13 +119,15 @@ export default function CarriersPage() {
                           onClick={() => handleEdit(carrier)}
                           className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded"
                           title={t('common.edit')}
+                          data-lang-key="common_edit"
                         >
                           <Edit size={18} />
                         </button>
                         <button 
-                          onClick={() => deleteCarrier(carrier.id, user.uid)}
+                          onClick={() => handleDelete(carrier.id, user.uid)}
                           className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
                           title={t('common.delete')}
+                          data-lang-key="common_delete"
                         >
                           <Trash2 size={18} />
                         </button>
