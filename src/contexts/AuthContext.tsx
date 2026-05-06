@@ -22,6 +22,8 @@ interface AuthState {
   memberships: OrgMembership[];
   currentOrgId: string | null;
   role: Role | null;
+  /** Whitelist of page keys for the active membership. `null` = use role defaults. */
+  allowedPages: string[] | null;
   switchOrg: (orgId: string) => void;
   /** Reload Firebase Auth user state — call after updateProfile to push fresh displayName/photoURL into context. */
   refreshUser: () => Promise<void>;
@@ -67,12 +69,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return memberships.find((m) => m.orgId === currentOrgId)?.role ?? null;
   }, [currentOrgId, memberships]);
 
+  const allowedPages = useMemo<string[] | null>(() => {
+    if (!currentOrgId) return null;
+    const m = memberships.find((m) => m.orgId === currentOrgId);
+    return m?.allowedPages && Array.isArray(m.allowedPages) ? m.allowedPages : null;
+  }, [currentOrgId, memberships]);
+
   const value: AuthState = {
     user,
     loading,
     memberships,
     currentOrgId,
     role,
+    allowedPages,
     switchOrg: (orgId: string) => {
       setCurrentOrgId(orgId);
       setLastOrgId(orgId);

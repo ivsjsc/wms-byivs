@@ -82,6 +82,8 @@ export interface EnhancedUser {
   // Access control
   warehouseAccess: string[];
   permissions: string[];
+  /** Per-user page whitelist (PAGE_REGISTRY keys). Empty/undefined = role default. */
+  allowedPages?: string[];
   
   // Session and activity tracking
   lastLoginAt?: any; // Firestore Timestamp
@@ -117,6 +119,8 @@ export interface UserCreateRequest {
   role: Role;
   password: string;
   warehouseAccess: string[];
+  /** Optional whitelist of page keys (PAGE_REGISTRY in lib/pagePermissions). */
+  allowedPages?: string[];
   phone?: string;
   department?: string;
   position?: string;
@@ -130,6 +134,8 @@ export interface UserUpdateRequest {
   role?: Role;
   status?: UserStatus;
   warehouseAccess?: string[];
+  /** Optional whitelist of page keys (PAGE_REGISTRY in lib/pagePermissions). */
+  allowedPages?: string[];
   phone?: string;
   department?: string;
   position?: string;

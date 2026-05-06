@@ -3,9 +3,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
 import type { Role } from '../lib/auth';
 import type { ReactNode } from 'react';
+import { isPathAllowed } from '../lib/pagePermissions';
 
 export function Protected({ children, allow }: { children: ReactNode; allow?: Role[] }) {
-  const { user, loading, role } = useAuth();
+  const { user, loading, role, allowedPages } = useAuth();
   const loc = useLocation();
   const { t } = useLang();
 
@@ -26,6 +27,19 @@ export function Protected({ children, allow }: { children: ReactNode; allow?: Ro
       <div className="p-6">
         <h1 className="text-lg font-semibold">{t('protected.accessDenied')}</h1>
         <p className="text-sm text-muted-foreground mt-1" dangerouslySetInnerHTML={{ __html: t('protected.roleNotPermitted', { role }) }} />
+      </div>
+    );
+  }
+
+  // Per-page allowedPages check — sub-accounts can be restricted by the admin
+  // to a subset of pages. Owner/admin always pass (handled inside isPathAllowed).
+  if (!isPathAllowed(loc.pathname, allowedPages, role)) {
+    return (
+      <div className="p-6">
+        <h1 className="text-lg font-semibold">{t('protected.accessDenied')}</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          {t('protected.pageNotPermitted')}
+        </p>
       </div>
     );
   }

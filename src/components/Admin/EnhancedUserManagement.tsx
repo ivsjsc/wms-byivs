@@ -35,6 +35,7 @@ import {
 import { EnhancedUserService } from '../../services/enhancedUserService';
 import { formatDateVN, formatDateTimeVN } from '../../lib/format';
 import { useLang } from '../../contexts/LangContext';
+import { PAGE_REGISTRY, getDefaultAllowedPages } from '../../lib/pagePermissions';
 
 interface EnhancedUserManagementProps {
   orgId: string;
@@ -570,7 +571,7 @@ function validateCreateUserForm(form: UserCreateRequest, t: (key: string) => str
 function CreateUserModal({ onClose, onSubmit, t }: {
   onClose: () => void;
   onSubmit: (request: UserCreateRequest) => Promise<{ ok: true } | { ok: false; message: string }>;
-  t: (key: string) => string;
+  t: (key: any, params?: any) => string;
 }) {
   const [form, setForm] = useState<UserCreateRequest>({
     username: '',
@@ -579,6 +580,7 @@ function CreateUserModal({ onClose, onSubmit, t }: {
     role: 'thukho',
     password: '',
     warehouseAccess: [],
+    allowedPages: getDefaultAllowedPages('thukho'),
     phone: '',
     department: '',
     position: '',
@@ -587,6 +589,35 @@ function CreateUserModal({ onClose, onSubmit, t }: {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** When the admin manually toggles a page we stop snapping to role defaults on role change. */
+  const [pagesEdited, setPagesEdited] = useState(false);
+
+  const handleRoleChange = (role: Role) => {
+    setForm((prev) => ({
+      ...prev,
+      role,
+      // Reset to the role's default page set unless the admin already customised it.
+      allowedPages: pagesEdited ? prev.allowedPages : getDefaultAllowedPages(role),
+    }));
+  };
+
+  const togglePage = (key: string) => {
+    setPagesEdited(true);
+    setForm((prev) => {
+      const current = new Set(prev.allowedPages ?? []);
+      if (current.has(key)) current.delete(key);
+      else current.add(key);
+      return { ...prev, allowedPages: Array.from(current) };
+    });
+  };
+
+  const setAllPages = (enabled: boolean) => {
+    setPagesEdited(true);
+    setForm((prev) => ({
+      ...prev,
+      allowedPages: enabled ? PAGE_REGISTRY.map((p) => p.key) : [],
+    }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -667,7 +698,7 @@ function CreateUserModal({ onClose, onSubmit, t }: {
             <label className="block text-sm font-medium mb-1">{t('admin.roleRequired')}</label>
             <select
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+              onChange={(e) => handleRoleChange(e.target.value as Role)}
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
             >
               <option value="thukho">{t('admin.role.warehouse')}</option>
@@ -678,6 +709,58 @@ function CreateUserModal({ onClose, onSubmit, t }: {
               <option value="owner">{t('admin.role.owner')}</option>
             </select>
           </div>
+
+          {/* Per-page access whitelist. Owner/admin still bypass at runtime; this is mainly for
+              warehouse/accountant/sales/3pl users. */}
+          {form.role !== 'owner' && form.role !== 'admin' && (
+            <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium">{t('admin.pageAccess')}</label>
+                <div className="flex items-center gap-2 text-xs">
+                  <button type="button" onClick={() => setAllPages(true)} className="text-primary hover:underline">{t('admin.pageAccessEnableAll')}</button>
+                  <span className="text-muted-foreground">|</span>
+                  <button type="button" onClick={() => setAllPages(false)} className="text-danger hover:underline">{t('admin.pageAccessDisableAll')}</button>
+                  {pagesEdited && (
+                    <>
+                      <span className="text-muted-foreground">|</span>
+                      <button
+                        type="button"
+                        onClick={() => { setPagesEdited(false); setForm((p) => ({ ...p, allowedPages: getDefaultAllowedPages(p.role) })); }}
+                        className="text-muted-foreground hover:underline"
+                      >
+                        {t('admin.pageAccessReset')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">{t('admin.pageAccessHint')}</p>
+              <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                {PAGE_REGISTRY.map((page) => {
+                  const enabled = (form.allowedPages ?? []).includes(page.key);
+                  return (
+                    <label
+                      key={page.key}
+                      className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs cursor-pointer ${
+                        enabled ? 'bg-primary/10 text-foreground' : 'bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => togglePage(page.key)}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="truncate">{t(page.labelKey as any)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {t('admin.pageAccessSelectedCount', { selected: (form.allowedPages ?? []).length, total: PAGE_REGISTRY.length })}
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium mb-1">{t('admin.department')}</label>
@@ -746,11 +829,33 @@ function EditUserModal({
     role: user.role,
     status: user.status,
     warehouseAccess: user.warehouseAccess,
+    allowedPages: Array.isArray(user.allowedPages) ? user.allowedPages : getDefaultAllowedPages(user.role),
     phone: user.phone,
     department: user.department,
     position: user.position,
   });
   const [loading, setLoading] = useState(false);
+  const [pagesEdited, setPagesEdited] = useState(false);
+
+  const togglePage = (key: string) => {
+    setPagesEdited(true);
+    setForm((prev) => {
+      const current = new Set(prev.allowedPages ?? []);
+      if (current.has(key)) current.delete(key);
+      else current.add(key);
+      return { ...prev, allowedPages: Array.from(current) };
+    });
+  };
+
+  const setAllPages = (enabled: boolean) => {
+    setPagesEdited(true);
+    setForm((prev) => ({
+      ...prev,
+      allowedPages: enabled ? PAGE_REGISTRY.map((p) => p.key) : [],
+    }));
+  };
+
+  const { t: tEdit } = useLang();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -853,6 +958,57 @@ function EditUserModal({
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
             />
           </div>
+
+          {/* Per-page access whitelist (mirrors CreateUserModal). */}
+          {form.role !== 'owner' && form.role !== 'admin' && (
+            <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium">{tEdit('admin.pageAccess')}</label>
+                <div className="flex items-center gap-2 text-xs">
+                  <button type="button" onClick={() => setAllPages(true)} className="text-primary hover:underline">{tEdit('admin.pageAccessEnableAll')}</button>
+                  <span className="text-muted-foreground">|</span>
+                  <button type="button" onClick={() => setAllPages(false)} className="text-danger hover:underline">{tEdit('admin.pageAccessDisableAll')}</button>
+                  {pagesEdited && form.role && (
+                    <>
+                      <span className="text-muted-foreground">|</span>
+                      <button
+                        type="button"
+                        onClick={() => { setPagesEdited(false); setForm((p) => ({ ...p, allowedPages: getDefaultAllowedPages(p.role!) })); }}
+                        className="text-muted-foreground hover:underline"
+                      >
+                        {tEdit('admin.pageAccessReset')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">{tEdit('admin.pageAccessHint')}</p>
+              <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                {PAGE_REGISTRY.map((page) => {
+                  const enabled = (form.allowedPages ?? []).includes(page.key);
+                  return (
+                    <label
+                      key={page.key}
+                      className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs cursor-pointer ${
+                        enabled ? 'bg-primary/10 text-foreground' : 'bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => togglePage(page.key)}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="truncate">{tEdit(page.labelKey as any)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {tEdit('admin.pageAccessSelectedCount', { selected: (form.allowedPages ?? []).length, total: PAGE_REGISTRY.length })}
+              </p>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-4">
             <button
