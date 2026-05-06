@@ -128,7 +128,7 @@ export default function Admin() {
       <div className="p-6">
         <h1 className="text-lg font-semibold">{t('admin.accessRequired')}</h1>
         <p className="text-sm text-muted-foreground">
-          Vai trò hiện tại: <b>{role ?? '—'}</b>. Chỉ owner/admin được phép vào trang Quản trị.
+          {t('admin.accessDenied')}
         </p>
       </div>
     );
@@ -160,7 +160,7 @@ export default function Admin() {
         <p className="text-sm text-muted-foreground">
           {t('admin.subtitle')}
         </p>
-        <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded">
+        <button onClick={testDatabaseAccess} className="ml-4 text-xs bg-blue-500 text-white px-2 py-1 rounded" data-lang-key="admin.testDb">
           Test DB Access
         </button>
       </header>
@@ -197,6 +197,7 @@ export default function Admin() {
 
 /* ========== Tab: Kho & Công ty ========== */
 function TabWarehouses({ orgId, isOwner, userId }: { orgId: string | null; isOwner: boolean; userId?: string }) {
+  const { t } = useLang();
   const [section, setSection] = useState<'org' | 'wh'>('org');
 
   return (
@@ -206,13 +207,13 @@ function TabWarehouses({ orgId, isOwner, userId }: { orgId: string | null; isOwn
           onClick={() => setSection('org')}
           className={`px-3 py-1.5 text-xs rounded-md font-medium ${section === 'org' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
         >
-          <Building2 className="inline h-3.5 w-3.5 mr-1" /> Thông tin công ty
+          <Building2 className="inline h-3.5 w-3.5 mr-1" /> {t('admin.companyInfo')}
         </button>
         <button
           onClick={() => setSection('wh')}
           className={`px-3 py-1.5 text-xs rounded-md font-medium ${section === 'wh' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
         >
-          <Warehouse className="inline h-3.5 w-3.5 mr-1" /> Danh sách kho
+          <Warehouse className="inline h-3.5 w-3.5 mr-1" /> {t('admin.warehouseList')}
         </button>
       </div>
 
@@ -224,6 +225,7 @@ function TabWarehouses({ orgId, isOwner, userId }: { orgId: string | null; isOwn
 
 /* ----- Thông tin công ty ----- */
 function OrgInfoSection({ orgId, isOwner, userId }: { orgId: string | null; isOwner: boolean; userId?: string }) {
+  const { t } = useLang();
   const [info, setInfo] = useState<OrgInfo>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -326,6 +328,7 @@ function OrgInfoSection({ orgId, isOwner, userId }: { orgId: string | null; isOw
 
 /* ----- Danh sách kho ----- */
 function WarehouseSection({ orgId, userId }: { orgId: string | null; userId?: string }) {
+  const { t } = useLang();
   const [whs, setWhs] = useState<WarehouseDoc[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -344,16 +347,16 @@ function WarehouseSection({ orgId, userId }: { orgId: string | null; userId?: st
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{whs.length} kho đã cấu hình</p>
-        <button onClick={() => setShowForm(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-          <Plus className="h-4 w-4" /> Thêm kho
+          <p className="text-sm text-muted-foreground">{whs.length} {t('admin.warehouseList').toLowerCase()}</p>
+        <button onClick={() => setShowForm(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium" data-lang-key="admin.addWarehouse">
+          <Plus className="h-4 w-4" /> {t('admin.addWarehouse')}
         </button>
       </div>
 
       {whs.length === 0 && !showForm && (
         <div className="bg-card border border-border border-dashed rounded-lg p-8 text-center">
           <Warehouse className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-          <p className="text-sm text-muted-foreground">Chưa có kho nào. Nhấn "Thêm kho" để bắt đầu.</p>
+          <p className="text-sm text-muted-foreground" data-lang-key="common.noData">{t('common.noData')}</p>
         </div>
       )}
 
@@ -394,6 +397,15 @@ function WarehouseCard({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useLang();
+  const warehouseTypes = [
+    { value: 'main', label: t('admin.warehouseMain') },
+    { value: 'branch', label: t('admin.warehouseBranch') },
+    { value: 'cold', label: t('admin.warehouseCold') },
+    { value: 'bonded', label: t('admin.warehouseBonded') },
+    { value: '3pl', label: t('admin.warehouse3pl') },
+    { value: 'transit', label: t('admin.warehouseTransit') },
+  ];
   const [editing, setEditing] = useState(false);
   const [zoneInput, setZoneInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -545,6 +557,15 @@ function WarehouseCard({
 
 /* ----- Warehouse Form (create / edit) ----- */
 function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; userId?: string; wh?: WarehouseDoc; onClose: () => void }) {
+  const { t } = useLang();
+  const warehouseTypes = [
+    { value: 'main', label: t('admin.warehouseMain') },
+    { value: 'branch', label: t('admin.warehouseBranch') },
+    { value: 'cold', label: t('admin.warehouseCold') },
+    { value: 'bonded', label: t('admin.warehouseBonded') },
+    { value: '3pl', label: t('admin.warehouse3pl') },
+    { value: 'transit', label: t('admin.warehouseTransit') },
+  ];
   const [form, setForm] = useState({
     name: wh?.name ?? '',
     code: wh?.code ?? '',
@@ -634,7 +655,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
       <div className="flex justify-end gap-2 pt-1">
         <button data-lang-key="action_cancel" type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-input text-sm">Huỷ</button>
         <button type="submit" disabled={busy || !form.name} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-          {busy ? 'Đang lưu…' : wh ? 'Cập nhật' : 'Tạo kho'}
+          {busy ? t('common.loading') : wh ? t('common.update') : t('common.create')}
         </button>
       </div>
     </form>
@@ -643,6 +664,7 @@ function WarehouseForm({ orgId, userId, wh, onClose }: { orgId: string | null; u
 
 /* ========== Tab: Sao lưu / Khôi phục ========== */
 function TabBackup({ orgId, userId }: { orgId: string | null; userId?: string }) {
+  const { t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
