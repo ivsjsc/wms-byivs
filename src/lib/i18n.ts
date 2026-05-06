@@ -811,6 +811,11 @@ const dict = {
   'carriers.actions': { vi: 'Thao tác', en: 'Actions' },
   'carriers.contact': { vi: 'Liên hệ', en: 'Contact' },
   'carriers.services': { vi: 'Dịch vụ', en: 'Services' },
+  'carriers.selectRequired': { vi: 'Đơn vị vận chuyển *', en: 'Carrier *' },
+  'carriers.selectFromList': { vi: 'Chọn carrier từ danh sách', en: 'Select carrier from list' },
+  'carriers.selectionStrategy': { vi: 'Chiến lược chọn lô', en: 'Batch Selection Strategy' },
+  'carriers.fefo': { vi: 'FEFO', en: 'FEFO' },
+  'carriers.notes': { vi: 'Ghi chú', en: 'Notes' },
 
   // Customer form translations
   'customers.addNew': { vi: 'Thêm Khách Hàng Mới', en: 'Add New Customer' },
@@ -859,7 +864,6 @@ const dict = {
   'carriers.contractStatus': { vi: 'Hợp đồng & Trạng thái', en: 'Contract & Status' },
   'carriers.startDate': { vi: 'Ngày bắt đầu', en: 'Start Date' },
   'carriers.endDate': { vi: 'Ngày kết thúc', en: 'End Date' },
-  'carriers.notes': { vi: 'Ghi chú', en: 'Notes' },
   'carriers.cancel': { vi: 'Huỷ', en: 'Cancel' },
   'carriers.save': { vi: 'Lưu', en: 'Save' },
   'carriers.noPerformanceData': { vi: 'Chưa có dữ liệu hiệu suất chi tiết', en: 'No detailed performance data available' },
