@@ -635,8 +635,6 @@ const dict = {
   'debt.error': { vi: 'Lỗi', en: 'Error' },
   'debt.warning': { vi: 'Cảnh báo', en: 'Warning' },
   'debt.info': { vi: 'Thông tin', en: 'Information' },
-
-<<<<<<< HEAD
   // Notifications
   'notifications.title': { vi: 'Thông báo', en: 'Notifications' },
   'notifications.all': { vi: 'Tất cả', en: 'All' },
@@ -1477,6 +1475,62 @@ const dict = {
   'admin.statusUpdateFailed': { vi: 'Cập nhật trạng thái thất bại', en: 'Failed to update status' },
   'admin.confirmDeleteUser': { vi: 'Bạn có chắc muốn xóa người dùng "%s"?', en: 'Are you sure you want to delete user "%s"?' },
   'admin.deactivationReason': { vi: 'Vô hiệu hóa theo yêu cầu', en: 'Deactivated by request' },
+
+  // Partner Detail
+  'partnerDetail.back': { vi: 'Quay lại', en: 'Back' },
+  'partnerDetail.notFound': { vi: 'Không tìm thấy đối tác', en: 'Partner not found' },
+  'partnerDetail.paymentTerms': { vi: 'Điều khoản thanh toán', en: 'Payment Terms' },
+  'partnerDetail.totalAmount': { vi: 'Tổng số tiền', en: 'Total Amount' },
+  'partnerDetail.transactions': { vi: 'Giao dịch', en: 'Transactions' },
+  'partnerDetail.totalPaid': { vi: 'Đã thanh toán', en: 'Total Paid' },
+  'partnerDetail.searchPlaceholder': { vi: 'Tìm kiếm giao dịch...', en: 'Search transactions...' },
+  'partnerDetail.outboundReceipts': { vi: 'Phiếu xuất', en: 'Outbound Receipts' },
+  'partnerDetail.vatInvoiceNumber': { vi: 'Số hóa đơn VAT', en: 'VAT Invoice Number' },
+  'partnerDetail.receiptCode': { vi: 'Mã phiếu', en: 'Receipt Code' },
+
+  // Debt Summary
+  'debtSummary.title': { vi: 'Tổng quan công nợ', en: 'Debt Summary' },
+  'debtSummary.subtitle': { vi: 'Theo dõi và quản lý công nợ khách hàng, nhà cung cấp', en: 'Track and manage customer and supplier debts' },
+  'debtSummary.totalSupplierDebt': { vi: 'Tổng nợ nhà cung cấp', en: 'Total Supplier Debt' },
+  'debtSummary.totalCustomerDebt': { vi: 'Tổng nợ khách hàng', en: 'Total Customer Debt' },
+  'debtSummary.totalDebt': { vi: 'Tổng công nợ', en: 'Total Debt' },
+  'debtSummary.unpaidInvoices': { vi: 'Hóa đơn chưa thanh toán', en: 'Unpaid Invoices' },
+  'debtSummary.debtDistribution': { vi: 'Phân bổ công nợ', en: 'Debt Distribution' },
+
+  // Additional Partner Detail
+  'partnerDetail.inboundReceipts': { vi: 'Phiếu nhập', en: 'Inbound Receipts' },
+
+  // Inbound Receipts
+  'inboundReceipts.title': { vi: 'Phiếu nhập hàng', en: 'Inbound Receipts' },
+  'inboundReceipts.subtitle': { vi: 'Quản lý các phiếu nhập hàng từ nhà cung cấp', en: 'Manage inbound receipts from suppliers' },
+  'inboundReceipts.totalValue': { vi: 'Tổng giá trị', en: 'Total Value' },
+  'inboundReceipts.totalPaid': { vi: 'Đã thanh toán', en: 'Total Paid' },
+  'inboundReceipts.outstandingDebt': { vi: 'Công nợ còn lại', en: 'Outstanding Debt' },
+  'inboundReceipts.totalInvoices': { vi: 'Tổng số hóa đơn', en: 'Total Invoices' },
+  'inboundReceipts.supplier': { vi: 'Nhà cung cấp', en: 'Supplier' },
+  'inboundReceipts.list': { vi: 'Danh sách phiếu nhập', en: 'Inbound Receipts List' },
+  'inboundReceipts.noReceipts': { vi: 'Chưa có phiếu nhập nào', en: 'No inbound receipts yet' },
+
+  // Outbound Receipts
+  'outboundReceipts.title': { vi: 'Phiếu xuất hàng', en: 'Outbound Receipts' },
+  'outboundReceipts.subtitle': { vi: 'Quản lý các phiếu xuất hàng cho khách hàng', en: 'Manage outbound receipts for customers' },
+  'outboundReceipts.totalRevenue': { vi: 'Tổng doanh thu', en: 'Total Revenue' },
+  'outboundReceipts.totalReceived': { vi: 'Đã thu', en: 'Total Received' },
+  'outboundReceipts.customerDebt': { vi: 'Công nợ khách hàng', en: 'Customer Debt' },
+  'outboundReceipts.totalInvoices': { vi: 'Tổng số hóa đơn', en: 'Total Invoices' },
+  'outboundReceipts.customer': { vi: 'Khách hàng', en: 'Customer' },
+  'outboundReceipts.list': { vi: 'Danh sách phiếu xuất', en: 'Outbound Receipts List' },
+  'outboundReceipts.noReceipts': { vi: 'Chưa có phiếu xuất nào', en: 'No outbound receipts yet' },
+
+  // Additional Debt Summary
+  'debtSummary.topSupplierDebtors': { vi: 'Nhà cung cấp nợ nhiều nhất', en: 'Top Supplier Debtors' },
+  'debtSummary.topCustomerDebtors': { vi: 'Khách hàng nợ nhiều nhất', en: 'Top Customer Debtors' },
+  'debtSummary.noDebtors': { vi: 'Không có công nợ', en: 'No debtors' },
+  'debtSummary.total': { vi: 'Tổng', en: 'Total' },
+  'debtSummary.supplierList': { vi: 'Danh sách nhà cung cấp', en: 'Supplier List' },
+  'debtSummary.noSuppliers': { vi: 'Không có nhà cung cấp nào', en: 'No suppliers' },
+  'debtSummary.customerList': { vi: 'Danh sách khách hàng', en: 'Customer List' },
+  'debtSummary.noCustomers': { vi: 'Không có khách hàng nào', en: 'No customers' },
 
   } as const;
 
