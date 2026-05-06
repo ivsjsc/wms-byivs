@@ -56,7 +56,7 @@ async function requireOrgAdmin(orgId, uid) {
     }
 }
 export const createSubAccount = onCall({
-    cors: ['https://wms-byivs.web.app', 'http://localhost:3000', 'http://localhost:3001']
+    cors: true
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -139,7 +139,7 @@ export const createSubAccount = onCall({
     }
 });
 export const createUserProfile = onCall({
-    cors: ['https://wms-byivs.web.app', 'http://localhost:3000', 'http://localhost:3001']
+    cors: true
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
@@ -197,7 +197,7 @@ export const createUserProfile = onCall({
     }
 });
 export const issueSubAccountToken = onCall({
-    cors: ['https://wms-byivs.web.app', 'http://localhost:3000', 'http://localhost:3001']
+    cors: true
 }, async (request) => {
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
