@@ -68,7 +68,7 @@
   "inbound.addLine": "Add Line",
   "inbound.save": "Save Inbound",
   "outbound.title": "Create Outbound Receipt",
-  "outbound.pageTitle": "Outbound - Warehouse Management",
+  "outbound.pageTitle": "WMS by IVS - Warehouse Management System",
   "outbound.customer": "Customer",
   "outbound.warehouse": "Source Warehouse",
   "outbound.save": "Save Outbound",
