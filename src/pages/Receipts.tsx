@@ -143,24 +143,24 @@ export default function PhieuNhapXuat() {
 
   const cols: VTColumn<Transaction>[] = [
     {
-      key: 'type', header: 'Loại', width: 80,
+      key: 'type', header: t('receipts.type'), width: 80,
       render: (r) => (
         <span className={`tag inline-flex items-center gap-1 ${r.type === 'IN' ? 'tag-success' : 'tag-warning'}`}>
           {r.type === 'IN' ? <ArrowDownToLine className="h-3 w-3" /> : <ArrowUpFromLine className="h-3 w-3" />}
-          {r.type === 'IN' ? 'Nhập' : 'Xuất'}
+          {r.type === 'IN' ? t('receipts.inboundLabel') : t('receipts.outboundLabel')}
         </span>
       ),
     },
     {
-      key: 'id', header: 'Mã phiếu', width: 130,
+      key: 'id', header: t('receipts.code'), width: 130,
       render: (r) => <span className="mono text-xs">#{r.id.slice(-8).toUpperCase()}</span>,
     },
     {
-      key: 'date', header: 'Ngày', width: 150,
+      key: 'date', header: t('receipts.date'), width: 150,
       render: (r) => <span className="text-xs">{formatDateTimeVN(r.date)}</span>,
     },
     {
-      key: 'partner', header: 'NCC / Khách hàng',
+      key: 'partner', header: t('receipts.partner'),
       render: (r) => (
         <span className="truncate">
           {r.type === 'IN'
@@ -170,19 +170,19 @@ export default function PhieuNhapXuat() {
       ),
     },
     {
-      key: 'wh', header: 'Kho', width: 100,
+      key: 'wh', header: t('receipts.warehouse'), width: 100,
       render: (r) => <span className="mono text-xs">{r.warehouse ?? '—'}</span>,
     },
     {
-      key: 'items', header: 'SP', width: 60, align: 'right',
+      key: 'items', header: t('receipts.products'), width: 60, align: 'right',
       render: (r) => <span className="tabular text-xs">{formatNumberVN(r.items?.length ?? 0)}</span>,
     },
     {
-      key: 'total', header: 'Tổng tiền', width: 130, align: 'right',
+      key: 'total', header: t('receipts.total'), width: 130, align: 'right',
       render: (r) => <span className={`tabular text-xs font-medium ${r.type === 'IN' ? 'text-success' : 'text-warning'}`}>{formatVND(r.total ?? 0)}</span>,
     },
     {
-      key: 'reason', header: 'Lý do / HĐ', width: 140,
+      key: 'reason', header: t('receipts.reason'), width: 140,
       render: (r) => (
         <span className="text-xs text-muted-foreground truncate">
           {r.type === 'IN' ? (r.invoice ?? '—') : (r.reason ?? '—')}
@@ -190,11 +190,11 @@ export default function PhieuNhapXuat() {
       ),
     },
     {
-      key: 'staff', header: 'Người tạo', width: 120,
+      key: 'staff', header: t('receipts.createdBy'), width: 120,
       render: (r) => <span className="text-xs truncate">{r.createdByName ?? r.createdBy?.slice(0, 8) ?? '—'}</span>,
     },
     {
-      key: 'status', header: 'Trạng thái', width: 120,
+      key: 'status', header: t('receipts.status'), width: 120,
       render: (r) => {
         const s = r.status ?? 'PENDING';
         return <span className={`tag ${STATUS_TONE[s] ?? 'tag-muted'}`}>{STATUS_LABEL[s] ?? s}</span>;

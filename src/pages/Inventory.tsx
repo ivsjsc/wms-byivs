@@ -122,10 +122,10 @@ export default function TonKho() {
   });
 
   const cols: VTColumn<InventoryRow>[] = [
-    { key: 'sku', header: 'SKU', width: 130, render: (r) => <span className="mono">{r.sku}</span> },
-    { key: 'name', header: lang === 'vi' ? 'Tên hàng' : 'Product', render: (r) => <span className="truncate">{r.name ?? '—'}</span> },
-    { key: 'warehouse', header: lang === 'vi' ? 'Kho' : 'Warehouse', width: 100, render: (r) => r.warehouse ?? '—' },
-    { key: 'zone', header: lang === 'vi' ? 'Vị trí' : 'Bin', width: 90, render: (r) => <span className="mono">{r.zone ?? '—'}</span> },
+    { key: 'sku', header: t('inventory.sku'), width: 130, render: (r) => <span className="mono">{r.sku}</span> },
+    { key: 'name', header: t('inventory.name'), render: (r) => <span className="truncate">{r.name ?? '—'}</span> },
+    { key: 'warehouse', header: t('inventory.warehouse'), width: 100, render: (r) => r.warehouse ?? '—' },
+    { key: 'zone', header: t('inventory.location'), width: 90, render: (r) => <span className="mono">{r.zone ?? '—'}</span> },
     { key: 'lot', header: t('inventory.lot'), width: 100, render: (r) => <span className="mono">{r.lot ?? '—'}</span> },
     {
       key: 'expiry', header: t('inventory.expiry'), width: 130, render: (r) => {
@@ -141,10 +141,10 @@ export default function TonKho() {
         );
       },
     },
-    { key: 'qty', header: lang === 'vi' ? 'SL' : 'Qty', width: 80, align: 'right', render: (r) => <span className={`tabular font-medium ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
+    { key: 'qty', header: t('inventory.qty'), width: 80, align: 'right', render: (r) => <span className={`tabular font-medium ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
     {
       key: 'alert',
-      header: lang === 'vi' ? 'Cảnh báo' : 'Alert',
+      header: t('common.warning'),
       width: 140,
       render: (r) => {
         const minStock = productMap[r.sku]?.minStock ?? r.reorderPoint ?? 0;
