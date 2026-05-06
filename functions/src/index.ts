@@ -18,14 +18,14 @@ function assertString(value: unknown, field: string, max = 128): string {
   }
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > max || !/^[a-zA-Z0-9_.@-]+$/.test(trimmed)) {
-    throw new HttpsError('invalid-argument', `${field} không hợp lại.`);
+    throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
   }
   return trimmed;
 }
 
 function assertRole(value: unknown): Role {
   if (typeof value !== 'string' || !roles.includes(value as Role)) {
-    throw new HttpsError('invalid-argument', 'Vai trò không hợp lại.');
+    throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
   }
   return value as Role;
 }

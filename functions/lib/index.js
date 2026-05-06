@@ -14,13 +14,13 @@ function assertString(value, field, max = 128) {
     }
     const trimmed = value.trim();
     if (!trimmed || trimmed.length > max || !/^[a-zA-Z0-9_.@-]+$/.test(trimmed)) {
-        throw new HttpsError('invalid-argument', `${field} không hợp lại.`);
+        throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
     }
     return trimmed;
 }
 function assertRole(value) {
     if (typeof value !== 'string' || !roles.includes(value)) {
-        throw new HttpsError('invalid-argument', 'Vai trò không hợp lại.');
+        throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
     }
     return value;
 }

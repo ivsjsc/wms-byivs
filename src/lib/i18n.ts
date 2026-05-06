@@ -1116,6 +1116,22 @@ const dict = {
   'admin.fullNameRequired': { vi: 'Họ tên đầy đủ *', en: 'Full Name *' },
   'admin.usernameRequired': { vi: 'Username *', en: 'Username *' },
   'admin.passwordRequired': { vi: 'Mật khẩu *', en: 'Password *' },
+  'admin.usernameHint': {
+    vi: 'Chỉ chữ cái, số và dấu . _ @ - (3-32 ký tự, không khoảng trắng).',
+    en: 'Letters, digits and . _ @ - only (3-32 chars, no spaces).',
+  },
+  'admin.passwordHint': {
+    vi: 'Tối thiểu 8 ký tự.',
+    en: 'Minimum 8 characters.',
+  },
+  'admin.usernameInvalid': {
+    vi: 'Username chỉ chứa chữ cái, số và dấu . _ @ - (3-32 ký tự).',
+    en: 'Username must contain only letters, digits and . _ @ - (3-32 chars).',
+  },
+  'admin.passwordTooShort': {
+    vi: 'Mật khẩu phải có 8-128 ký tự.',
+    en: 'Password must be 8-128 characters.',
+  },
   'admin.roleRequired': { vi: 'Vai trò *', en: 'Role *' },
   'admin.role.warehouse': { vi: 'Thủ kho', en: 'Warehouse Keeper' },
   'admin.department': { vi: 'Phòng ban', en: 'Department' },
