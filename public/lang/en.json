@@ -809,5 +809,22 @@
   "admin.userDeleteFailed": "Failed to delete user",
   "admin.statusUpdateFailed": "Failed to update status",
   "admin.confirmDeleteUser": "Are you sure you want to delete user \"%s\"?",
-  "admin.deactivationReason": "Deactivated by request"
+  "admin.deactivationReason": "Deactivated by request",
+  "admin.createUserTitle": "Create New User",
+  "admin.fullNameRequired": "Full Name *",
+  "admin.usernameRequired": "Username *",
+  "admin.passwordRequired": "Password *",
+  "admin.roleRequired": "Role *",
+  "admin.department": "Department",
+  "admin.position": "Position",
+  "admin.phoneNumber": "Phone Number",
+  "admin.cancel": "Cancel",
+  "admin.createUserButton": "Create User",
+  "admin.creating": "Creating...",
+  "admin.role.warehouse": "Warehouse Keeper",
+  "admin.role.accountant": "Warehouse Accountant",
+  "admin.role.sales": "Sales Staff",
+  "admin.role.customer3pl": "3PL Customer",
+  "admin.role.admin": "Administrator",
+  "admin.role.owner": "Owner"
 }

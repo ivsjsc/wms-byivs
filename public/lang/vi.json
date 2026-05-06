@@ -816,5 +816,22 @@
   "admin.userDeleteFailed": "Xóa người dùng thất bại",
   "admin.statusUpdateFailed": "Cập nhật trạng thái thất bại",
   "admin.confirmDeleteUser": "Bạn có chắc muốn xóa người dùng \"%s\"?",
-  "admin.deactivationReason": "Vô hiệu hóa theo yêu cầu"
+  "admin.deactivationReason": "Vô hiệu hóa theo yêu cầu",
+  "admin.createUserTitle": "Tạo người dùng mới",
+  "admin.fullNameRequired": "Họ tên đầy đủ *",
+  "admin.usernameRequired": "Username *",
+  "admin.passwordRequired": "Mật khẩu *",
+  "admin.roleRequired": "Vai trò *",
+  "admin.department": "Phòng ban",
+  "admin.position": "Chức vụ",
+  "admin.phoneNumber": "Số điện thoại",
+  "admin.cancel": "Hủy",
+  "admin.createUserButton": "Tạo người dùng",
+  "admin.creating": "Đang tạo...",
+  "admin.role.warehouse": "Thủ kho",
+  "admin.role.accountant": "Kế toán kho",
+  "admin.role.sales": "Nhân viên Sale",
+  "admin.role.customer3pl": "Khách 3PL",
+  "admin.role.admin": "Quản trị viên",
+  "admin.role.owner": "Chủ sở hữu"
 }
