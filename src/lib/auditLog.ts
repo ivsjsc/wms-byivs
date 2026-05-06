@@ -78,11 +78,19 @@ export function writeAuditLog(
   userId: string,
   entry: AuditEntry,
 ): void {
+  // Firestore rule requires:
+  //   - userId == uid()
+  //   - immutable == true (security marker)
+  //   - orgId == orgId (path match)
+  // We send both `timestamp` and `createdAt` for compatibility.
+  const ts = serverTimestamp();
   addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
     ...entry,
     orgId,
     userId,
-    createdAt: serverTimestamp(),
+    immutable: true,
+    timestamp: ts,
+    createdAt: ts,
   }).catch((err) => {
     console.warn('[audit] write failed:', err);
   });

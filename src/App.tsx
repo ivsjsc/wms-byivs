@@ -17,6 +17,7 @@ const Products = lazy(() => import('./pages/Products'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const Inbound = lazy(() => import('./pages/Inbound'));
 const Outbound = lazy(() => import('./pages/Outbound'));
+const Receipts = lazy(() => import('./pages/Receipts'));
 const Stocktake = lazy(() => import('./pages/Stocktake'));
 const Orders = lazy(() => import('./pages/Orders'));
 const Logistic = lazy(() => import('./pages/Logistic'));
@@ -109,6 +110,7 @@ export default function App() {
               <Route path="ton-kho" element={<Inventory />} />
               <Route path="nhap-kho" element={<Inbound />} />
               <Route path="xuat-kho" element={<Outbound />} />
+              <Route path="phieu-nhap-xuat" element={<Receipts />} />
               <Route path="kiem-ke" element={<Stocktake />} />
               <Route path="don-hang" element={<Orders />} />
               <Route path="logistic" element={<Logistic />} />
