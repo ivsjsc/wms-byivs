@@ -63,11 +63,10 @@ interface Item {
   category?: string; 
 }
 
-const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
-
 export default function NhapKho() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
+  const steps = [t('inbound.info'), t('inbound.addProduct'), t('common.confirm')] as const;
   const navigate = useNavigate();
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
@@ -98,7 +97,7 @@ export default function NhapKho() {
       }).filter((it) => it.sku);
       setItems((prev) => [...prev, ...imported]);
     } catch { 
-      alert('Không đọc được file CSV.'); 
+      alert(t('common.importError')); 
     }
     e.target.value = '';
   };
@@ -126,15 +125,15 @@ export default function NhapKho() {
   const submit = async () => {
     if (!currentOrgId) return;
     if (!info.warehouse) {
-      alert('⚠ Vui lòng chọn kho nhận.');
+      alert(`⚠ ${t('inbound.warehouseRequired')}`);
       return;
     }
     if (!info.supplier) {
-      alert('⚠ Vui lòng chọn nhà cung cấp.');
+      alert(`⚠ ${t('inbound.supplierRequired')}`);
       return;
     }
     if (items.length === 0) {
-      alert('⚠ Vui lòng thêm ít nhất 1 dòng hàng.');
+      alert(`⚠ ${t('inbound.itemsRequired')}`);
       return;
     }
     setBusy(true);
@@ -221,7 +220,7 @@ export default function NhapKho() {
       }
     } catch (e) {
       console.error(e);
-      alert('Lưu phiếu nhập thất bại. Kiểm tra mạng / quyền Firestore.');
+      alert(t('inbound.saveError'));
     } finally {
       setBusy(false);
     }
@@ -231,11 +230,11 @@ export default function NhapKho() {
     return (
       <div className="page-container max-w-3xl mx-auto space-y-4">
         <div className="bg-success/10 border border-success/30 text-success rounded-lg p-4 flex items-center gap-3 no-print">
-          <Check className="h-5 w-5" /> Đã lưu phiếu nhập #{savedId.slice(-8).toUpperCase()}
+          <Check className="h-5 w-5" /> {t('inbound.saved')} #{savedId.slice(-8).toUpperCase()}
         </div>
         <div className="flex gap-2 no-print">
           <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-            <Printer className="h-4 w-4" /> In phiếu A5
+            <Printer className="h-4 w-4" /> {t('inbound.print')} A5
           </button>
           <button 
             onClick={() => { 
@@ -283,7 +282,7 @@ export default function NhapKho() {
             <PartnerAutocomplete
               value={info.supplier}
               onChange={(v) => setInfo({ ...info, supplier: v || '' })}
-              placeholder="Chọn Nhà cung cấp"
+              placeholder={t('inbound.selectSupplierPlaceholder')}
               filterType="supplier"
               required
             />
@@ -293,7 +292,7 @@ export default function NhapKho() {
               </span>
             )}
             {!info.supplier && (
-              <span className="text-[10px] text-muted-foreground mt-0.5 block">Bắt buộc chọn NCC từ danh sách.</span>
+              <span className="text-[10px] text-muted-foreground mt-0.5 block">{t('inbound.supplierRequiredList')}</span>
             )}
           </label>
           <label className="block">
@@ -306,7 +305,7 @@ export default function NhapKho() {
                 onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} 
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
               >
-                <option value="">— Chọn kho —</option>
+                <option value="">{t('inbound.selectWarehousePlaceholder')}</option>
                 {warehouses.filter((w) => w.active).map((w) => (
                   <option key={w.id} value={w.code}>{w.name} ({w.code})</option>
                 ))}
@@ -322,21 +321,21 @@ export default function NhapKho() {
           </label>
           
           {/* Fixed: Use Field with children containing input */}
-          <Field label="Số hoá đơn">
+          <Field label={t('inbound.invoiceNumber')}>
             <input 
               value={info.invoice} 
               onChange={(e) => setInfo({ ...info, invoice: e.target.value })} 
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
-              placeholder="Nhập số hoá đơn"
+              placeholder={t('inbound.invoicePlaceholder')}
             />
           </Field>
           
-          <Field label="Ghi chú">
+          <Field label={t('inbound.notes')}>
             <input 
               value={info.note} 
               onChange={(e) => setInfo({ ...info, note: e.target.value })} 
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
-              placeholder="Ghi chú thêm..."
+              placeholder={t('inbound.notesPlaceholder')}
             />
           </Field>
           
@@ -360,7 +359,7 @@ export default function NhapKho() {
               }} 
               className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
             >
-              Tiếp tục
+              {t('inbound.continue')}
             </button>
           </div>
         </div>
@@ -394,14 +393,14 @@ export default function NhapKho() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
-                  <th className="py-2 pr-2">SKU</th>
-                  <th className="py-2 pr-2">Tên hàng</th>
-                  <th className="py-2 pr-2 w-20 text-right">SL</th>
-                  <th className="py-2 pr-2 w-28 text-right">Giá vốn</th>
-                  <th className="py-2 pr-2 w-16">ĐVT</th>
-                  <th className="py-2 pr-2 w-24">Lot</th>
-                  <th className="py-2 pr-2 w-32">Hạn SD</th>
-                  <th className="py-2 pr-2 w-28 text-right">Thành tiền</th>
+                  <th className="py-2 pr-2">{t('inbound.tableSku')}</th>
+                  <th className="py-2 pr-2">{t('inbound.tableName')}</th>
+                  <th className="py-2 pr-2 w-20 text-right">{t('inbound.tableQty')}</th>
+                  <th className="py-2 pr-2 w-28 text-right">{t('inbound.tableCost')}</th>
+                  <th className="py-2 pr-2 w-16">{t('inbound.tableUnit')}</th>
+                  <th className="py-2 pr-2 w-24">{t('inbound.tableLot')}</th>
+                  <th className="py-2 pr-2 w-32">{t('inbound.tableExpiry')}</th>
+                  <th className="py-2 pr-2 w-28 text-right">{t('inbound.tableTotal')}</th>
                   <th className="py-2 w-10" />
                 </tr>
               </thead>
@@ -531,7 +530,7 @@ export default function NhapKho() {
                 onClick={() => setStep(2)} 
                 className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
               >
-                Tiếp tục
+                {t('inbound.continue')}
               </button>
             </div>
           </div>

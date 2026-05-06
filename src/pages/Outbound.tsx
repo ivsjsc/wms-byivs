@@ -33,11 +33,10 @@ function getReasonRules(reason: string) {
 
 interface Item { sku: string; name: string; qty: number; price: number; unit?: string; note?: string; }
 
-const steps = ['Thông tin', 'Thêm hàng', 'Xác nhận'] as const;
-
 export default function XuatKho() {
   const { currentOrgId, user } = useAuth();
   const { t } = useLang();
+  const steps = [t('outbound.info'), t('outbound.addProduct'), t('common.confirm')] as const;
   const warehouses = useWarehouses(currentOrgId);
   const { lookup, search } = useProducts(currentOrgId);
   const { customers } = useCustomers(currentOrgId);
@@ -383,14 +382,14 @@ export default function XuatKho() {
     return (
       <div className="page-container max-w-3xl mx-auto space-y-4">
         <div className="bg-success/10 border border-success/30 text-success rounded-lg p-4 flex items-center gap-3 no-print">
-          <Check className="h-5 w-5" /> Đã lưu phiếu xuất #{savedId.slice(-8).toUpperCase()}
+          <Check className="h-5 w-5" /> {t('outbound.saved')} #{savedId.slice(-8).toUpperCase()}
         </div>
         <div className="flex gap-2 no-print">
           <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-            <Printer className="h-4 w-4" /> In phiếu A5
+            <Printer className="h-4 w-4" /> {t('outbound.print')} A5
           </button>
           <button onClick={() => { setSavedId(null); setItems([]); setInfo({ customer: '', carrier: '', warehouse: '', receivingWarehouse: '', reason: 'bán hàng', strategy: 'FEFO', note: '' }); setStep(0); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-input bg-card text-sm">
-            Tạo phiếu mới
+            {t('outbound.new')}
           </button>
         </div>
         <ReceiptA5
@@ -425,7 +424,7 @@ export default function XuatKho() {
         <div className="bg-card border border-border rounded-lg p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Reason — drives validation */}
           <label className="block md:col-span-2">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Lý do xuất <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('outbound.reasonLabel')} <span className="text-danger">*</span></span>
             <select
               value={info.reason}
               onChange={(e) => setInfo({ ...info, reason: e.target.value })}
@@ -436,11 +435,11 @@ export default function XuatKho() {
               ))}
             </select>
             <span className="text-[10px] text-muted-foreground mt-0.5 block">
-              {reasonRules.requiresCustomer ? '✓ Cần KH' : '— KH không bắt buộc'}
+              {reasonRules.requiresCustomer ? t('outbound.customerRequired') : t('outbound.customerOptional')}
               {' · '}
-              {reasonRules.requiresCarrier ? '✓ Cần Carrier' : '— Carrier không bắt buộc'}
+              {reasonRules.requiresCarrier ? t('outbound.carrierRequired') : t('outbound.carrierOptional')}
               {' · '}
-              {reasonRules.requiresReceivingWarehouse ? '✓ Cần Kho nhận' : '— Kho nhận không bắt buộc'}
+              {reasonRules.requiresReceivingWarehouse ? t('outbound.receivingWarehouseRequired') : t('outbound.receivingWarehouseOptional')}
             </span>
           </label>
 
@@ -448,12 +447,12 @@ export default function XuatKho() {
           {reasonRules.requiresCustomer && (
             <label className="block">
               <span className="text-xs font-medium text-foreground/80 mb-1 block">
-                Khách hàng <span className="text-danger">*</span>
+                {t('outbound.customer')} <span className="text-danger">*</span>
               </span>
               <PartnerAutocomplete
                 value={info.customer}
                 onChange={(v) => setInfo({ ...info, customer: v || '' })}
-                placeholder="Chọn Khách hàng"
+                placeholder={t('outbound.selectCustomerPlaceholder')}
                 filterType="customer"
                 required={reasonRules.requiresCustomer}
               />
@@ -462,14 +461,14 @@ export default function XuatKho() {
 
           {/* Warehouse */}
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho xuất <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('outbound.outboundWarehouse')} <span className="text-danger">*</span></span>
             {warehouses.length > 0 ? (
               <select value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                <option value="">— Chọn kho —</option>
+                <option value="">{t('outbound.selectWarehousePlaceholder')}</option>
                 {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
               </select>
             ) : (
-              <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder="Nhập tên kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+              <input value={info.warehouse} onChange={(e) => setInfo({ ...info, warehouse: e.target.value })} placeholder={t('outbound.enterWarehouseName')} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
             )}
           </label>
 

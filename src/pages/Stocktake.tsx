@@ -157,7 +157,7 @@ export default function KiemKe() {
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="border-2 border-white/80 rounded-2xl w-64 h-40 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
             <div className="absolute -top-6 left-0 right-0 text-center text-xs text-white/80 flex items-center justify-center gap-1">
-              <ScanLine className="h-3.5 w-3.5" /> Đưa mã QR/Barcode vào khung
+              <ScanLine className="h-3.5 w-3.5" /> {t('stocktake.qrPrompt')}
             </div>
           </div>
         </div>
@@ -169,7 +169,7 @@ export default function KiemKe() {
         )}
         {!cameraReady && !permError && (
           <div className="absolute inset-x-4 top-20 bg-black/70 text-white rounded-md px-3 py-2 text-sm flex items-center gap-2">
-            <Camera className="h-4 w-4" /> Đang khởi tạo camera…
+            <Camera className="h-4 w-4" /> {t('stocktake.cameraInit')}
           </div>
         )}
 
@@ -205,7 +205,7 @@ export default function KiemKe() {
             <Check className="h-4 w-4" /> {t('stocktake.finish')}
           </button>
         </div>
-        <div className="text-[11px] text-muted-foreground text-center">Mục tiêu: <input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="w-16 mx-1 h-7 px-1 rounded border border-input bg-background tabular text-center" /> phiếu</div>
+        <div className="text-[11px] text-muted-foreground text-center">{t('stocktake.target')} <input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="w-16 mx-1 h-7 px-1 rounded border border-input bg-background tabular text-center" /> {t('stocktake.receipts')}</div>
       </div>
     </div>
   );

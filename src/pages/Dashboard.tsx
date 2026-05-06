@@ -287,27 +287,27 @@ export default function Dashboard() {
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b border-border">
                 <tr>
-                  <th className="text-left py-2 pr-3">Mã</th>
-                  <th className="text-left py-2 pr-3">Loại</th>
-                  <th className="text-left py-2 pr-3">Kho</th>
-                  <th className="text-right py-2 pr-3">Số dòng</th>
-                  <th className="text-right py-2 pr-3">Tổng tiền</th>
-                  <th className="text-left py-2">Ngày</th>
+                  <th className="text-left py-2 pr-3">{t('dashboard.code')}</th>
+                  <th className="text-left py-2 pr-3">{t('dashboard.type')}</th>
+                  <th className="text-left py-2 pr-3">{t('dashboard.warehouse')}</th>
+                  <th className="text-right py-2 pr-3">{t('dashboard.lines')}</th>
+                  <th className="text-right py-2 pr-3">{t('dashboard.total')}</th>
+                  <th className="text-left py-2">{t('dashboard.date')}</th>
                 </tr>
               </thead>
               <tbody>
-                {txns.slice(0, 10).map((t) => (
-                  <tr key={t.id} className="border-b border-border hover:bg-muted/30">
-                    <td className="py-2 pr-3 mono text-xs">#{t.id.slice(-8).toUpperCase()}</td>
+                {txns.slice(0, 10).map((txn) => (
+                  <tr key={txn.id} className="border-b border-border hover:bg-muted/30">
+                    <td className="py-2 pr-3 mono text-xs">#{txn.id.slice(-8).toUpperCase()}</td>
                     <td className="py-2 pr-3">
-                      <span className={`tag ${t.type === 'IN' ? 'tag-success' : 'tag-warning'}`}>
-                        {t.type === 'IN' ? 'Nhập' : 'Xuất'}
+                      <span className={`tag ${txn.type === 'IN' ? 'tag-success' : 'tag-warning'}`}>
+                        {txn.type === 'IN' ? t('common.inbound') : t('common.outbound')}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-xs">{(t as any).warehouse ?? '—'}</td>
-                    <td className="py-2 pr-3 text-right tabular">{Array.isArray(t.items) ? t.items.length : '—'}</td>
-                    <td className="py-2 pr-3 text-right tabular font-medium">{formatVND(t.total ?? 0)}</td>
-                    <td className="py-2 text-xs">{formatDateVN(t.date)}</td>
+                    <td className="py-2 pr-3 text-xs">{(txn as any).warehouse ?? '—'}</td>
+                    <td className="py-2 pr-3 text-right tabular">{Array.isArray(txn.items) ? txn.items.length : '—'}</td>
+                    <td className="py-2 pr-3 text-right tabular font-medium">{formatVND(txn.total ?? 0)}</td>
+                    <td className="py-2 text-xs">{formatDateVN(txn.date)}</td>
                   </tr>
                 ))}
               </tbody>
