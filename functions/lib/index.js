@@ -213,6 +213,14 @@ export const issueSubAccountToken = onCall({
     const password = assertString(request.data?.password, 'password', 128);
     // Log deployment version for debugging
     console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
+    // Distinguish "no such organization" from "wrong credentials" so the client
+    // can render the correct user-facing message ("Mã tổ chức không hợp lệ" vs
+    // "Tên đăng nhập hoặc mật khẩu không đúng"). This prevents users from
+    // wasting time retyping passwords when the actual problem is a typo'd orgId.
+    const orgSnap = await db.doc(`organizations/${orgId}`).get();
+    if (!orgSnap.exists) {
+        throw new HttpsError('not-found', 'Mã tổ chức không hợp lệ.');
+    }
     const snap = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
     const secret = await db.doc(`subAccountSecrets/${orgId}_${username}`).get();
     const passwordHash = secret.get('passwordHash') || snap.get('passwordHash');

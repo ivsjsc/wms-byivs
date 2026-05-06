@@ -15,6 +15,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { stripUndefined } from '../lib/firestoreSafe';
 import { createSubAccount, updateSubAccountUsername } from '../lib/auth';
 import {
   EnhancedUser,
@@ -67,23 +68,29 @@ export class EnhancedUserService {
         position: request.position,
       };
 
-      const userRef = await addDoc(collection(db, 'organizations', orgId, 'userProfiles'), {
-        ...userProfile,
-        createdAt: serverTimestamp(),
-      });
+      // Strip undefined optional fields (phone/department/position) — Firestore
+      // rejects writes containing undefined values, which previously masked the
+      // create with an opaque "saveFailed" alert.
+      const userRef = await addDoc(
+        collection(db, 'organizations', orgId, 'userProfiles'),
+        stripUndefined({
+          ...userProfile,
+          createdAt: serverTimestamp(),
+        })
+      );
 
       // Mirror displayName/department/position into the subAccount doc the function created
       // so any list keyed by username (e.g. login picker) carries the same friendly name.
       try {
         await setDoc(
           doc(db, 'organizations', orgId, 'subAccounts', request.username.toLowerCase()),
-          {
+          stripUndefined({
             displayName: request.displayName,
             department: request.department ?? null,
             position: request.position ?? null,
             phone: request.phone ?? null,
             updatedAt: serverTimestamp(),
-          },
+          }),
           { merge: true }
         );
       } catch (e) {
@@ -255,8 +262,10 @@ export class EnhancedUserService {
         }
       }
 
-      // Use setDoc with merge to handle case where doc was just created or has incomplete data
-      await setDoc(userRef, updateData, { merge: true });
+      // Use setDoc with merge to handle case where doc was just created or has incomplete data.
+      // stripUndefined guards against partial-update payloads that include keys with undefined
+      // values (e.g. status without deactivationReason) — Firestore rejects those at write time.
+      await setDoc(userRef, stripUndefined(updateData), { merge: true });
 
       // Propagate displayName/role changes to the subAccounts collection so the username
       // dropdown, list-by-username queries and audit-log fallbacks see the same value.
