@@ -591,33 +591,33 @@ export default function XuatKho() {
         <div className="bg-card border border-border rounded-lg p-5 space-y-4">
           <div className="flex items-center gap-2 text-warning">
             <AlertTriangle className="h-4 w-4" />
-            <span className="text-sm">Hệ thống sẽ kiểm tra tồn theo {info.strategy} và từ chối xuất nếu thiếu.</span>
+            <span className="text-sm">{t('outbound.stockCheckWarning', { strategy: info.strategy })}</span>
           </div>
-          <h2 className="font-semibold">Xác nhận</h2>
+          <h2 className="font-semibold">{t('outbound.confirm')}</h2>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             {reasonRules.requiresReceivingWarehouse ? (
               <>
-                <Info label="Kho xuất" value={info.warehouse} />
-                <Info label="Kho nhận" value={receivingWarehouseObj ? `${receivingWarehouseObj.name} (${receivingWarehouseObj.code})` : info.receivingWarehouse || '—'} />
+                <Info label={t('outbound.sourceWarehouse')} value={info.warehouse} />
+                <Info label={t('outbound.receivingWarehouse')} value={receivingWarehouseObj ? `${receivingWarehouseObj.name} (${receivingWarehouseObj.code})` : info.receivingWarehouse || '—'} />
               </>
             ) : (
               <>
-                <Info label="Khách hàng" value={customerObj ? `${customerObj.name} (${customerObj.code})` : (reasonRules.requiresCustomer ? info.customer || '—' : '— (xuất nội bộ)')} />
-                <Info label="Kho xuất" value={info.warehouse} />
+                <Info label={t('outbound.customer')} value={customerObj ? `${customerObj.name} (${customerObj.code})` : (reasonRules.requiresCustomer ? info.customer || '—' : t('outbound.internalTransfer'))} />
+                <Info label={t('outbound.sourceWarehouse')} value={info.warehouse} />
               </>
             )}
-            <Info label="Đơn vị vận chuyển" value={carrierObj ? `${carrierObj.name} (${carrierObj.code})` : '—'} />
-            <Info label="Lý do" value={info.reason} />
-            <Info label="Chiến lược" value={info.strategy} />
-            <Info label="Ghi chú" value={info.note || '—'} />
+            <Info label={t('outbound.carrier')} value={carrierObj ? `${carrierObj.name} (${carrierObj.code})` : '—'} />
+            <Info label={t('outbound.reason')} value={info.reason} />
+            <Info label={t('outbound.strategy')} value={info.strategy} />
+            <Info label={t('outbound.notes')} value={info.note || '—'} />
           </dl>
           <div className="bg-muted/30 rounded-md p-3 text-sm">
-            <b>{items.length}</b> dòng — Tổng <b className="text-primary tabular">{formatVND(total)}</b>
+            {t('outbound.linesTotal', { lines: items.length, amount: formatVND(total) })}
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">Quay lại</button>
+            <button onClick={() => setStep(1)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">{t('outbound.back')}</button>
             <button onClick={submit} disabled={busy || !canSubmit()} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-              {busy ? 'Đang lưu…' : 'Lưu phiếu xuất'}
+              {busy ? t('outbound.saving') : t('outbound.saveReceipt')}
             </button>
           </div>
         </div>
