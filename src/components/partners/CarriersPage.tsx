@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Truck, Plus, Search, Filter, Download, TrendingUp, Package, Clock, CheckCircle, AlertCircle } from 'lucide-react';
 import { useCarriers, type Carrier } from '../../lib/useCarriers';
 import VirtualTable from '../common/VirtualTable';
@@ -9,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function CarriersPage() {
   const { t } = useLang();
+  const navigate = useNavigate();
   const { currentOrgId, user } = useAuth();
   const { carriers, createCarrier, updateCarrier } = useCarriers(currentOrgId);
   const loading = false;
@@ -162,9 +164,9 @@ export default function CarriersPage() {
       render: (carrier: Carrier) => (
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => {
-              setSelectedCarrier(carrier);
-              setDrawerOpen(true);
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/admin/carriers/${encodeURIComponent(carrier.code)}`);
             }}
             className="p-1 text-gray-400 hover:text-blue-600"
             title={t('carriers.viewDetails')}
@@ -175,7 +177,8 @@ export default function CarriersPage() {
             </svg>
           </button>
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setSelectedCarrier(carrier);
               setDrawerOpen(true);
             }}
@@ -187,6 +190,7 @@ export default function CarriersPage() {
             </svg>
           </button>
           <button
+            onClick={(e) => e.stopPropagation()}
             className="p-1 text-muted-foreground hover:text-red-600"
             title={t('carriers.delete')}
           >
@@ -312,6 +316,7 @@ export default function CarriersPage() {
           loading={loading}
           searchable={false}
           filterable={false}
+          onRowClick={(c: Carrier) => navigate(`/admin/carriers/${encodeURIComponent(c.code)}`)}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Building, Plus, Search, Filter, Download, TrendingUp, Users, Package, AlertCircle } from 'lucide-react';
 import { useSuppliers, type Supplier } from '../../lib/useSuppliers';
 import VirtualTable from '../common/VirtualTable';
@@ -9,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function SuppliersPage() {
   const { t } = useLang();
+  const navigate = useNavigate();
   const { currentOrgId, user } = useAuth();
   const { suppliers, createSupplier, updateSupplier } = useSuppliers(currentOrgId);
   const loading = false;
@@ -164,9 +166,9 @@ export default function SuppliersPage() {
       render: (supplier: Supplier) => (
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => {
-              setSelectedSupplier(supplier);
-              setDrawerOpen(true);
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/admin/suppliers/${encodeURIComponent(supplier.code)}`);
             }}
             className="p-1 text-gray-400 hover:text-blue-600"
             title="Xem chi tiết"
@@ -177,7 +179,8 @@ export default function SuppliersPage() {
             </svg>
           </button>
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setSelectedSupplier(supplier);
               setDrawerOpen(true);
             }}
@@ -189,6 +192,7 @@ export default function SuppliersPage() {
             </svg>
           </button>
           <button
+            onClick={(e) => e.stopPropagation()}
             className="p-1 text-muted-foreground hover:text-red-600"
             title="Xóa"
           >
@@ -313,6 +317,7 @@ export default function SuppliersPage() {
           loading={loading}
           searchable={false}
           filterable={false}
+          onRowClick={(s: Supplier) => navigate(`/admin/suppliers/${encodeURIComponent(s.code)}`)}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,
