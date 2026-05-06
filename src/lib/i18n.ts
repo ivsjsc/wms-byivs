@@ -109,6 +109,18 @@ const dict = {
   'product.search': { vi: 'Tìm SKU, tên, barcode…', en: 'Search SKU, name, barcode…' },
   'product.allGroups': { vi: 'Tất cả nhóm', en: 'All groups' },
   'product.empty': { vi: 'Chưa có hàng hoá. Nhấn "Thêm SKU" để bắt đầu.', en: 'No products yet. Click "Add SKU" to start.' },
+  'product.sku': { vi: 'Mã SKU', en: 'SKU Code' },
+  'product.name': { vi: 'Tên hàng', en: 'Product Name' },
+  'product.barcode': { vi: 'Barcode', en: 'Barcode' },
+  'product.unit': { vi: 'Đơn vị tính', en: 'Unit' },
+  'product.category': { vi: 'Nhóm hàng', en: 'Category' },
+  'product.cost': { vi: 'Giá vốn', en: 'Cost Price' },
+  'product.price': { vi: 'Giá bán', en: 'Selling Price' },
+  'product.minStock': { vi: 'Tồn tối thiểu', en: 'Min Stock' },
+  'product.status': { vi: 'Trạng thái', en: 'Status' },
+  'product.notes': { vi: 'Ghi chú', en: 'Notes' },
+  'product.alreadyExists': { vi: '✓ Đã có', en: '✓ Already exists' },
+  'product.isNew': { vi: '✨ Mới', en: '✨ New' },
 
   // Inbound (NhapKho)
   'inbound.title': { vi: 'Tạo phiếu nhập', en: 'Create Inbound Receipt' },
@@ -915,14 +927,11 @@ const dict = {
   'status.nearExpiry': { vi: 'Cận hạn', en: 'Near expiry' },
 
   // Product extra
-  'product.minStock': { vi: 'Tồn tối thiểu', en: 'Min Stock' },
   'product.minStockHelp': { vi: 'Cảnh báo khi tồn ≤ ngưỡng này', en: 'Alert when stock ≤ this threshold' },
   'product.requireExpiry': { vi: 'Bắt buộc nhập HSD', en: 'Require Expiry Date' },
   'product.requireExpiryHelp': { vi: 'Bật cho thực phẩm, dược phẩm, hóa chất', en: 'Enable for food, pharma, chemicals' },
   'product.totalIn': { vi: 'Tổng nhập', en: 'Total In' },
   'product.totalOut': { vi: 'Tổng xuất', en: 'Total Out' },
-  'product.unit': { vi: 'Đơn vị', en: 'Unit' },
-  'product.category': { vi: 'Nhóm', en: 'Category' },
   'product.qty': { vi: 'Tồn', en: 'Stock' },
 
   // Inventory extra
