@@ -263,19 +263,57 @@ export async function loginWithEmail(
 }
 
 // --------------- Sub-account login (via Firebase Function) ---------------
+
+/** Probe `organizations/{orgId}` to give a fast, friendly "Mã tổ chức không hợp lệ" error
+ *  before sending credentials to the callable. Reads only — no mutation. */
+export async function organizationExists(orgId: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'organizations', orgId));
+    return snap.exists();
+  } catch (e: any) {
+    // Some rule sets disallow unauthenticated reads of organization metadata.
+    // In that case we can't verify locally; let the callable be the authority.
+    console.warn('organizationExists probe failed (will rely on callable):', e?.code ?? e);
+    return true;
+  }
+}
+
 export async function loginWithUsername(
   orgId: string,
   username: string,
   password: string
 ): Promise<void> {
+  const trimmedOrgId = orgId.trim();
+  const trimmedUsername = username.trim().toLowerCase();
+
+  if (!trimmedOrgId) {
+    throw new Error('Vui lòng nhập Mã tổ chức.');
+  }
+  if (!/^[a-zA-Z0-9_.@-]+$/.test(trimmedOrgId)) {
+    throw new Error('Mã tổ chức không hợp lệ. Chỉ chứa chữ, số, dấu . _ @ -');
+  }
+  if (!trimmedUsername || !/^[a-zA-Z0-9_.@-]+$/.test(trimmedUsername)) {
+    throw new Error('Tên đăng nhập không hợp lệ.');
+  }
+  if (!password) {
+    throw new Error('Vui lòng nhập mật khẩu.');
+  }
+
+  // Fast-path validation against the org doc. This gives a clean message instead
+  // of the function returning generic "unauthenticated" for a typo'd orgId.
+  const orgOk = await organizationExists(trimmedOrgId);
+  if (!orgOk) {
+    throw new Error('Mã tổ chức không hợp lệ.');
+  }
+
   try {
     // Call Firebase Function to get custom token with claims
     const { httpsCallable } = await import('./firebase');
     const issueTokenFn = httpsCallable(functions, 'issueSubAccountToken');
-    
+
     const result = await issueTokenFn({
-      orgId,
-      username,
+      orgId: trimmedOrgId,
+      username: trimmedUsername,
       password,
     });
 
@@ -284,16 +322,31 @@ export async function loginWithUsername(
     // Sign in with custom token (includes orgId, role, warehouseAccess claims)
     await signInWithCustomToken(auth, token);
   } catch (e: any) {
+    console.error('loginWithUsername failed:', { code: e?.code, message: e?.message });
+
+    // Function explicitly told us the org doesn't exist.
+    if (e?.code === 'functions/not-found' || e?.code === 'not-found') {
+      throw new Error('Mã tổ chức không hợp lệ.');
+    }
     // Translate Firebase error codes to Vietnamese
-    if (e?.code === 'auth/user-not-found' || e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential') {
+    if (
+      e?.code === 'auth/user-not-found' ||
+      e?.code === 'auth/wrong-password' ||
+      e?.code === 'auth/invalid-credential' ||
+      e?.code === 'functions/unauthenticated' ||
+      e?.code === 'unauthenticated'
+    ) {
       throw new Error('Tên đăng nhập hoặc mật khẩu không đúng.');
     }
-    if (e?.code === 'permission-denied') {
+    if (e?.code === 'functions/permission-denied' || e?.code === 'permission-denied') {
       throw new Error('Bạn không có quyền đăng nhập vào tổ chức này.');
+    }
+    if (e?.code === 'functions/internal' || e?.code === 'internal' || e?.name === 'TypeError') {
+      throw new Error('Không kết nối được đến máy chủ. Vui lòng thử lại sau.');
     }
     throw e;
   }
-  setLastOrgId(orgId);
+  setLastOrgId(trimmedOrgId);
 }
 
 // --------------- Sub-account creation (via Firebase Function) ---------------

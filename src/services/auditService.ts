@@ -12,6 +12,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { stripUndefined } from '../lib/firestoreSafe';
 import {
   AuditLog,
   AuditAction,
@@ -49,7 +50,9 @@ export class AuditService {
     }
   ): Promise<void> {
     try {
-      const logEntry: Omit<AuditLog, 'id' | 'timestamp' | 'orgId'> = {
+      // Build the entry then strip undefined fields — Firestore rejects undefined,
+      // and many of these option fields are legitimately optional.
+      const rawEntry = {
         action,
         targetType,
         targetId,
@@ -72,11 +75,21 @@ export class AuditService {
         errorCode: options?.errorCode,
       };
 
-      await addDoc(collection(db, 'organizations', orgId, 'auditLogs'), {
-        ...logEntry,
+      // If a required field came in undefined we still record an entry, but mark
+      // it incomplete so the debug log surfaces what was missing.
+      const required = ['action', 'targetType', 'targetId', 'userId', 'userName', 'userRole', 'description'] as const;
+      const missing = required.filter((k) => (rawEntry as any)[k] === undefined || (rawEntry as any)[k] === '');
+      if (missing.length > 0) {
+        console.warn('[audit] writing incomplete log; missing fields:', missing);
+        (rawEntry as any).status = 'incomplete';
+        (rawEntry as any).missingFields = missing;
+      }
+
+      await addDoc(collection(db, 'organizations', orgId, 'auditLogs'), stripUndefined({
+        ...rawEntry,
         timestamp: serverTimestamp(),
         orgId,
-      });
+      }));
     } catch (error) {
       console.error('Error creating audit log:', error);
       // Don't throw error to avoid breaking the main flow
