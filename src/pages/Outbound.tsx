@@ -571,7 +571,7 @@ export default function XuatKho() {
               }}
               className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 btn-touch"
             >
-              Tiếp tục
+              {t('outbound.continue')}
             </button>
           </div>
         </div>
