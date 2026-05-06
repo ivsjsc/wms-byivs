@@ -40,12 +40,16 @@ interface EnhancedUserManagementProps {
   orgId: string;
   currentUserId: string;
   currentUserRole: Role;
+  currentUserName?: string;
+  currentUserEmail?: string;
 }
 
 export default function EnhancedUserManagement({
   orgId,
   currentUserId,
   currentUserRole,
+  currentUserName,
+  currentUserEmail,
 }: EnhancedUserManagementProps) {
   const { t } = useLang();
   const [users, setUsers] = useState<EnhancedUser[]>([]);
@@ -59,6 +63,16 @@ export default function EnhancedUserManagement({
   const [selectedUser, setSelectedUser] = useState<EnhancedUser | null>(null);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+
+  const showToast = (kind: 'success' | 'error', message: string) => {
+    setToast({ kind, message });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Fall back to whatever the auth context can give us — never the literal string "Current User".
+  const creatorName = currentUserName?.trim() || currentUserEmail?.trim() || currentUserId;
+  const creatorEmail = currentUserEmail?.trim() || '';
 
   // Load users
   useEffect(() => {
@@ -84,22 +98,24 @@ export default function EnhancedUserManagement({
     }
   };
 
-  const handleCreateUser = async (request: UserCreateRequest) => {
+  const handleCreateUser = async (request: UserCreateRequest): Promise<{ ok: true } | { ok: false; message: string }> => {
     try {
       await EnhancedUserService.createUser(
         orgId,
         request,
         currentUserId,
-        'Current User', // This should come from auth context
-        'user@example.com', // This should come from auth context
+        creatorName,
+        creatorEmail,
         currentUserRole
       );
       setShowCreateModal(false);
+      showToast('success', t('admin.userCreated'));
       loadUsers();
+      return { ok: true };
     } catch (error: any) {
       console.error('Error creating user:', error);
-      const detail = error?.message ? `\n\n${error.message}` : '';
-      alert(`${t('admin.userCreateFailed')}${detail}`);
+      const message = error?.message || t('admin.userCreateFailed');
+      return { ok: false, message };
     }
   };
 
@@ -112,16 +128,17 @@ export default function EnhancedUserManagement({
         selectedUser.id,
         request,
         currentUserId,
-        'Current User',
-        'user@example.com',
+        creatorName,
+        creatorEmail,
         currentUserRole
       );
       setShowEditModal(false);
       setSelectedUser(null);
+      showToast('success', t('admin.userUpdated'));
       loadUsers();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error updating user:', error);
-      alert(t('admin.userUpdateFailed'));
+      showToast('error', error?.message || t('admin.userUpdateFailed'));
     }
   };
 
@@ -135,14 +152,14 @@ export default function EnhancedUserManagement({
         orgId,
         user.id,
         currentUserId,
-        'Current User',
-        'user@example.com',
+        creatorName,
+        creatorEmail,
         currentUserRole
       );
       loadUsers();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting user:', error);
-      alert(t('admin.userDeleteFailed'));
+      showToast('error', error?.message || t('admin.userDeleteFailed'));
     }
   };
 
@@ -156,14 +173,14 @@ export default function EnhancedUserManagement({
         user.id,
         { status: newStatus, deactivationReason: reason },
         currentUserId,
-        'Current User',
-        'user@example.com',
+        creatorName,
+        creatorEmail,
         currentUserRole
       );
       loadUsers();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error updating user status:', error);
-      alert(t('admin.statusUpdateFailed'));
+      showToast('error', error?.message || t('admin.statusUpdateFailed'));
     }
   };
 
@@ -195,7 +212,24 @@ export default function EnhancedUserManagement({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 relative">
+      {toast && (
+        <div
+          role="status"
+          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-md shadow-lg border text-sm max-w-sm ${
+            toast.kind === 'success'
+              ? 'bg-success/10 border-success/40 text-success'
+              : 'bg-danger/10 border-danger/40 text-danger'
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {toast.kind === 'success'
+              ? <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              : <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />}
+            <span className="whitespace-pre-line">{toast.message}</span>
+          </div>
+        </div>
+      )}
       {/* Header with actions */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -507,10 +541,30 @@ export default function EnhancedUserManagement({
   );
 }
 
+// Mirror the server-side rules in functions/src/index.ts so users see errors before the round-trip.
+const USERNAME_RE = /^[a-zA-Z0-9_.@-]+$/;
+const USERNAME_MIN = 3;
+const USERNAME_MAX = 32;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
+
+function validateCreateUserForm(form: UserCreateRequest, t: (key: string) => string): string | null {
+  const username = form.username.trim();
+  if (!form.displayName.trim()) return t('admin.fullNameRequired');
+  if (!username) return t('admin.usernameRequired');
+  if (username.length < USERNAME_MIN || username.length > USERNAME_MAX || !USERNAME_RE.test(username)) {
+    return t('admin.usernameInvalid');
+  }
+  if (form.password.length < PASSWORD_MIN || form.password.length > PASSWORD_MAX) {
+    return t('admin.passwordTooShort');
+  }
+  return null;
+}
+
 // Create User Modal Component
 function CreateUserModal({ onClose, onSubmit, t }: {
   onClose: () => void;
-  onSubmit: (request: UserCreateRequest) => void;
+  onSubmit: (request: UserCreateRequest) => Promise<{ ok: true } | { ok: false; message: string }>;
   t: (key: string) => string;
 }) {
   const [form, setForm] = useState<UserCreateRequest>({
@@ -527,13 +581,23 @@ function CreateUserModal({ onClose, onSubmit, t }: {
     requirePasswordChange: false,
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+
+    const validationError = validateCreateUserForm(form, t);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setLoading(true);
     try {
-      await onSubmit(form);
-      onClose();
+      // Normalize username to lowercase (server lowercases it anyway).
+      const result = await onSubmit({ ...form, username: form.username.trim().toLowerCase() });
+      if (result.ok === false) setError(result.message);
     } finally {
       setLoading(false);
     }
@@ -544,8 +608,13 @@ function CreateUserModal({ onClose, onSubmit, t }: {
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <div className="w-full max-w-md bg-card border-l border-border p-6 overflow-y-auto">
         <h2 className="text-lg font-semibold mb-4">{t('admin.createUserTitle')}</h2>
-        
+
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-md border border-danger/40 bg-danger/10 text-danger text-sm p-3" role="alert">
+              {error}
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium mb-1">{t('admin.fullNameRequired')}</label>
             <input
@@ -562,10 +631,17 @@ function CreateUserModal({ onClose, onSubmit, t }: {
             <input
               type="text"
               required
+              minLength={USERNAME_MIN}
+              maxLength={USERNAME_MAX}
+              pattern="[a-zA-Z0-9_.@\-]+"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
             />
+            <p className="mt-1 text-xs text-muted-foreground">{t('admin.usernameHint')}</p>
           </div>
 
           <div>
@@ -573,10 +649,13 @@ function CreateUserModal({ onClose, onSubmit, t }: {
             <input
               type="password"
               required
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
             />
+            <p className="mt-1 text-xs text-muted-foreground">{t('admin.passwordHint')}</p>
           </div>
 
           <div>

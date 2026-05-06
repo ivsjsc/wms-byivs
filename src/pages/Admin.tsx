@@ -187,7 +187,13 @@ export default function Admin() {
         ))}
       </div>
 
-      {tab === 'users' && <EnhancedUserManagement orgId={orgId} currentUserId={user?.uid || ''} currentUserRole={role || 'admin'} />}
+      {tab === 'users' && <EnhancedUserManagement
+        orgId={orgId}
+        currentUserId={user?.uid || ''}
+        currentUserRole={role || 'admin'}
+        currentUserName={user?.displayName || user?.email || ''}
+        currentUserEmail={user?.email || ''}
+      />}
       {tab === 'warehouses' && <TabWarehouses orgId={orgId} isOwner={role === 'owner'} userId={user?.uid} />}
       {tab === 'backup' && <TabBackup orgId={orgId} userId={user?.uid} />}
       {tab === 'logs' && <AuditLogViewer orgId={orgId} currentUserRole={role} currentUserId={user?.uid || ''} />}

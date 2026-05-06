@@ -306,8 +306,13 @@ export async function createSubAccount(input: {
 }): Promise<void> {
   const { orgId, username, password, role, warehouseAccess } = input;
 
-  if (password.length < 6) {
-    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
+  // Match server-side bound in functions/src/index.ts (8-128 chars).
+  if (password.length < 8 || password.length > 128) {
+    throw new Error('Mật khẩu phải có 8-128 ký tự.');
+  }
+  // Match server-side username regex so users get a clean local error instead of opaque "invalid-argument".
+  if (!/^[a-zA-Z0-9_.@-]+$/.test(username) || username.length < 3 || username.length > 32) {
+    throw new Error('Username chỉ chứa chữ cái, số, dấu chấm/gạch (3-32 ký tự).');
   }
 
   try {
