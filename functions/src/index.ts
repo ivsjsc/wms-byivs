@@ -18,7 +18,7 @@ function assertString(value: unknown, field: string, max = 128): string {
   }
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > max || !/^[a-zA-Z0-9_.@-]+$/.test(trimmed)) {
-    throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
+    throw new HttpsError('invalid-argument', `${field} không hợp lại.`);
   }
   return trimmed;
 }
@@ -63,6 +63,9 @@ async function requireOrgAdmin(orgId: string, uid: string): Promise<void> {
   }
 }
 
+// Added timestamp to force content hash change
+const DEPLOYMENT_VERSION = 'v1.0.1-' + Date.now();
+
 export const createSubAccount = onCall({
   cors: true,
   invoker: 'public',
@@ -79,6 +82,9 @@ export const createSubAccount = onCall({
     const warehouseAccess = Array.isArray(request.data?.warehouseAccess)
       ? request.data.warehouseAccess.map((id: unknown) => assertString(id, 'warehouseAccess', 128))
       : [];
+
+    // Log deployment version for debugging
+    console.log('createSubAccount version:', DEPLOYMENT_VERSION);
 
     // Validate admin permissions
     await requireOrgAdmin(orgId, request.auth.uid);
@@ -173,6 +179,9 @@ export const createUserProfile = onCall({
     const displayName = assertString(request.data?.displayName, 'displayName', 128);
     const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
 
+    // Log deployment version for debugging
+    console.log('createUserProfile version:', DEPLOYMENT_VERSION);
+
     // Create default organization for new users
     const orgId = `org-${uid.slice(0, 10)}`;
     const orgName = organization || `${displayName} – Kho`;
@@ -235,6 +244,9 @@ export const issueSubAccountToken = onCall({
   const orgId = assertString(request.data?.orgId, 'orgId');
   const username = assertString(request.data?.username, 'username').toLowerCase();
   const password = assertString(request.data?.password, 'password', 128);
+
+  // Log deployment version for debugging
+  console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
 
   const snap = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
   const secret = await db.doc(`subAccountSecrets/${orgId}_${username}`).get();
