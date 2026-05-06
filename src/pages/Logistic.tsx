@@ -32,8 +32,8 @@ interface ContainerDoc {
 const containerTypes = ['20DC', '40DC', '40HC', '20RF', '40RF', 'LCL'] as const;
 const containerStatuses = ['BOOKED', 'LOADING', 'IN_TRANSIT', 'AT_PORT', 'CLEARED', 'DELIVERED'] as const;
 const statusLabels: Record<string, string> = {
-  BOOKED: 'Đã book', LOADING: 'Đang đóng hàng', IN_TRANSIT: 'Đang vận chuyển',
-  AT_PORT: 'Tại cảng', CLEARED: 'Đã thông quan', DELIVERED: 'Đã giao',
+  BOOKED: t('logistic.statusBooked'), LOADING: t('logistic.statusLoading'), IN_TRANSIT: t('logistic.statusInTransit'),
+  AT_PORT: t('logistic.statusAtPort'), CLEARED: t('logistic.statusCleared'), DELIVERED: t('logistic.statusDelivered'),
 };
 const statusTone: Record<string, string> = {
   BOOKED: 'tag-muted', LOADING: 'tag-info', IN_TRANSIT: 'tag-warning',
@@ -77,27 +77,28 @@ export default function Logistic() {
           <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
             <Truck className="h-6 w-6 text-primary" /> {t('nav.logistics')}
           </h1>
-          <p className="text-sm text-muted-foreground">Quản lý 3PL, container, bill, tờ khai hải quan</p>
+          <h1 className="text-2xl font-bold">{t('logistic.subtitle')}</h1>
+          <p className="text-sm text-muted-foreground">{t('logistic.subtitleDesc')}</p>
         </div>
         <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium">
-          <Plus className="h-4 w-4" /> Tạo lô hàng
+          <Plus className="h-4 w-4" /> {t('logistic.createShipment')}
         </button>
       </header>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard title="Tổng lô hàng" value={containers.length} icon={BoxIcon} tone="primary" />
-        <KpiCard title="Đang vận chuyển" value={activeContainers.length} icon={Ship} tone="info" />
-        <KpiCard title="Cảnh báo free-time" value={alertContainers.length} icon={AlertTriangle} tone="warning" />
-        <KpiCard title="Đã giao" value={containers.filter((c) => c.status === 'DELIVERED').length} icon={CheckCircle2} tone="success" />
+        <KpiCard title={t('logistic.kpiTotal')} value={containers.length} icon={BoxIcon} tone="primary" />
+        <KpiCard title={t('logistic.kpiInTransit')} value={activeContainers.length} icon={Ship} tone="info" />
+        <KpiCard title={t('logistic.kpiAlert')} value={alertContainers.length} icon={AlertTriangle} tone="warning" />
+        <KpiCard title={t('logistic.kpiDelivered')} value={containers.filter((c) => c.status === 'DELIVERED').length} icon={CheckCircle2} tone="success" />
       </div>
 
       {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto">
         {([
-          { k: 'all', label: `Tất cả (${containers.length})` },
-          { k: 'active', label: `Đang xử lý (${activeContainers.length})` },
-          { k: 'alert', label: `Cảnh báo (${alertContainers.length})` },
+          { k: 'all', label: `${t('logistic.tabAll')} (${containers.length})` },
+          { k: 'active', label: `${t('logistic.tabActive')} (${activeContainers.length})` },
+          { k: 'alert', label: `${t('logistic.tabAlert')} (${alertContainers.length})` },
         ] as const).map(({ k, label }) => (
           <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 text-xs rounded-md font-medium whitespace-nowrap ${tab === k ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
             {label}
@@ -110,7 +111,7 @@ export default function Logistic() {
         <div className="bg-card border border-border border-dashed rounded-lg p-8 text-center">
           <BoxIcon className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
           <p className="text-sm text-muted-foreground">
-            {tab === 'alert' ? 'Không có cảnh báo free-time.' : 'Chưa có lô hàng. Bấm "Tạo lô hàng" để bắt đầu.'}
+            {tab === 'alert' ? t('logistic.noAlerts') : t('logistic.noShipments')}
           </p>
         </div>
       ) : (
@@ -178,23 +179,23 @@ function ContainerCard({ container: c, onClick, ...rest }: { container: Containe
             <span className={`tag ${statusTone[c.status ?? ''] ?? 'tag-muted'}`}>{statusLabels[c.status ?? ''] ?? c.status ?? '—'}</span>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-muted-foreground">
-            {c.shipLine && <span>Hãng tàu: <b className="text-foreground">{c.shipLine}</b></span>}
-            {c.vessel && <span>Tàu: <b className="text-foreground">{c.vessel}</b></span>}
+            {c.shipLine && <span>{t('logistic.shipLine')}: <b className="text-foreground">{c.shipLine}</b></span>}
+            {c.vessel && <span>{t('logistic.vessel')}: <b className="text-foreground">{c.vessel}</b></span>}
             {c.pol && c.pod && <span>{c.pol} → {c.pod}</span>}
-            {c.billNo && <span>Bill: <b className="text-foreground">{c.billNo}</b></span>}
+            {c.billNo && <span>{t('logistic.billNo')}: <b className="text-foreground">{c.billNo}</b></span>}
           </div>
           {c.etd && c.eta && (
             <div className="flex gap-4 mt-1 text-xs text-muted-foreground">
-              <span>ETD: {formatDateVN(c.etd)}</span>
-              <span>ETA: {formatDateVN(c.eta)}</span>
+              <span>{t('logistic.etd')}: {formatDateVN(c.etd)}</span>
+              <span>{t('logistic.eta')}: {formatDateVN(c.eta)}</span>
             </div>
           )}
         </div>
         {daysLeft !== null && (
           <div className={`text-right shrink-0 ${isAlert ? 'text-warning' : 'text-muted-foreground'}`}>
             {isAlert && <AlertTriangle className="h-4 w-4 mb-0.5 mx-auto" />}
-            <div className="text-xs font-medium">{daysLeft > 0 ? `${daysLeft} ngày` : 'Hết hạn!'}</div>
-            <div className="text-[10px]">free-time</div>
+            <div className="text-xs font-medium">{daysLeft > 0 ? `${daysLeft} ngày` : t('logistic.expired')}</div>
+            <div className="text-[10px]">{t('logistic.freeTime')}</div>
           </div>
         )}
       </div>
@@ -239,7 +240,7 @@ function ContainerDrawer({ orgId, userId, onClose }: { orgId: string | null; use
       onClose();
     } catch (e) {
       console.error(e);
-      alert('Tạo lô hàng thất bại.');
+      alert(t('logistic.createFailed'));
     } finally {
       setBusy(false);
     }
@@ -250,64 +251,64 @@ function ContainerDrawer({ orgId, userId, onClose }: { orgId: string | null; use
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <aside className="w-full max-w-md bg-card border-l border-border p-5 overflow-y-auto space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-base">Tạo lô hàng mới</h2>
+          <h2 className="font-semibold text-base">{t('logistic.createShipment')}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
 
-        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">Thông tin container</h3>
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">{t('logistic.containerInfo')}</h3>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Số container *" value={form.containerNo} onChange={(v) => up('containerNo', v)} placeholder="MSKU1234567" />
+          <Field label={t('logistic.containerNo')} value={form.containerNo} onChange={(v) => up('containerNo', v)} placeholder="MSKU1234567" />
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Loại</span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('logistic.type')}</span>
             <select value={form.type} onChange={(e) => up('type', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
               {containerTypes.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
         </div>
 
-        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">Vận tải</h3>
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">{t('logistic.transportation')}</h3>
         <label className="block">
-          <span className="text-xs font-medium text-foreground/80 mb-1 block">Hãng tàu / Forwarder</span>
+          <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('logistic.shipLine')}</span>
           <CarrierAutocomplete
             value={form.shipLine}
             onChange={(v) => up('shipLine', v || '')}
-            placeholder="Chọn hoặc nhập mới hãng tàu"
+            placeholder={t('logistic.selectShipLine')}
           />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Tàu (Vessel)" value={form.vessel} onChange={(v) => up('vessel', v)} placeholder="EVER GIVEN" />
-          <Field label="Chuyến (Voyage)" value={form.voyage} onChange={(v) => up('voyage', v)} placeholder="E001W" />
+          <Field label={t('logistic.vessel')} value={form.vessel} onChange={(v) => up('vessel', v)} placeholder="EVER GIVEN" />
+          <Field label={t('logistic.voyage')} value={form.voyage} onChange={(v) => up('voyage', v)} placeholder="E001W" />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Cảng đi (POL)" value={form.pol} onChange={(v) => up('pol', v)} placeholder="VNSGN" />
-          <Field label="Cảng đến (POD)" value={form.pod} onChange={(v) => up('pod', v)} placeholder="CNSHA" />
+          <Field label={t('logistic.pol')} value={form.pol} onChange={(v) => up('pol', v)} placeholder="VNSGN" />
+          <Field label={t('logistic.pod')} value={form.pod} onChange={(v) => up('pod', v)} placeholder="CNSHA" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">ETD</span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('logistic.etd')}</span>
             <input type="date" value={form.etd} onChange={(e) => up('etd', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">ETA</span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('logistic.eta')}</span>
             <input type="date" value={form.eta} onChange={(e) => up('eta', e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
           </label>
         </div>
 
-        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">Chứng từ & Free-time</h3>
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider pt-2">{t('logistic.documents')}</h3>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Số Bill of Lading" value={form.billNo} onChange={(v) => up('billNo', v)} placeholder="MAEU123456789" />
-          <Field label="Số tờ khai HQ" value={form.customsNo} onChange={(v) => up('customsNo', v)} placeholder="302.2026.01.ABC" />
+          <Field label={t('logistic.billNo')} value={form.billNo} onChange={(v) => up('billNo', v)} placeholder="MAEU123456789" />
+          <Field label={t('logistic.customsNo')} value={form.customsNo} onChange={(v) => up('customsNo', v)} placeholder="302.2026.01.ABC" />
         </div>
         <label className="block">
-          <span className="text-xs font-medium text-foreground/80 mb-1 block">Free-time (ngày sau ETA)</span>
+          <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('logistic.freeTime')}</span>
           <input type="number" min={0} value={form.freeTimeDays} onChange={(e) => up('freeTimeDays', Number(e.target.value))} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
         </label>
-        <Field label="Ghi chú" value={form.notes} onChange={(v) => up('notes', v)} placeholder="Ghi chú thêm..." />
+        <Field label={t('logistic.notes')} value={form.notes} onChange={(v) => up('notes', v)} placeholder={t('logistic.notesPlaceholder')} />
 
         <div className="flex justify-end gap-2 pt-3 border-t border-border">
-          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">{t('logistic.cancel')}</button>
           <button onClick={save} disabled={busy || !form.containerNo} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" />Đang tạo...</> : 'Tạo lô hàng'}
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" />{t('logistic.creating')}...</> : t('logistic.createShipment')}
           </button>
         </div>
       </aside>
@@ -341,7 +342,7 @@ function ContainerDetailDrawer({ container, orgId, userId, onClose }: { containe
       }
     } catch (e) {
       console.error(e);
-      alert('Cập nhật thất bại.');
+      alert(t('logistic.updateFailed'));
     } finally {
       setBusy(false);
     }
@@ -355,7 +356,7 @@ function ContainerDetailDrawer({ container, orgId, userId, onClose }: { containe
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <aside className="w-full max-w-md bg-card border-l border-border p-5 overflow-y-auto space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-base">Chi tiết lô hàng</h2>
+          <h2 className="font-semibold text-base">{t('logistic.shipmentDetails')}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
 

@@ -31,7 +31,6 @@ interface Order {
 }
 
 const statusTone: Record<string, string> = { NEW: 'tag-info', PICKING: 'tag-warning', PACKING: 'tag-warning', SHIPPED: 'tag-success', DONE: 'tag-success', CANCELLED: 'tag-danger', RETURNED: 'tag-warning', PENDING_STOCK: 'tag-warning' };
-const statusLabel: Record<string, string> = { NEW: 'Mới', PICKING: 'Đang nhặt', PACKING: 'Đóng gói', SHIPPED: 'Đã giao', DONE: 'Hoàn tất', CANCELLED: 'Đã huỷ', RETURNED: 'Trả hàng', PENDING_STOCK: 'Chờ bổ sung' };
 const allStatuses = ['NEW', 'PICKING', 'PACKING', 'SHIPPED', 'DONE', 'CANCELLED', 'RETURNED', 'PENDING_STOCK'];
 
 export default function DonHang() {
@@ -44,6 +43,18 @@ export default function DonHang() {
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Order | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+
+  // Status labels with translation
+  const statusLabel: Record<string, string> = { 
+    NEW: t('orders.new'), 
+    PICKING: t('orders.picking'), 
+    PACKING: t('orders.packing'), 
+    SHIPPED: t('orders.delivered'), 
+    DONE: 'Hoàn tất', 
+    CANCELLED: t('orders.cancelled'), 
+    RETURNED: t('orders.returned'), 
+    PENDING_STOCK: t('orders.pending') 
+  };
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -92,7 +103,7 @@ export default function DonHang() {
 
   const exportCSV = () => {
     const BOM = '﻿';
-    const headers = ['Mã đơn', 'Nguồn', 'Khách hàng', 'SĐT', 'Kho xuất', 'Tổng tiền', 'Ngày', 'Trạng thái', 'SKU', 'Sản phẩm', 'SL', 'Đơn giá'];
+    const headers = t('orders.csvHeaders').split(',');
     const csvRows: string[] = [];
     for (const r of rows) {
       if (!r.items || r.items.length === 0) {
@@ -106,19 +117,19 @@ export default function DonHang() {
     const blob = new Blob([BOM + headers.join(',') + '\n' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `don-hang_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${t('orders.csvFilename')}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
 
   const cols: VTColumn<Order>[] = [
-    { key: 'id', header: 'Mã đơn', width: 120, render: (r) => <span className="mono">#{r.id.slice(-8).toUpperCase()}</span> },
-    { key: 'src', header: 'Nguồn', width: 90, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
-    { key: 'cust', header: 'Khách hàng', render: (r) => r.customer ?? '—' },
-    { key: 'wh', header: 'Kho xuất', width: 100, render: (r) => r.warehouse ? <span className="mono text-xs">{r.warehouse}</span> : <span className="text-muted-foreground">—</span> },
-    { key: 'items', header: 'SP', width: 60, align: 'right', render: (r) => <span className="tabular">{r.items?.length ?? 0}</span> },
-    { key: 'total', header: 'Tổng tiền', width: 130, align: 'right', render: (r) => <span className="tabular font-medium">{formatVND(r.total ?? 0)}</span> },
-    { key: 'date', header: 'Ngày', width: 140, render: (r) => formatDateTimeVN(r.date) },
-    { key: 'status', header: 'Trạng thái', width: 110, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
+    { key: 'id', header: t('orders.tableCode'), width: 120, render: (r) => <span className="mono">#{r.id.slice(-8).toUpperCase()}</span> },
+    { key: 'src', header: t('orders.tableSource'), width: 90, render: (r) => <span className="tag tag-info">{r.source ?? 'POS'}</span> },
+    { key: 'cust', header: t('orders.tableCustomer'), render: (r) => r.customer ?? '—' },
+    { key: 'wh', header: t('orders.tableWarehouse'), width: 100, render: (r) => r.warehouse ? <span className="mono text-xs">{r.warehouse}</span> : <span className="text-muted-foreground">—</span> },
+    { key: 'items', header: t('orders.tableItems'), width: 60, align: 'right', render: (r) => <span className="tabular">{r.items?.length ?? 0}</span> },
+    { key: 'total', header: t('orders.tableTotal'), width: 130, align: 'right', render: (r) => <span className="tabular font-medium">{formatVND(r.total ?? 0)}</span> },
+    { key: 'date', header: t('orders.tableDate'), width: 140, render: (r) => formatDateTimeVN(r.date) },
+    { key: 'status', header: t('orders.tableStatus'), width: 110, render: (r) => <span className={`tag ${statusTone[r.status ?? ''] ?? 'tag-muted'}`}>{statusLabel[r.status ?? ''] ?? '—'}</span> },
   ];
 
   return (
@@ -126,7 +137,7 @@ export default function DonHang() {
       <header className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2"><ShoppingCart className="h-6 w-6 text-primary" /> {t('order.title')}</h1>
-          <p className="text-sm text-muted-foreground">{formatNumberVN(rows.length)} đơn — Quản lý, picking list, đóng gói & giao hàng.</p>
+          <p className="text-sm text-muted-foreground">{formatNumberVN(rows.length)}{t('orders.subtitle')}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card text-sm">
@@ -153,7 +164,7 @@ export default function DonHang() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo mã đơn, khách hàng, SĐT, kho, mã SKU sản phẩm…"
+            placeholder={t('orders.searchPlaceholder')}
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
           />
         </div>
@@ -161,14 +172,14 @@ export default function DonHang() {
 
       <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
         {[
-          { k: 'all', label: 'Tất cả', icon: ShoppingCart },
-          { k: 'NEW', label: 'Mới', icon: Package },
-          { k: 'PICKING', label: 'Đang nhặt', icon: Box },
-          { k: 'PACKING', label: 'Đóng gói', icon: Box },
-          { k: 'SHIPPED', label: 'Đã giao', icon: Truck },
-          { k: 'CANCELLED', label: 'Đã hủy', icon: X },
-          { k: 'RETURNED', label: 'Trả hàng', icon: RotateCcw },
-          { k: 'PENDING_STOCK', label: 'Chờ bổ sung', icon: Clock },
+          { k: 'all', label: t('orders.all'), icon: ShoppingCart },
+          { k: 'NEW', label: t('orders.new'), icon: Package },
+          { k: 'PICKING', label: t('orders.picking'), icon: Box },
+          { k: 'PACKING', label: t('orders.packing'), icon: Box },
+          { k: 'SHIPPED', label: t('orders.delivered'), icon: Truck },
+          { k: 'CANCELLED', label: t('orders.cancelled'), icon: X },
+          { k: 'RETURNED', label: t('orders.returned'), icon: RotateCcw },
+          { k: 'PENDING_STOCK', label: t('orders.pending'), icon: Clock },
         ].map(({ k, label, icon: Icon }) => (
           <button key={k} onClick={() => setFilter(k)} className={`p-3 rounded-lg border text-sm flex items-center gap-2 ${filter === k ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border bg-card hover:bg-muted'}`}>
             <Icon className="h-4 w-4" />
@@ -178,16 +189,16 @@ export default function DonHang() {
         ))}
       </div>
 
-      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 380px)" onRowClick={(r) => setDetail(r)} emptyText={search ? `Không tìm thấy đơn hàng cho "${search}"` : 'Chưa có đơn hàng.'} />
+      <VirtualTable rows={filtered} columns={cols} height="calc(100vh - 380px)" onRowClick={(r) => setDetail(r)} emptyText={search ? `${t('orders.noOrdersSearch')} "${search}"` : t('orders.noOrdersFound')} />
 
-      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} />}
-      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} onToast={setToast} />}
+      {showCreate && <OrderCreateDrawer orgId={currentOrgId} userId={user?.uid} warehouses={warehouses} onClose={() => setShowCreate(false)} t={t} />}
+      {detail && <OrderDetailDrawer order={detail} orgId={currentOrgId} userId={user?.uid} onClose={() => setDetail(null)} onToast={setToast} t={t} />}
     </div>
   );
 }
 
 /* ---- Create drawer ---- */
-function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void }) {
+function OrderCreateDrawer({ orgId, userId, warehouses, onClose, t }: { orgId: string | null; userId?: string; warehouses: { id: string; code: string; name: string; active: boolean }[]; onClose: () => void; t: (key: string) => string }) {
   const { lookup, search } = useProducts(orgId);
   const [form, setForm] = useState({ customer: '', phone: '', address: '', source: 'POS', warehouse: '', notes: '' });
   const [items, setItems] = useState<OrderItem[]>([{ sku: '', name: '', qty: 1, price: 0 }]);
@@ -221,7 +232,7 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
       onClose();
     } catch (e) {
       console.error(e);
-      alert('Tạo đơn thất bại.');
+      alert(t('orders.createFailed'));
     } finally {
       setBusy(false);
     }
@@ -232,45 +243,45 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
       <div className="flex-1 bg-black/30" onClick={onClose} />
       <aside className="w-full max-w-lg bg-card border-l border-border flex flex-col">
         <div className="p-4 border-b border-border flex items-center justify-between">
-          <h2 className="font-semibold">Tạo đơn hàng</h2>
+          <h2 className="font-semibold">{t('orders.createTitle')}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Khách hàng <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.customerRequired')} <span className="text-danger">*</span></span>
             <CustomerAutocomplete
               value={form.customer}
               onChange={(v) => setForm({ ...form, customer: v || '' })}
-              placeholder="Chọn hoặc nhập mới KH"
+              placeholder={t('orders.customerPlaceholder')}
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="SĐT" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+            <Field label={t('orders.phone')} value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
             <label className="block">
-              <span className="text-xs font-medium text-foreground/80 mb-1 block">Nguồn</span>
+              <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.source')}</span>
               <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
                 {['POS', 'Shopee', 'Lazada', 'TikTok', 'Website', 'Khác'].map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
           </div>
           <label className="block">
-            <span className="text-xs font-medium text-foreground/80 mb-1 block">Kho xuất <span className="text-danger">*</span></span>
+            <span className="text-xs font-medium text-foreground/80 mb-1 block">{t('orders.warehouseRequired')} <span className="text-danger">*</span></span>
             {warehouses.length > 0 ? (
               <select value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                <option value="">— Chọn kho —</option>
+                <option value="">{t('orders.selectWarehouse')}</option>
                 {warehouses.filter((w) => w.active).map((w) => <option key={w.id} value={w.code}>{w.name} ({w.code})</option>)}
               </select>
             ) : (
-              <input value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} placeholder="Nhập mã kho" className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
+              <input value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} placeholder={t('orders.enterWarehouse')} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
             )}
           </label>
-          <Field label="Địa chỉ giao" value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
-          <Field label="Ghi chú" value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} />
+          <Field label={t('orders.deliveryAddress')} value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
+          <Field label={t('orders.notes')} value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} />
 
           <div className="pt-2 border-t border-border">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-muted-foreground uppercase">Sản phẩm</span>
-              <button onClick={() => setItems([...items, { sku: '', name: '', qty: 1, price: 0 }])} className="text-xs text-primary font-medium inline-flex items-center gap-1"><Plus className="h-3 w-3" /> Thêm</button>
+              <span className="text-xs font-semibold text-muted-foreground uppercase">{t('orders.products')}</span>
+              <button onClick={() => setItems([...items, { sku: '', name: '', qty: 1, price: 0 }])} className="text-xs text-primary font-medium inline-flex items-center gap-1"><Plus className="h-3 w-3" /> {t('orders.addProduct')}</button>
             </div>
             {items.map((it, i) => (
               <div key={i} className="grid grid-cols-12 gap-2 mb-2">
@@ -285,22 +296,22 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
                     }}
                     search={search}
                     lookup={lookup}
-                    placeholder="SKU"
+                    placeholder={t('orders.skuPlaceholder')}
                   />
                 </div>
-                <input className="col-span-4 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder="Tên" value={it.name} onChange={(e) => { const n = [...items]; n[i] = { ...it, name: e.target.value }; setItems(n); }} />
-                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="SL" value={it.qty} onChange={(e) => { const n = [...items]; n[i] = { ...it, qty: Number(e.target.value) }; setItems(n); }} />
-                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder="Giá" value={it.price} onChange={(e) => { const n = [...items]; n[i] = { ...it, price: Number(e.target.value) }; setItems(n); }} />
+                <input className="col-span-4 h-9 px-2 rounded-md border border-input bg-background text-xs" placeholder={t('orders.namePlaceholder')} value={it.name} onChange={(e) => { const n = [...items]; n[i] = { ...it, name: e.target.value }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder={t('orders.qtyPlaceholder')} value={it.qty} onChange={(e) => { const n = [...items]; n[i] = { ...it, qty: Number(e.target.value) }; setItems(n); }} />
+                <input type="number" className="col-span-2 h-9 px-2 rounded-md border border-input bg-background text-xs text-right tabular" placeholder={t('orders.pricePlaceholder')} value={it.price} onChange={(e) => { const n = [...items]; n[i] = { ...it, price: Number(e.target.value) }; setItems(n); }} />
                 <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="col-span-1 h-9 text-danger hover:text-danger/80 flex items-center justify-center"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
-            <div className="text-right text-sm font-semibold mt-1">Tổng: <span className="text-primary tabular">{formatVND(total)}</span></div>
+            <div className="text-right text-sm font-semibold mt-1">{t('orders.totalLabel')} <span className="text-primary tabular">{formatVND(total)}</span></div>
           </div>
         </div>
         <div className="p-4 border-t border-border flex justify-end gap-2">
-          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">Huỷ</button>
+          <button onClick={onClose} className="h-10 px-3 rounded-md border border-input text-sm">{t('orders.cancelBtn')}</button>
           <button onClick={save} disabled={busy || !form.customer || !form.warehouse} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Đang tạo…</> : 'Tạo đơn'}
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" /> {t('orders.creating')}</> : t('orders.createBtn')}
           </button>
         </div>
       </aside>
@@ -309,10 +320,22 @@ function OrderCreateDrawer({ orgId, userId, warehouses, onClose }: { orgId: stri
 }
 
 /* ---- Detail drawer ---- */
-function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: Order; orgId: string | null; userId?: string; onClose: () => void; onToast: (t: { type: 'success' | 'error'; msg: string }) => void }) {
+function OrderDetailDrawer({ order, orgId, userId, onClose, onToast, t }: { order: Order; orgId: string | null; userId?: string; onClose: () => void; onToast: (t: { type: 'success' | 'error'; msg: string }) => void; t: (key: string) => string }) {
   const [status, setStatus] = useState(order.status ?? 'NEW');
   const [busy, setBusy] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
+
+  // Status labels with translation
+  const statusLabel: Record<string, string> = { 
+    NEW: t('orders.new'), 
+    PICKING: t('orders.picking'), 
+    PACKING: t('orders.packing'), 
+    SHIPPED: t('orders.delivered'), 
+    DONE: 'Hoàn tất', 
+    CANCELLED: t('orders.cancelled'), 
+    RETURNED: t('orders.returned'), 
+    PENDING_STOCK: t('orders.pending') 
+  };
 
   const filteredItems = (order.items ?? []).filter((it) => {
     if (!itemSearch) return true;
@@ -520,35 +543,35 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
       <aside className="w-full max-w-md bg-card border-l border-border flex flex-col">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div>
-            <div className="text-xs text-muted-foreground">Đơn hàng</div>
+            <div className="text-xs text-muted-foreground">{t('orders.detailTitle')}</div>
             <div className="font-semibold mono">#{order.id.slice(-8).toUpperCase()}</div>
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-3">
-            <Info label="Khách hàng" value={order.customer ?? '—'} />
-            <Info label="SĐT" value={order.phone ?? '—'} />
-            <Info label="Nguồn" value={order.source ?? 'POS'} />
-            <Info label="Kho xuất" value={order.warehouse ?? '—'} />
-            <Info label="Ngày tạo" value={formatDateTimeVN(order.date)} />
-            <Info label="Trạng thái" value={statusLabel[status] ?? status} />
+            <Info label={t('orders.customerLabel')} value={order.customer ?? '—'} />
+            <Info label={t('orders.phoneLabel')} value={order.phone ?? '—'} />
+            <Info label={t('orders.sourceLabel')} value={order.source ?? 'POS'} />
+            <Info label={t('orders.warehouseLabel')} value={order.warehouse ?? '—'} />
+            <Info label={t('orders.createdDateLabel')} value={formatDateTimeVN(order.date)} />
+            <Info label={t('orders.statusLabel')} value={statusLabel[status] ?? status} />
           </div>
-          {order.address && <Info label="Địa chỉ giao" value={order.address} />}
-          {order.notes && <Info label="Ghi chú" value={order.notes} />}
+          {order.address && <Info label={t('orders.deliveryAddressLabel')} value={order.address} />}
+          {order.notes && <Info label={t('orders.notesLabel')} value={order.notes} />}
           
           {/* Show insufficient items if status is PENDING_STOCK */}
           {status === 'PENDING_STOCK' && (order as any).insufficientItems && (
             <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
               <div className="flex items-center gap-2 mb-2">
                 <AlertTriangle className="h-4 w-4 text-warning" />
-                <span className="text-xs font-semibold text-warning uppercase">Không đủ tồn kho</span>
+                <span className="text-xs font-semibold text-warning uppercase">{t('orders.insufficientStock')}</span>
               </div>
               <div className="space-y-1">
                 {((order as any).insufficientItems || []).map((item: any, i: number) => (
                   <div key={i} className="text-xs flex justify-between">
                     <span>{item.sku}</span>
-                    <span className="text-warning">Cần {item.requested} / Có {item.available}</span>
+                    <span className="text-warning">{t('orders.neededAvailable')} {item.requested} / {t('orders.available')} {item.available}</span>
                   </div>
                 ))}
               </div>
@@ -557,7 +580,7 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
 
           <div className="border-t border-border pt-3">
             <div className="flex items-center justify-between mb-2">
-              <div className="text-xs font-semibold text-muted-foreground uppercase">Sản phẩm ({order.items?.length ?? 0})</div>
+              <div className="text-xs font-semibold text-muted-foreground uppercase">{t('orders.productCount')} ({order.items?.length ?? 0})</div>
             </div>
             {/* Item search */}
             {(order.items?.length ?? 0) > 3 && (
@@ -566,7 +589,7 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
                 <input
                   value={itemSearch}
                   onChange={(e) => setItemSearch(e.target.value)}
-                  placeholder="Tìm SKU / tên sản phẩm trong đơn…"
+                  placeholder={t('orders.searchItemsPlaceholder')}
                   className="w-full h-8 pl-7 pr-2 rounded-md border border-input bg-background text-xs focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
                 />
               </div>
@@ -584,16 +607,16 @@ function OrderDetailDrawer({ order, orgId, userId, onClose, onToast }: { order: 
               </div>
             ))}
             {itemSearch && filteredItems.length === 0 && (
-              <div className="text-center py-3 text-muted-foreground text-xs">Không tìm thấy "{itemSearch}" trong đơn</div>
+              <div className="text-center py-3 text-muted-foreground text-xs">{t('orders.noItemsFound')} "{itemSearch}" {t('orders.inOrder')}</div>
             )}
             <div className="flex justify-between pt-2 font-semibold">
-              <span>Tổng cộng</span>
+              <span>{t('orders.grandTotal')}</span>
               <span className="tabular text-primary">{formatVND(order.total ?? 0)}</span>
             </div>
           </div>
 
           <div className="border-t border-border pt-3">
-            <div className="text-xs font-semibold text-muted-foreground uppercase mb-2">Cập nhật trạng thái</div>
+            <div className="text-xs font-semibold text-muted-foreground uppercase mb-2">{t('orders.updateStatus')}</div>
             <div className="flex flex-wrap gap-2">
               {allStatuses.map((s) => (
                 <button
