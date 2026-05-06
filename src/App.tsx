@@ -25,6 +25,7 @@ const Reports = lazy(() => import('./pages/Reports'));
 const Debts = lazy(() => import('./pages/Debts'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Help = lazy(() => import('./pages/Help'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 
 // WMS Automation Pages
 const InventoryAutomation = lazy(() => import('./pages/InventoryAutomation'));
@@ -127,6 +128,7 @@ export default function App() {
               <Route path="cong-no" element={<Debts />} />
               <Route path="quan-tri" element={<Protected allow={['owner', 'admin']}><Admin /></Protected>} />
               <Route path="help" element={<Help />} />
+              <Route path="thong-bao" element={<Notifications />} />
 
               {/* WMS Automation Routes */}
               <Route path="inventory-automation" element={<InventoryAutomation />} />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, Volume2, Bell, Monitor, Smartphone, Moon, Sun } from 'lucide-react';
+import { Settings, Volume2, Bell, Monitor, Smartphone, Moon, Sun, AlertTriangle } from 'lucide-react';
 import { useNotifications } from '../../contexts/NotificationContext';
 import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationPriority } from '../../types/notifications';
@@ -169,6 +169,47 @@ export default function NotificationSettings() {
                 </div>
               </section>
 
+              {/* Priority master filter */}
+              <section>
+                <h3 className="font-medium mb-1 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  {t('notifications.priorityFilter')}
+                </h3>
+                <p className="text-xs text-muted-foreground mb-3">{t('notifications.priorityFilterHint')}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(Object.entries(priorities) as [NotificationPriority, typeof priorities[NotificationPriority]][]).map(([priority, config]) => (
+                    <label
+                      key={priority}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border ${
+                        localPreferences.priorityPreferences?.[priority]
+                          ? 'border-primary/40 bg-primary/5'
+                          : 'border-border bg-muted/30 opacity-70'
+                      }`}
+                    >
+                      <span className={`text-sm font-medium inline-flex items-center gap-1.5 ${config.color}`}>
+                        <span>{config.icon}</span>
+                        {config.label}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={localPreferences.priorityPreferences?.[priority] ?? true}
+                        onChange={() => {
+                          if (!localPreferences) return;
+                          setLocalPreferences({
+                            ...localPreferences,
+                            priorityPreferences: {
+                              ...(localPreferences.priorityPreferences ?? { critical: true, high: true, medium: true, low: false }),
+                              [priority]: !(localPreferences.priorityPreferences?.[priority] ?? true),
+                            },
+                          });
+                        }}
+                        className="h-4 w-4"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </section>
+
               {/* Category Settings */}
               <section>
                 <h3 className="font-medium mb-4">{t('notifications.category')}</h3>
@@ -215,6 +256,17 @@ export default function NotificationSettings() {
                                   className="h-3 w-3"
                                 />
                                 {t('notifications.sound')}
+                              </label>
+
+                              <label className="flex items-center gap-2">
+                                <Monitor className="h-3 w-3" />
+                                <input
+                                  type="checkbox"
+                                  checked={categoryPrefs.desktopEnabled ?? true}
+                                  onChange={() => handleToggleCategory(category, 'desktopEnabled')}
+                                  className="h-3 w-3"
+                                />
+                                {t('notifications.desktop')}
                               </label>
                             </div>
 

@@ -91,19 +91,29 @@ export interface NotificationData {
 export interface NotificationPreferences {
   userId: string;
   orgId: string;
-  
+
   // Global settings
   enabled: boolean;
   pushEnabled: boolean;
   soundEnabled: boolean;
   desktopEnabled: boolean;
-  
+
+  /**
+   * Master priority filter — alerts of priorities set to false are still stored
+   * but suppressed from sound/desktop alerts and badge counts. UI shows them
+   * dimmed so the user can still find them.
+   */
+  priorityPreferences: {
+    [key in NotificationPriority]: boolean;
+  };
+
   // Category preferences
   categoryPreferences: {
     [key in NotificationCategory]: {
       enabled: boolean;
       pushEnabled: boolean;
       soundEnabled: boolean;
+      desktopEnabled: boolean;
       priorities: {
         [key in NotificationPriority]: boolean;
       };

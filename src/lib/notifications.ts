@@ -545,6 +545,12 @@ export function getDefaultNotificationPreferences(role: string) {
     pushEnabled: true,
     soundEnabled: true,
     desktopEnabled: true,
+    priorityPreferences: {
+      critical: true,
+      high: true,
+      medium: true,
+      low: false,
+    },
     categoryPreferences: Object.fromEntries(
       Object.entries(getNotificationCategories()).map(([key, _]) => [
         key,
@@ -552,6 +558,7 @@ export function getDefaultNotificationPreferences(role: string) {
           enabled: roleDefaults.enabledCategories.includes(key as NotificationCategory),
           pushEnabled: roleDefaults.enabledCategories.includes(key as NotificationCategory),
           soundEnabled: roleDefaults.enabledCategories.includes(key as NotificationCategory),
+          desktopEnabled: roleDefaults.enabledCategories.includes(key as NotificationCategory),
           priorities: {
             critical: true,
             high: true,

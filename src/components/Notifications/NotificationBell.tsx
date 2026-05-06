@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bell, BellRing, X, Check, Filter, Settings, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../contexts/NotificationContext';
 import { getNotificationCategories, getNotificationPriorities } from '../../lib/notifications';
 import { NotificationCategory, NotificationData } from '../../types/notifications';
@@ -25,6 +26,7 @@ export default function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { t } = useLang();
+  const nav = useNavigate();
   
   // Get localized labels
   const categories = getNotificationCategories();
@@ -305,25 +307,30 @@ export default function NotificationBell() {
           </div>
 
           {/* Footer */}
-          {notifications.length > 0 && (
-            <div className="p-3 border-t border-border bg-muted/30">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="p-3 border-t border-border bg-muted/30">
+            <div className="flex items-center justify-between text-xs text-muted-foreground gap-2">
+              <button
+                onClick={() => { setIsOpen(false); nav('/thong-bao'); }}
+                className="text-primary font-medium hover:underline"
+              >
+                {t('notifications.viewAll')}
+              </button>
+              {notifications.length > 0 && (
                 <span>
                   {t('notifications.unreadCount', { count: unreadCount, total: notifications.length })}
                 </span>
-                
-                {notifications.some(n => n.isRead) && (
-                  <button
-                    onClick={handleDeleteAllRead}
-                    className="hover:text-danger flex items-center gap-1"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    {t('notifications.deleteAllRead')}
-                  </button>
-                )}
-              </div>
+              )}
+              {notifications.some(n => n.isRead) && (
+                <button
+                  onClick={handleDeleteAllRead}
+                  className="hover:text-danger flex items-center gap-1"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  {t('notifications.deleteAllRead')}
+                </button>
+              )}
             </div>
-          )}
+          </div>
         </div>
       )}
     </div>
