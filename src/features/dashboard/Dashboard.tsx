@@ -222,7 +222,7 @@ export default function Dashboard({ userRole }: DashboardProps) {
     return (
       <div className="flex items-center justify-center p-12">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-sm text-muted-foreground">Đang tải dữ liệu...</span>
+        <span className="ml-2 text-sm text-muted-foreground" data-lang-key="dash.loading">Đang tải dữ liệu...</span>
       </div>
     );
   }
@@ -231,8 +231,8 @@ export default function Dashboard({ userRole }: DashboardProps) {
     <div className="page-container space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('dash.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('dash.subtitle')}</p>
+          <h1 className="text-2xl font-bold tracking-tight" data-lang-key="dash.title">{t('dash.title')}</h1>
+          <p className="text-sm text-muted-foreground" data-lang-key="dash.subtitle">{t('dash.subtitle')}</p>
         </div>
       </header>
 
@@ -271,8 +271,8 @@ export default function Dashboard({ userRole }: DashboardProps) {
       {/* Warehouse Stats - Only for stock management roles */}
       {canManageStock(userRole) && warehouseStats.length > 0 && (
         <div className="bg-card border border-border rounded-lg p-5">
-          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-            <Warehouse className="h-4 w-4 text-primary" /> Thống kê theo kho
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2" data-lang-key="dash.warehouseStatsTitle">
+            <Warehouse className="h-4 w-4 text-primary" /> {t('dash.warehouseStatsTitle')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {warehouseStats.map((warehouse, index) => (
@@ -280,23 +280,23 @@ export default function Dashboard({ userRole }: DashboardProps) {
                 <h3 className="font-medium text-sm mb-3">{warehouse.name}</h3>
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Tồn kho:</span>
+                    <span className="text-muted-foreground" data-lang-key="dash.warehouseTotalStock">{t('dash.warehouseTotalStock')}:</span>
                     <span className="font-medium">{formatNumberVN(warehouse.totalQty)}</span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Giá trị:</span>
+                    <span className="text-muted-foreground" data-lang-key="dash.warehouseValue">{t('dash.warehouseValue')}:</span>
                     <span className="font-medium">{formatVND(warehouse.value)}</span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Cảnh báo:</span>
+                    <span className="text-muted-foreground" data-lang-key="dash.warehouseLowStock">{t('dash.warehouseLowStock')}:</span>
                     <span className={`font-medium ${warehouse.lowStock > 0 ? 'text-warning' : 'text-success'}`}>
-                      {warehouse.lowStock} dưới định mức
+                      {warehouse.lowStock} {t('dash.underMinLevel')}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Sắp hết hạn:</span>
+                    <span className="text-muted-foreground" data-lang-key="dash.warehouseExpiring">{t('dash.warehouseExpiring')}:</span>
                     <span className={`font-medium ${warehouse.expiring > 0 ? 'text-danger' : 'text-success'}`}>
-                      {warehouse.expiring} sản phẩm
+                      {warehouse.expiring} {t('dash.products')}
                     </span>
                   </div>
                 </div>
@@ -320,20 +320,20 @@ export default function Dashboard({ userRole }: DashboardProps) {
         {/* Chart */}
         <div className="lg:col-span-2 bg-card border border-border rounded-lg p-5">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-semibold flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" /> {t('dash.chart30d')}
+            <h2 className="text-base font-semibold flex items-center gap-2" data-lang-key="dash.chart30dTitle">
+              <TrendingUp className="h-4 w-4 text-primary" /> {t('dash.chart30dTitle')}
             </h2>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground" data-lang-key="dash.inbound_outbound_legend">
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-success" /> {t('common.inbound')}</span>
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-warning" /> {t('common.outbound')}</span>
             </div>
           </div>
           {txns.length === 0 ? (
             <div className="h-[280px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-md">
-              <div className="text-center">
+              <div className="text-center" data-lang-key="dash.noTransactionsForChart">
                 <BarChart3 className="h-10 w-10 mx-auto text-muted-foreground/40 mb-2" />
-                <p>Chưa có giao dịch để vẽ biểu đồ.</p>
-                <p className="text-xs">Tạo phiếu nhập/xuất đầu tiên để bắt đầu.</p>
+                <p>{t('dash.noTransactionsForChart')}</p>
+                <p className="text-xs" data-lang-key="dash.createFirstTransaction">{t('dash.createFirstTransaction')}</p>
               </div>
             </div>
           ) : (
@@ -361,12 +361,12 @@ export default function Dashboard({ userRole }: DashboardProps) {
 
         {/* Alerts panel */}
         <div className="bg-card border border-border rounded-lg p-5 lg:sticky lg:top-20 self-start">
-          <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-warning" /> {t('dash.alertAction')}
+          <h2 className="text-base font-semibold mb-3 flex items-center gap-2" data-lang-key="dash.alertActionTitle">
+            <AlertTriangle className="h-4 w-4 text-warning" /> {t('dash.alertActionTitle')}
           </h2>
           {alerts.length === 0 ? (
-            <div className="rounded-md bg-success/10 text-success border border-success/30 p-3 text-sm">
-              ✅ {t('dash.noAlerts')}
+            <div className="rounded-md bg-success/10 text-success border border-success/30 p-3 text-sm" data-lang-key="dash.noAlertsMessage">
+              ✅ {t('dash.noAlertsMessage')}
             </div>
           ) : (
             <ul className="space-y-2 max-h-[300px] overflow-y-auto">
@@ -384,12 +384,12 @@ export default function Dashboard({ userRole }: DashboardProps) {
                 </li>
               ))}
               {alerts.length > 20 && (
-                <li className="text-xs text-muted-foreground text-center">…và {alerts.length - 20} cảnh báo khác</li>
+                <li className="text-xs text-muted-foreground text-center" data-lang-key="dash.andMoreAlerts">…và {alerts.length - 20} {t('dash.andMoreAlerts')}</li>
               )}
             </ul>
           )}
           <div className="mt-4 pt-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> Realtime via Firestore</span>
+            <span className="inline-flex items-center gap-1" data-lang-key="dash.realtimeInfo"><Clock className="h-3 w-3" /> {t('dash.realtimeInfo')}</span>
             <span className="tabular">{formatDateVN(new Date())}</span>
           </div>
         </div>
@@ -398,17 +398,17 @@ export default function Dashboard({ userRole }: DashboardProps) {
       {/* Recent transactions */}
       {txns.length > 0 && (
         <div className="bg-card border border-border rounded-lg p-5">
-          <h2 className="text-base font-semibold mb-3">{t('dash.recentTxn')}</h2>
+          <h2 className="text-base font-semibold mb-3" data-lang-key="dash.recentTxnTitle">{t('dash.recentTxnTitle')}</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b border-border">
                 <tr>
-                  <th className="text-left py-2 pr-3">Mã</th>
-                  <th className="text-left py-2 pr-3">Loại</th>
-                  <th className="text-left py-2 pr-3">Kho</th>
-                  <th className="text-right py-2 pr-3">Số dòng</th>
-                  <th className="text-right py-2 pr-3">Tổng tiền</th>
-                  <th className="text-left py-2">Ngày</th>
+                  <th className="text-left py-2 pr-3" data-lang-key="dash.txnCode">{t('dash.txnCode')}</th>
+                  <th className="text-left py-2 pr-3" data-lang-key="dash.txnType">{t('dash.txnType')}</th>
+                  <th className="text-left py-2 pr-3" data-lang-key="dash.warehouse">{t('dash.warehouse')}</th>
+                  <th className="text-right py-2 pr-3" data-lang-key="dash.lineCount">{t('dash.lineCount')}</th>
+                  <th className="text-right py-2 pr-3" data-lang-key="dash.totalAmount">{t('dash.totalAmount')}</th>
+                  <th className="text-left py-2" data-lang-key="dash.date">{t('dash.date')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -417,7 +417,7 @@ export default function Dashboard({ userRole }: DashboardProps) {
                     <td className="py-2 pr-3 mono text-xs">#{t.id.slice(-8).toUpperCase()}</td>
                     <td className="py-2 pr-3">
                       <span className={`tag ${t.type === 'IN' ? 'tag-success' : 'tag-warning'}`}>
-                        {t.type === 'IN' ? 'Nhập' : 'Xuất'}
+                        {t.type === 'IN' ? t('common.inbound') : t('common.outbound')}
                       </span>
                     </td>
                     <td className="py-2 pr-3 text-xs">{t.warehouse ?? '—'}</td>
