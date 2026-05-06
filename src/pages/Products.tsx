@@ -150,15 +150,15 @@ export default function HangHoa() {
 
   const cols: VTColumn<Product>[] = [
     { key: 'img', header: '', width: 56, render: () => <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground"><Package className="h-4 w-4" /></div> },
-    { key: 'sku', header: 'Mã SKU', width: 140, render: (r) => <span className="mono text-foreground">{r.sku}</span> },
-    { key: 'name', header: 'Tên hàng', render: (r) => <span className="font-medium truncate">{r.name ?? '—'}</span> },
-    { key: 'barcode', header: 'Barcode', width: 140, render: (r) => <span className="mono text-muted-foreground">{r.barcode ?? '—'}</span> },
-    { key: 'unit', header: 'ĐVT', width: 70, render: (r) => r.unit ?? '—' },
-    { key: 'category', header: 'Nhóm', width: 100, render: (r) => r.category ? <span className="tag tag-muted">{r.category}</span> : <span className="text-muted-foreground">—</span> },
-    { key: 'totalIn', header: 'Nhập', width: 80, align: 'right', render: (r) => <span className="tabular text-success font-medium">{r.totalIn ? formatNumberVN(r.totalIn) : '—'}</span> },
-    { key: 'totalOut', header: 'Xuất', width: 80, align: 'right', render: (r) => <span className="tabular text-danger font-medium">{r.totalOut ? formatNumberVN(r.totalOut) : '—'}</span> },
-    { key: 'qty', header: 'Tồn', width: 80, align: 'right', render: (r) => <span className={`tabular font-bold ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
-    { key: 'status', header: 'TT', width: 110, render: (r) => {
+    { key: 'sku', header: t('product.sku'), width: 140, render: (r) => <span className="mono text-foreground">{r.sku}</span> },
+    { key: 'name', header: t('product.name'), render: (r) => <span className="font-medium truncate">{r.name ?? '—'}</span> },
+    { key: 'barcode', header: t('product.barcode'), width: 140, render: (r) => <span className="mono text-muted-foreground">{r.barcode ?? '—'}</span> },
+    { key: 'unit', header: t('product.unit'), width: 70, render: (r) => r.unit ?? '—' },
+    { key: 'category', header: t('product.category'), width: 100, render: (r) => r.category ? <span className="tag tag-muted">{r.category}</span> : <span className="text-muted-foreground">—</span> },
+    { key: 'totalIn', header: t('product.totalIn'), width: 80, align: 'right', render: (r) => <span className="tabular text-success font-medium">{r.totalIn ? formatNumberVN(r.totalIn) : '—'}</span> },
+    { key: 'totalOut', header: t('product.totalOut'), width: 80, align: 'right', render: (r) => <span className="tabular text-danger font-medium">{r.totalOut ? formatNumberVN(r.totalOut) : '—'}</span> },
+    { key: 'qty', header: t('product.qty'), width: 80, align: 'right', render: (r) => <span className={`tabular font-bold ${(r.qty ?? 0) <= 0 ? 'text-danger' : ''}`}>{formatNumberVN(r.qty ?? 0)}</span> },
+    { key: 'status', header: t('product.status'), width: 110, render: (r) => {
       const s = computeProductStatus(r);
       return <span className={`tag ${STATUS_TONES[s]}`}>{statusLabel(s, lang)}</span>;
     } },
