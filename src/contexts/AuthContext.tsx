@@ -23,6 +23,8 @@ interface AuthState {
   currentOrgId: string | null;
   role: Role | null;
   switchOrg: (orgId: string) => void;
+  /** Reload Firebase Auth user state — call after updateProfile to push fresh displayName/photoURL into context. */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -32,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [memberships, setMemberships] = useState<OrgMembership[]>([]);
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(getLastOrgId());
+  // Bumped after Firebase Auth profile updates so consumers reading user.displayName re-render.
+  const [, setRefreshTick] = useState(0);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
@@ -72,6 +76,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     switchOrg: (orgId: string) => {
       setCurrentOrgId(orgId);
       setLastOrgId(orgId);
+    },
+    refreshUser: async () => {
+      const current = auth.currentUser;
+      if (!current) return;
+      await current.reload();
+      // Reload mutates the User instance in place (same reference). Bump a tick so consumers re-read fields.
+      setRefreshTick((n) => n + 1);
     },
   };
 

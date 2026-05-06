@@ -26,9 +26,11 @@ import {
   Keyboard,
   Users,
   User,
+  UserCircle,
   Building,
   FileText,
   Wallet,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -40,6 +42,7 @@ import CommandPalette from './CommandPalette';
 import ShortcutsHelp from './ShortcutsHelp';
 import NotificationBell from './Notifications/NotificationBell';
 import NotificationSettings from './Notifications/NotificationSettings';
+import ProfileModal from './ProfileModal';
 import type { TranslationKey } from '../lib/i18n';
 
 const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
@@ -93,6 +96,21 @@ export default function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close the user dropdown on outside click.
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [userMenuOpen]);
 
   // Initialize all keyboard shortcuts
   useKeyboardShortcuts({
@@ -291,11 +309,49 @@ export default function Layout() {
             </button>
             <NotificationBell />
             <NotificationSettings />
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border">
-              <div className="text-right leading-tight">
-                <div className="text-xs font-medium truncate max-w-[160px]">{user?.displayName ?? user?.email ?? 'Khách'}</div>
-                <div className="text-[10px] text-muted-foreground">{role ?? '—'}</div>
-              </div>
+            <div className="hidden md:flex items-center pl-2 border-l border-border relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((v) => !v)}
+                className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted transition-colors"
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                title={t('profile.openMenu')}
+              >
+                <div className="text-right leading-tight">
+                  <div className="text-xs font-medium truncate max-w-[160px]">{user?.displayName?.trim() || user?.email || t('topbar.guest')}</div>
+                  <div className="text-[10px] text-muted-foreground">{role ?? '—'}</div>
+                </div>
+                <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1 w-60 bg-card border border-border rounded-md shadow-lg z-50 py-1"
+                >
+                  <div className="px-3 py-2 border-b border-border">
+                    <div className="text-sm font-medium truncate">{user?.displayName?.trim() || user?.email || t('topbar.guest')}</div>
+                    {user?.email && <div className="text-[11px] text-muted-foreground truncate">{user.email}</div>}
+                  </div>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setUserMenuOpen(false); setProfileOpen(true); }}
+                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted inline-flex items-center gap-2"
+                  >
+                    <UserCircle className="h-4 w-4 text-muted-foreground" />
+                    {t('profile.editProfile')}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={async () => { setUserMenuOpen(false); await logout(); nav('/login'); }}
+                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted inline-flex items-center gap-2 text-danger"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    {t('topbar.logout')}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -336,6 +392,9 @@ export default function Layout() {
 
       {/* Keyboard Shortcuts Help (?, Ctrl+/) */}
       <ShortcutsHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      {/* Profile editor */}
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </div>
   );
 }
