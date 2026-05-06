@@ -43,6 +43,7 @@ import ShortcutsHelp from './ShortcutsHelp';
 import NotificationBell from './Notifications/NotificationBell';
 import NotificationSettings from './Notifications/NotificationSettings';
 import ProfileModal from './ProfileModal';
+import { isPathAllowed } from '../lib/pagePermissions';
 import type { TranslationKey } from '../lib/i18n';
 
 const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: { key: TranslationKey; path: string; icon: any }[] }[] = [
@@ -64,15 +65,15 @@ const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: {
 
 export default function Layout() {
   const nav = useNavigate();
-  const { user, memberships, currentOrgId, role, switchOrg } = useAuth();
+  const { user, memberships, currentOrgId, role, allowedPages, switchOrg } = useAuth();
   const { resolved, setTheme } = useTheme();
   const { lang, setLang, t } = useLang();
   const online = useOnline();
 
-  // Dynamic nav items with role-based access control
+  // Dynamic nav items with role-based access control + per-user page whitelist.
   const navItems = useMemo(() => {
     const items = [...baseNavItems];
-    
+
     // Add Partners menu for authorized roles
     if (role && ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale'].includes(role)) {
       const partnersIndex = items.findIndex(item => item.key === 'nav.admin');
@@ -86,14 +87,29 @@ export default function Layout() {
           { key: 'nav.carriers' as TranslationKey, path: '/admin/carriers', icon: Truck },
         ]
       };
-      
+
       if (partnersIndex > -1) {
         items.splice(partnersIndex, 0, partnersMenu);
       }
     }
-    
-    return items;
-  }, [role]);
+
+    // Owner/admin see everything; sub-accounts get filtered by their per-user
+    // allowedPages whitelist (with fallback to role defaults via isPathAllowed).
+    if (role === 'owner' || role === 'admin') return items;
+
+    return items
+      .map((item) => {
+        if (!item.subItems) return item;
+        const filteredSubs = item.subItems.filter((s) => isPathAllowed(s.path, allowedPages, role));
+        if (filteredSubs.length === 0) return null;
+        return { ...item, subItems: filteredSubs };
+      })
+      .filter((item): item is NonNullable<typeof item> => {
+        if (!item) return false;
+        if (item.subItems && item.subItems.length > 0) return true;
+        return isPathAllowed(item.path, allowedPages, role);
+      });
+  }, [role, allowedPages]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);

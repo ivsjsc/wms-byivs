@@ -34,6 +34,12 @@ export interface OrgMembership {
   orgName: string;
   role: Role;
   permissions: string[];
+  /**
+   * Optional whitelist of page keys (see lib/pagePermissions.ts) the user may
+   * access. `undefined` falls back to the role default in PAGE_REGISTRY so old
+   * accounts keep working. Owner/admin bypass this check entirely.
+   */
+  allowedPages?: string[];
 }
 
 const LAST_ORG_KEY = 'wms.lastOrgId';
@@ -103,6 +109,7 @@ async function loadSubAccountMemberships(u: User): Promise<OrgMembership[]> {
       orgName: orgSnap.data().name ?? orgId,
       role: userData.role as Role,
       permissions: userData.permissions ?? [],
+      allowedPages: Array.isArray(userData.allowedPages) ? userData.allowedPages : undefined,
     };
 
     // Sub-account user writes their own userIndex (rules: uid() == userId)
@@ -211,6 +218,7 @@ export async function listMemberships(uid: string): Promise<OrgMembership[]> {
           orgName: orgSnap.data().name ?? orgId,
           role: member.role,
           permissions: member.permissions ?? [],
+          allowedPages: Array.isArray(member.allowedPages) ? member.allowedPages : undefined,
         });
         continue;
       }

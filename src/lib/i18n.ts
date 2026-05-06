@@ -317,6 +317,10 @@ const dict = {
   'common.noResults': { vi: 'Không tìm thấy kết quả', en: 'No results found' },
   'common.loadingData': { vi: 'Đang tải dữ liệu...', en: 'Loading data...' },
   'protected.accessDenied': { vi: 'Không có quyền truy cập', en: 'Access Denied' },
+  'protected.pageNotPermitted': {
+    vi: 'Trang này đã bị tắt cho tài khoản của bạn. Vui lòng liên hệ quản trị viên.',
+    en: 'This page is disabled for your account. Please contact an administrator.',
+  },
   'protected.roleNotPermitted': { vi: 'Vai trò <b>{role}</b> không được phép xem trang này.', en: 'Role <b>{role}</b> is not allowed to view this page.' },
   'common.refresh': { vi: 'Làm mới', en: 'Refresh' },
   'common.clear': { vi: 'Xóa', en: 'Clear' },
@@ -1552,6 +1556,19 @@ const dict = {
   'admin.loginCount': { vi: 'lần', en: 'times' },
   'admin.noPermission': { vi: 'Bạn không có quyền xem danh sách người dùng', en: 'You do not have permission to view user list' },
   'admin.userCreateFailed': { vi: 'Tạo người dùng thất bại', en: 'Failed to create user' },
+  // Per-user page-access whitelist
+  'admin.pageAccess': { vi: 'Quyền truy cập trang', en: 'Page access' },
+  'admin.pageAccessHint': {
+    vi: 'Bật/tắt từng trang cho người dùng này. Quản lý/Chủ sở hữu luôn truy cập đầy đủ.',
+    en: 'Enable/disable individual pages. Owner/Admin always have full access.',
+  },
+  'admin.pageAccessEnableAll': { vi: 'Bật tất cả', en: 'Enable all' },
+  'admin.pageAccessDisableAll': { vi: 'Tắt tất cả', en: 'Disable all' },
+  'admin.pageAccessReset': { vi: 'Reset theo vai trò', en: 'Reset to role default' },
+  'admin.pageAccessSelectedCount': {
+    vi: 'Đã chọn {selected}/{total} trang',
+    en: '{selected}/{total} pages selected',
+  },
   'admin.userUpdateFailed': { vi: 'Cập nhật người dùng thất bại', en: 'Failed to update user' },
   'admin.userDeleteFailed': { vi: 'Xóa người dùng thất bại', en: 'Failed to delete user' },
   'admin.statusUpdateFailed': { vi: 'Cập nhật trạng thái thất bại', en: 'Failed to update status' },

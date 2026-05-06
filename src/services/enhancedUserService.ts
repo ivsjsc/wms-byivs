@@ -61,6 +61,7 @@ export class EnhancedUserService {
         createdByName: creatorName,
         warehouseAccess: request.warehouseAccess,
         permissions: this.getRolePermissions(request.role),
+        allowedPages: request.allowedPages,
         loginCount: 0,
         failedLoginAttempts: 0,
         phone: request.phone,
@@ -95,6 +96,32 @@ export class EnhancedUserService {
         );
       } catch (e) {
         console.warn('subAccount displayName backfill failed (non-critical):', e);
+      }
+
+      // Mirror allowedPages + displayName into organizations/{orgId}/users/{uid}.
+      // AuthContext reads this doc to compute membership.allowedPages, so without
+      // this write the per-user permission whitelist would never reach the client.
+      if (request.allowedPages && request.allowedPages.length >= 0) {
+        try {
+          // We need the sub-account UID — derive it the same way the Cloud Function does.
+          const subAcctSnap = await getDoc(
+            doc(db, 'organizations', orgId, 'subAccounts', request.username.toLowerCase())
+          );
+          const subUid = subAcctSnap.exists() ? subAcctSnap.data()?.uid : undefined;
+          if (subUid) {
+            await setDoc(
+              doc(db, 'organizations', orgId, 'users', subUid),
+              stripUndefined({
+                allowedPages: request.allowedPages,
+                displayName: request.displayName,
+                updatedAt: serverTimestamp(),
+              }),
+              { merge: true }
+            );
+          }
+        } catch (e) {
+          console.warn('users/{uid} allowedPages mirror failed (non-critical):', e);
+        }
       }
 
       // Log the user creation
@@ -285,17 +312,23 @@ export class EnhancedUserService {
         }
       }
 
-      // Mirror displayName into organizations/{orgId}/users/{uid} too — that's what audit
-      // logs read for the "by" attribution and what the header reads via useAuth().
-      if (request.displayName !== undefined) {
+      // Mirror displayName + allowedPages + role into organizations/{orgId}/users/{uid}.
+      // This doc is what AuthContext.loadSubAccountMemberships reads, so without
+      // mirroring the new whitelist a user's allowedPages change wouldn't take
+      // effect until the function rewrote the doc (which it never does on update).
+      if (request.displayName !== undefined || request.allowedPages !== undefined || request.role !== undefined) {
+        const userMirror: Record<string, any> = { updatedAt: serverTimestamp() };
+        if (request.displayName !== undefined) userMirror.displayName = request.displayName;
+        if (request.allowedPages !== undefined) userMirror.allowedPages = request.allowedPages;
+        if (request.role !== undefined) userMirror.role = request.role;
         try {
           await setDoc(
             doc(db, 'organizations', orgId, 'users', userId),
-            { displayName: request.displayName, updatedAt: serverTimestamp() },
+            stripUndefined(userMirror),
             { merge: true }
           );
         } catch (e) {
-          console.warn('users/{uid} displayName mirror failed (non-critical):', e);
+          console.warn('users/{uid} permission mirror failed (non-critical):', e);
         }
       }
 
