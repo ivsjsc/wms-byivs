@@ -96,9 +96,10 @@ export default function EnhancedUserManagement({
       );
       setShowCreateModal(false);
       loadUsers();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating user:', error);
-      alert(t('admin.userCreateFailed'));
+      const detail = error?.message ? `\n\n${error.message}` : '';
+      alert(`${t('admin.userCreateFailed')}${detail}`);
     }
   };
 
