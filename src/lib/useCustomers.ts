@@ -21,15 +21,43 @@ export interface Customer {
   tier: CustomerTier;
   source?: CustomerSource;
   birthday?: string;
-  creditLimit?: number;
   paymentTerms?: string;
-  outstandingDebt?: number;
   status: CustomerStatus;
   notes?: string;
+  // Basic financial tracking
   totalSpent?: number;
   orderCount?: number;
   avgOrderValue?: number;
   lastOrderDate?: string;
+  
+  // Comprehensive accounts receivable fields
+  outstandingDebt?: number;
+  overdueAmount?: number;
+  currentDue?: number;
+  days30?: number;
+  days60?: number;
+  days90?: number;
+  daysOver90?: number;
+  creditUsed?: number;
+  creditAvailable?: number;
+  avgPaymentDays?: number;
+  lastPaymentDate?: string;
+  paymentHistory?: Array<{
+    date: string;
+    amount: number;
+    invoiceId: string;
+    paymentMethod?: string;
+  }>;
+  debtStatus?: 'CURRENT' | 'OVERDUE' | 'CRITICAL' | 'BLOCKED';
+  agingReport?: {
+    total: number;
+    current: number;
+    overdue: number;
+    critical: number;
+  };
+  returnRate?: number;
+  disputeCount?: number;
+  creditScore?: number;
   ownerId?: string;
   createdAt?: any;
   updatedAt?: any;

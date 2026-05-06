@@ -20,13 +20,40 @@ export interface Supplier {
   bankName?: string;
   bankAccount?: string;
   paymentTerms?: string;
-  creditLimit?: number;
   rating?: number;
   status: SupplierStatus;
   notes?: string;
+  // Basic financial tracking
   totalPurchase?: number;
   lastPurchaseDate?: string;
   txnCount?: number;
+  creditLimit?: number;
+  
+  // Comprehensive accounts payable fields
+  outstandingDebt?: number;
+  overdueAmount?: number;
+  currentDue?: number;
+  days30?: number;
+  days60?: number;
+  days90?: number;
+  daysOver90?: number;
+  creditUsed?: number;
+  creditAvailable?: number;
+  avgPaymentDays?: number;
+  lastPaymentDate?: string;
+  paymentHistory?: Array<{
+    date: string;
+    amount: number;
+    invoiceId: string;
+    paymentMethod?: string;
+  }>;
+  debtStatus?: 'CURRENT' | 'OVERDUE' | 'CRITICAL' | 'BLOCKED';
+  agingReport?: {
+    total: number;
+    current: number;
+    overdue: number;
+    critical: number;
+  };
   ownerId?: string;
   createdAt?: any;
   updatedAt?: any;

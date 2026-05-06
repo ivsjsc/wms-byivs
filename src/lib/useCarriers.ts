@@ -24,11 +24,45 @@ export interface Carrier {
   basePrice?: number;
   pricePerKm?: number;
   pricePerKg?: number;
+  // Performance metrics
   totalShipments?: number;
   onTimeRate?: number;
   avgDeliveryDays?: number;
   damageRate?: number;
   avgCost?: number;
+  
+  // Comprehensive accounts payable/receivable fields
+  outstandingDebt?: number;
+  overdueAmount?: number;
+  currentDue?: number;
+  days30?: number;
+  days60?: number;
+  days90?: number;
+  daysOver90?: number;
+  creditLimit?: number;
+  creditUsed?: number;
+  creditAvailable?: number;
+  avgPaymentDays?: number;
+  lastPaymentDate?: string;
+  paymentHistory?: Array<{
+    date: string;
+    amount: number;
+    invoiceId: string;
+    paymentMethod?: string;
+    shipmentId?: string;
+  }>;
+  debtStatus?: 'CURRENT' | 'OVERDUE' | 'CRITICAL' | 'BLOCKED';
+  agingReport?: {
+    total: number;
+    current: number;
+    overdue: number;
+    critical: number;
+  };
+  totalRevenue?: number;
+  totalCost?: number;
+  profitMargin?: number;
+  disputeCount?: number;
+  claimAmount?: number;
   status: CarrierStatus;
   contractStartDate?: string;
   contractEndDate?: string;
