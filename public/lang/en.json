@@ -213,6 +213,8 @@
   "common.searchPlaceholder": "Search...",
   "common.noResults": "No results found",
   "common.loadingData": "Loading data...",
+  "protected.accessDenied": "Access Denied",
+  "protected.roleNotPermitted": "Role <b>{role}</b> is not allowed to view this page.",
   "common.refresh": "Refresh",
   "common.clear": "Clear",
   "common.apply": "Apply",

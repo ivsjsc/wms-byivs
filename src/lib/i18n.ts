@@ -293,6 +293,8 @@ const dict = {
   'common.searchPlaceholder': { vi: 'Tìm kiếm...', en: 'Search...' },
   'common.noResults': { vi: 'Không tìm thấy kết quả', en: 'No results found' },
   'common.loadingData': { vi: 'Đang tải dữ liệu...', en: 'Loading data...' },
+  'protected.accessDenied': { vi: 'Không có quyền truy cập', en: 'Access Denied' },
+  'protected.roleNotPermitted': { vi: 'Vai trò <b>{role}</b> không được phép xem trang này.', en: 'Role <b>{role}</b> is not allowed to view this page.' },
   'common.refresh': { vi: 'Làm mới', en: 'Refresh' },
   'common.clear': { vi: 'Xóa', en: 'Clear' },
   'common.apply': { vi: 'Áp dụng', en: 'Apply' },
