@@ -1,4 +1,4 @@
-name: Deploy to Firebase Hosting
+name: Deploy to Firebase Hosting & Functions
 
 on:
   push:
@@ -11,23 +11,23 @@ on:
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
-          
-      - name: Install dependencies
+
+      - name: Install web dependencies
         run: npm ci --legacy-peer-deps
-        
-      - name: Build project
+
+      - name: Build web project
         run: npm run build
-        
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -35,3 +35,25 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
           channelId: live
           projectId: wms-byivs
+
+      # Deploy Cloud Functions on pushes to main only (skip for PR previews).
+      # The hosting action above doesn't deploy functions, so callable function
+      # changes (e.g. CORS config on createSubAccount) never reached production
+      # without this step.
+      - name: Install function dependencies
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: functions
+        run: npm ci
+
+      - name: Build functions
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: functions
+        run: npm run build
+
+      - name: Deploy Cloud Functions
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: w9jds/firebase-action@v14.10.1
+        with:
+          args: deploy --only functions --project wms-byivs --non-interactive --force
+        env:
+          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
