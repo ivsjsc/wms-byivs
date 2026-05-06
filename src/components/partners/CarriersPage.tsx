@@ -316,6 +316,7 @@ export default function CarriersPage() {
           loading={loading}
           searchable={false}
           filterable={false}
+          onRowClick={(c: Carrier) => navigate(`/admin/carriers/${encodeURIComponent(c.code)}`)}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,
