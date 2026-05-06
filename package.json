@@ -17,6 +17,9 @@
     "deploy:firestore": "firebase deploy --only firestore",
     "deploy:indexes": "firebase deploy --only firestore:indexes",
     "deploy:rules": "firebase deploy --only firestore:rules",
+    "deploy:functions": "firebase deploy --only functions",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:all": "firebase deploy",
     "emulator": "firebase emulators:start",
     "emulator:seed": "firebase emulators:start --import=./seed"
   },
