@@ -34,6 +34,7 @@ import {
 } from '../../types/admin';
 import { EnhancedUserService } from '../../services/enhancedUserService';
 import { formatDateVN, formatDateTimeVN } from '../../lib/format';
+import { useLang } from '../../contexts/LangContext';
 
 interface EnhancedUserManagementProps {
   orgId: string;
@@ -46,6 +47,7 @@ export default function EnhancedUserManagement({
   currentUserId,
   currentUserRole,
 }: EnhancedUserManagementProps) {
+  const { t } = useLang();
   const [users, setUsers] = useState<EnhancedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<UserFilter>({
@@ -75,7 +77,7 @@ export default function EnhancedUserManagement({
       console.error('Error loading users:', error);
       // Show clear error message for permission issues
       if (error?.message?.includes('không có quyền')) {
-        alert('Bạn không có quyền xem danh sách người dùng');
+        alert(t('admin.noPermission'));
       }
     } finally {
       setLoading(false);
@@ -96,7 +98,7 @@ export default function EnhancedUserManagement({
       loadUsers();
     } catch (error) {
       console.error('Error creating user:', error);
-      alert('Tạo người dùng thất bại');
+      alert(t('admin.userCreateFailed'));
     }
   };
 
@@ -118,12 +120,12 @@ export default function EnhancedUserManagement({
       loadUsers();
     } catch (error) {
       console.error('Error updating user:', error);
-      alert('Cập nhật người dùng thất bại');
+      alert(t('admin.userUpdateFailed'));
     }
   };
 
   const handleDeleteUser = async (user: EnhancedUser) => {
-    if (!confirm(`Bạn có chắc muốn xóa người dùng "${user.displayName}"?`)) {
+    if (!confirm(t('admin.confirmDeleteUser', {name: user.displayName}))) {
       return;
     }
 
@@ -139,13 +141,13 @@ export default function EnhancedUserManagement({
       loadUsers();
     } catch (error) {
       console.error('Error deleting user:', error);
-      alert('Xóa người dùng thất bại');
+      alert(t('admin.userDeleteFailed'));
     }
   };
 
   const handleToggleUserStatus = async (user: EnhancedUser) => {
     const newStatus = user.status === 'active' ? 'inactive' : 'active';
-    const reason = newStatus === 'inactive' ? 'Vô hiệu hóa theo yêu cầu' : undefined;
+    const reason = newStatus === 'inactive' ? t('admin.deactivationReason') : undefined;
 
     try {
       await EnhancedUserService.updateUser(
@@ -160,7 +162,7 @@ export default function EnhancedUserManagement({
       loadUsers();
     } catch (error) {
       console.error('Error updating user status:', error);
-      alert('Cập nhật trạng thái thất bại');
+      alert(t('admin.statusUpdateFailed'));
     }
   };
 
@@ -181,12 +183,12 @@ export default function EnhancedUserManagement({
 
   const getRoleLabel = (role: Role) => {
     const labels: Record<Role, string> = {
-      owner: 'Chủ sở hữu',
-      admin: 'Quản trị viên',
-      ketoankho: 'Kế toán kho',
-      thukho: 'Thủ kho',
-      nhanviensale: 'Nhân viên Sale',
-      khach3pl: 'Khách 3PL',
+      owner: t('role.owner'),
+      admin: t('role.admin'),
+      ketoankho: t('role.ketoankho'),
+      thukho: t('role.thukho'),
+      nhanviensale: t('role.nhanviensale'),
+      khach3pl: t('role.khach3pl'),
     };
     return labels[role] || role;
   };
@@ -196,9 +198,9 @@ export default function EnhancedUserManagement({
       {/* Header with actions */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h2 className="text-lg font-semibold">Quản lý người dùng</h2>
+          <h2 className="text-lg font-semibold">{t('admin.userManagement')}</h2>
           <div className="text-sm text-muted-foreground">
-            {users.length} người dùng
+            {users.length} {t('admin.userCount')}
           </div>
         </div>
         
@@ -208,7 +210,7 @@ export default function EnhancedUserManagement({
             className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
           >
             <Filter className="h-4 w-4" />
-            Bộ lọc
+            {t('admin.filter')}
           </button>
           
           <button
@@ -216,7 +218,7 @@ export default function EnhancedUserManagement({
             className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
           >
             <Download className="h-4 w-4" />
-            Xuất CSV
+            {t('admin.exportCsv')}
           </button>
           
           <button
@@ -224,7 +226,7 @@ export default function EnhancedUserManagement({
             className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input text-sm"
           >
             <RefreshCw className="h-4 w-4" />
-            Làm mới
+            {t('admin.refresh')}
           </button>
           
           <button
@@ -232,7 +234,7 @@ export default function EnhancedUserManagement({
             className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium"
           >
             <Plus className="h-4 w-4" />
-            Tạo người dùng
+            {t('admin.createUser')}
           </button>
         </div>
       </div>
@@ -243,7 +245,7 @@ export default function EnhancedUserManagement({
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Tìm kiếm theo tên, username, email..."
+            placeholder={t('admin.searchPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full h-10 pl-10 pr-4 rounded-md border border-input bg-background text-sm"
@@ -257,7 +259,7 @@ export default function EnhancedUserManagement({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-medium text-foreground/80 mb-1">
-                Vai trò
+                {t('admin.role')}
               </label>
               <select
                 value={filter.role || 'all'}
@@ -276,7 +278,7 @@ export default function EnhancedUserManagement({
 
             <div>
               <label className="block text-xs font-medium text-foreground/80 mb-1">
-                Trạng thái
+                {t('admin.status')}
               </label>
               <select
                 value={filter.status || 'all'}
@@ -293,14 +295,14 @@ export default function EnhancedUserManagement({
 
             <div>
               <label className="block text-xs font-medium text-foreground/80 mb-1">
-                Sắp xếp theo
+                {t('admin.sortBy')}
               </label>
               <select
                 value={filter.sortBy}
                 onChange={(e) => setFilter({ ...filter, sortBy: e.target.value as any })}
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
               >
-                <option value="createdAt">Ngày tạo</option>
+                <option value="createdAt">{t('admin.createdDate')}</option>
                 <option value="updatedAt">Cập nhật</option>
                 <option value="lastLoginAt">Đăng nhập cuối</option>
                 <option value="displayName">Họ tên</option>
@@ -309,15 +311,15 @@ export default function EnhancedUserManagement({
 
             <div>
               <label className="block text-xs font-medium text-foreground/80 mb-1">
-                Thứ tự
+                {t('admin.sortOrder')}
               </label>
               <select
                 value={filter.sortOrder}
                 onChange={(e) => setFilter({ ...filter, sortOrder: e.target.value as 'asc' | 'desc' })}
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
               >
-                <option value="desc">Mới nhất</option>
-                <option value="asc">Cũ nhất</option>
+                <option value="desc">{t('admin.newest')}</option>
+                <option value="asc">{t('admin.oldest')}</option>
               </select>
             </div>
           </div>
@@ -330,14 +332,14 @@ export default function EnhancedUserManagement({
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr>
-                <th className="text-left px-3 py-2">👤 Họ tên</th>
-                <th className="text-left px-3 py-2">🆔 Username / Email</th>
-                <th className="text-left px-3 py-2">🎭 Vai trò</th>
-                <th className="text-left px-3 py-2">⚡ Trạng thái</th>
-                <th className="text-left px-3 py-2">📅 Ngày tạo</th>
-                <th className="text-left px-3 py-2">👨‍💻 Người tạo</th>
-                <th className="text-left px-3 py-2">🕐 Đăng nhập cuối</th>
-                <th className="text-left px-3 py-2">🔧 Thao tác</th>
+                <th className="text-left px-3 py-2">{t('admin.fullName')}</th>
+                <th className="text-left px-3 py-2">{t('admin.usernameEmail')}</th>
+                <th className="text-left px-3 py-2">{t('admin.userRole')}</th>
+                <th className="text-left px-3 py-2">{t('admin.userStatus')}</th>
+                <th className="text-left px-3 py-2">{t('admin.createdDate')}</th>
+                <th className="text-left px-3 py-2">{t('admin.createdBy')}</th>
+                <th className="text-left px-3 py-2">{t('admin.lastLogin')}</th>
+                <th className="text-left px-3 py-2">{t('admin.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -346,7 +348,7 @@ export default function EnhancedUserManagement({
                   <td colSpan={8} className="text-center p-8">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      Đang tải...
+                      {t('admin.loading')}
                     </div>
                   </td>
                 </tr>
@@ -355,12 +357,12 @@ export default function EnhancedUserManagement({
                   <td colSpan={8} className="text-center p-8 text-muted-foreground">
                     <div className="flex flex-col items-center gap-2">
                       <UserPlus className="h-8 w-8 opacity-50" />
-                      <span>Chưa có người dùng nào</span>
+                      <span>{t('admin.noUsers')}</span>
                       <button
                         onClick={() => setShowCreateModal(true)}
                         className="text-primary hover:underline"
                       >
-                        Tạo người dùng đầu tiên
+                        {t('admin.createFirstUser')}
                       </button>
                     </div>
                   </td>
@@ -412,7 +414,7 @@ export default function EnhancedUserManagement({
                       <td className="px-3 py-2">
                         <div className="text-xs">
                           <div>{formatDateVN(user.createdAt?.toDate?.() || new Date())}</div>
-                          <div className="text-muted-foreground">bởi {user.createdByName}</div>
+                          <div className="text-muted-foreground">{t('admin.by')} {user.createdByName}</div>
                         </div>
                       </td>
                       
@@ -427,11 +429,11 @@ export default function EnhancedUserManagement({
                           {user.lastLoginAt ? (
                             <div>{formatDateTimeVN(user.lastLoginAt.toDate())}</div>
                           ) : (
-                            <div className="text-muted-foreground">Chưa đăng nhập</div>
+                            <div className="text-muted-foreground">{t('admin.neverLoggedIn')}</div>
                           )}
                           {user.loginCount > 0 && (
                             <div className="text-muted-foreground">
-                              {user.loginCount} lần
+                              {user.loginCount} {t('admin.loginCount')}
                             </div>
                           )}
                         </div>
@@ -445,7 +447,7 @@ export default function EnhancedUserManagement({
                               setShowEditModal(true);
                             }}
                             className="p-1 rounded hover:bg-muted"
-                            title="Chỉnh sửa"
+                            title={t('admin.editUser')}
                           >
                             <Edit className="h-4 w-4" />
                           </button>
@@ -453,7 +455,7 @@ export default function EnhancedUserManagement({
                           <button
                             onClick={() => handleToggleUserStatus(user)}
                             className="p-1 rounded hover:bg-muted"
-                            title={user.status === 'active' ? 'Vô hiệu hóa' : 'Kích hoạt'}
+                            title={user.status === 'active' ? t('admin.deactivateUser') : t('admin.activateUser')}
                           >
                             {user.status === 'active' ? (
                               <UserX className="h-4 w-4" />
@@ -465,7 +467,7 @@ export default function EnhancedUserManagement({
                           <button
                             onClick={() => handleDeleteUser(user)}
                             className="p-1 rounded hover:bg-muted text-danger"
-                            title="Xóa"
+                            title={t('admin.deleteUser')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

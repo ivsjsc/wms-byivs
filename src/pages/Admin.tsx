@@ -261,7 +261,7 @@ function OrgInfoSection({ orgId, isOwner, userId }: { orgId: string | null; isOw
       setTimeout(() => setSaved(false), 2000);
     } catch (e) {
       console.error(e);
-      alert('Lưu thất bại. Kiểm tra quyền truy cập.');
+      alert(t('admin.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -464,7 +464,7 @@ function WarehouseCard({
     if (userId) {
       writeAuditLog(orgId, userId, {
         action: 'TOGGLE_WAREHOUSE',
-        detail: t('admin.warehouseToggleDetail', { status: newActive ? 'Kích hoạt' : 'Vô hiệu', name: wh.name, code: wh.code ?? wh.id }),
+        detail: t('admin.warehouseToggleDetail', { status: newActive ? t('admin.activateStatus') : t('admin.deactivate'), name: wh.name, code: wh.code ?? wh.id }),
         collectionName: 'warehouses',
         docId: wh.id,
         meta: { active: newActive },
