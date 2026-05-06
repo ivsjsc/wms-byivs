@@ -22,6 +22,7 @@ const Stocktake = lazy(() => import('./pages/Stocktake'));
 const Orders = lazy(() => import('./pages/Orders'));
 const Logistic = lazy(() => import('./pages/Logistic'));
 const Reports = lazy(() => import('./pages/Reports'));
+const Debts = lazy(() => import('./pages/Debts'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Help = lazy(() => import('./pages/Help'));
 
@@ -40,6 +41,7 @@ const InventoryAnalytics = lazy(() => import('./pages/InventoryAnalytics'));
 const SuppliersPage = lazy(() => import('./components/partners/SuppliersPage'));
 const CustomersPage = lazy(() => import('./components/partners/CustomersPage'));
 const CarriersPage = lazy(() => import('./components/partners/CarriersPage'));
+const PartnerDetail = lazy(() => import('./pages/PartnerDetail'));
 
 function PageLoader() {
   return (
@@ -115,6 +117,7 @@ export default function App() {
               <Route path="don-hang" element={<Orders />} />
               <Route path="logistic" element={<Logistic />} />
               <Route path="bao-cao" element={<Reports />} />
+              <Route path="cong-no" element={<Debts />} />
               <Route path="quan-tri" element={<Protected allow={['owner', 'admin']}><Admin /></Protected>} />
               <Route path="help" element={<Help />} />
 
@@ -131,8 +134,11 @@ export default function App() {
 
               {/* Partner Management Routes */}
               <Route path="admin/suppliers" element={<SuppliersPage />} />
+              <Route path="admin/suppliers/:code" element={<PartnerDetail />} />
               <Route path="admin/customers" element={<CustomersPage />} />
+              <Route path="admin/customers/:code" element={<PartnerDetail />} />
               <Route path="admin/carriers" element={<CarriersPage />} />
+              <Route path="admin/carriers/:code" element={<PartnerDetail />} />
 
               {/* Legacy redirects */}
               <Route path="inventory" element={<Navigate to="/ton-kho" replace />} />

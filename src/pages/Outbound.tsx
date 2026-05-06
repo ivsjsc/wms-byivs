@@ -10,7 +10,7 @@ import { useWarehouses } from '../lib/useWarehouses';
 import { useProducts } from '../lib/useProducts';
 import { useCustomers } from '../lib/useCustomers';
 import { useCarriers } from '../lib/useCarriers';
-import { createSalesInvoiceAndUpdateCustomerDebt } from '../lib/useInvoices';
+import { createSalesInvoiceAndUpdateCustomerDebt, createCarrierInvoiceAndUpdateCarrierDebt } from '../lib/useInvoices';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
@@ -246,6 +246,7 @@ export default function XuatKho() {
 
       // 3. Data synchronization based on export type
       let invoiceId: string | null = null;
+      let carrierInvoiceId: string | null = null;
       const isSalesExport = info.reason === 'bán hàng';
       const isTransferExport = info.reason === 'chuyển kho';
       const isDisposalExport = info.reason === 'hủy hàng';
@@ -270,6 +271,28 @@ export default function XuatKho() {
           });
         } catch (e) {
           console.warn('Sales invoice / debt sync failed (non-critical):', e);
+        }
+
+        // Create CARRIER invoice (shipping cost we owe carrier).
+        // Default fee = carrier.basePrice ?? carrier.avgCost; skip if 0/missing.
+        const shippingCost = carrierObj?.basePrice ?? carrierObj?.avgCost ?? 0;
+        if (carrierObj && shippingCost > 0) {
+          try {
+            carrierInvoiceId = await createCarrierInvoiceAndUpdateCarrierDebt({
+              orgId: currentOrgId,
+              userId: user?.uid ?? '',
+              userName: user?.displayName ?? user?.email ?? '',
+              transactionId: ref.id,
+              invoiceNumber: `HDV-${ref.id.slice(-6).toUpperCase()}`,
+              carrierCode: carrierObj.code,
+              carrierName: carrierObj.name,
+              warehouse: info.warehouse,
+              shippingCost,
+              date: txDate,
+            });
+          } catch (e) {
+            console.warn('Carrier invoice / debt sync failed (non-critical):', e);
+          }
         }
       }
 
@@ -335,8 +358,8 @@ export default function XuatKho() {
       } else {
         auditDetail += `, KH: ${customerLabel}, Vận chuyển: ${carrierLabel}, kho: ${info.warehouse}`;
       }
-      auditDetail += `, lý do: ${info.reason}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}`;
-      
+      auditDetail += `, lý do: ${info.reason}${invoiceId ? `, HĐ: ${invoiceId.slice(-8).toUpperCase()}` : ''}${carrierInvoiceId ? `, HĐ vận chuyển: ${carrierInvoiceId.slice(-8).toUpperCase()}` : ''}`;
+
       writeAuditLog(currentOrgId, user!.uid, {
         action: 'CREATE_OUTBOUND',
         detail: auditDetail,
@@ -358,6 +381,7 @@ export default function XuatKho() {
           isDisposal: isDisposalExport,
           isTransfer: isTransferExport,
           invoiceId,
+          carrierInvoiceId,
         },
       });
 
@@ -368,6 +392,17 @@ export default function XuatKho() {
           collectionName: 'invoices',
           docId: invoiceId,
           meta: { type: 'SALES', partnerCode: customerObj!.code, total },
+        });
+      }
+
+      if (carrierInvoiceId && carrierObj) {
+        const shipFee = carrierObj.basePrice ?? carrierObj.avgCost ?? 0;
+        writeAuditLog(currentOrgId, user!.uid, {
+          action: 'CREATE_INVOICE',
+          detail: `Tạo HĐ vận chuyển #${carrierInvoiceId.slice(-8).toUpperCase()} cho ${carrierObj.name} — ${formatVND(shipFee)}`,
+          collectionName: 'invoices',
+          docId: carrierInvoiceId,
+          meta: { type: 'CARRIER', partnerCode: carrierObj.code, total: shipFee },
         });
       }
     } catch (e) {
