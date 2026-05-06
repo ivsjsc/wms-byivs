@@ -11,6 +11,17 @@ service cloud.firestore {
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128;
     }
+    
+    function isValidSku(sku) {
+      return sku is string
+        && sku.size() > 0
+        && sku.size() <= 50
+        && sku.matches('^[a-zA-Z0-9_\\-.@]+$');
+    }
+    
+    function isValidInventoryId(id) {
+      return id is string && id.matches('^[^\\-]+-[^\\-]+-[^\\-]+$');
+    }
 
     function userPath(orgId) {
       return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
@@ -57,6 +68,29 @@ service cloud.firestore {
     }
 
     function validOrg(d, orgId) { return d.orgId == orgId; }
+    
+    // ─── Data validation functions ───────────────────────────────────
+    function hasValidProductData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().sku is string 
+        && isValidSku(incoming().sku)
+        && incoming().name is string
+        && incoming().name.size() >= 2
+        && incoming().name.size() <= 200;
+    }
+    
+    function hasValidTransactionData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().type is string
+        && incoming().type in ['IN', 'OUT', 'ADJ', 'TRF', 'STOCKTAKE']
+        && incoming().items is list
+        && incoming().items.size() > 0;
+    }
+    
+    function hasValidInventoryData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().quantity is number;
+    }
 
     // ─── Default deny ───────────────────────────────────────────────
     match /{document=**} { allow read, write: if false; }
@@ -148,7 +182,8 @@ service cloud.firestore {
       // ── Products ──
       match /products/{sku} {
         allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
+        allow create: if canManageStock(orgId) && hasValidProductData(orgId);
+        allow update: if canManageStock(orgId) && hasValidProductData(orgId);
         allow delete: if isAdmin(orgId);
 
         match /{childColl}/{childId} {
@@ -167,16 +202,18 @@ service cloud.firestore {
       // ── Inventory ──
       match /inventory/{inventoryId} {
         allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
+        allow create: if canManageStock(orgId) && hasValidInventoryData(orgId) && isValidInventoryId(inventoryId);
+        allow update: if canManageStock(orgId) && hasValidInventoryData(orgId);
         allow delete: if isAdmin(orgId);
       }
 
       // ── Transactions (Inbound / Outbound) ──
       match /transactions/{txnId} {
         allow read: if isMember(orgId);
-        allow create: if canManageStock(orgId);
+        allow create: if canManageStock(orgId) && hasValidTransactionData(orgId);
         allow update: if canManageStock(orgId)
-          && (existing().status != 'LOCKED' || isAdmin(orgId));
+          && (existing().status != 'LOCKED' || isAdmin(orgId))
+          && hasValidTransactionData(orgId);
         allow delete: if isAdmin(orgId);
 
         match /{subColl}/{subId} {
