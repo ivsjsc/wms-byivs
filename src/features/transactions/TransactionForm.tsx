@@ -241,6 +241,7 @@ export default function TransactionForm({ userRole, existingTransaction, isEdit 
           
           const qtyChange = info.type === 'IN' ? it.qty : -it.qty;
           const payload: any = {
+            orgId: currentOrgId, // Required by Firestore rules
             sku: it.sku,
             name: it.name,
             warehouse: info.warehouse,

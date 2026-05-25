@@ -74,6 +74,9 @@ export const createSubAccount = onCall({
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
   }
 
+  // Force redeployment by adding unique timestamp
+  console.log('Deployment timestamp:', Date.now());
+
   try {
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
@@ -174,7 +177,9 @@ export const createUserProfile = onCall({
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
   }
 
-  try {
+  // Force redeployment by adding unique timestamp
+    console.log('createUserProfile deployment timestamp:', Date.now());
+    
     const uid = assertString(request.data?.uid, 'uid');
     const displayName = assertString(request.data?.displayName, 'displayName', 128);
     const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
@@ -245,8 +250,11 @@ export const issueSubAccountToken = onCall({
   const username = assertString(request.data?.username, 'username').toLowerCase();
   const password = assertString(request.data?.password, 'password', 128);
 
-  // Log deployment version for debugging
-  console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
+  // Force redeployment by adding unique timestamp
+  console.log('issueSubAccountToken deployment timestamp:', Date.now());
+
+  // Force redeployment by adding unique timestamp
+  console.log('issueSubAccountToken deployment timestamp:', Date.now());
 
   // Distinguish "no such organization" from "wrong credentials" so the client
   // can render the correct user-facing message ("Mã tổ chức không hợp lệ" vs
@@ -256,6 +264,9 @@ export const issueSubAccountToken = onCall({
   if (!orgSnap.exists) {
     throw new HttpsError('not-found', 'Mã tổ chức không hợp lệ.');
   }
+
+  // Log deployment version for debugging
+  console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
 
   const snap = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
   const secret = await db.doc(`subAccountSecrets/${orgId}_${username}`).get();
