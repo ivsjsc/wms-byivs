@@ -64,6 +64,8 @@ export const createSubAccount = onCall({
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
     }
+    // Force redeployment by adding unique timestamp
+    console.log('Deployment timestamp:', Date.now());
     try {
         const orgId = assertString(request.data?.orgId, 'orgId');
         const username = assertString(request.data?.username, 'username').toLowerCase();
@@ -150,60 +152,62 @@ export const createUserProfile = onCall({
     if (!request.auth) {
         throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
     }
-    try {
-        const uid = assertString(request.data?.uid, 'uid');
-        const displayName = assertString(request.data?.displayName, 'displayName', 128);
-        const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
-        // Log deployment version for debugging
-        console.log('createUserProfile version:', DEPLOYMENT_VERSION);
-        // Create default organization for new users
-        const orgId = `org-${uid.slice(0, 10)}`;
-        const orgName = organization || `${displayName} – Kho`;
-        // Create organization document
-        await db.doc(`organizations/${orgId}`).set({
-            orgId,
-            name: orgName,
-            ownerUid: uid,
-            createdAt: FieldValue.serverTimestamp(),
-            featureFlags: { lot: true, serial: true, hsCode: false },
-        }, { merge: true });
-        // Create user document in organization
-        await db.doc(`organizations/${orgId}/users/${uid}`).set({
-            email: request.auth.token.email || '',
-            displayName: displayName,
-            role: 'owner',
-            permissions: ['*'],
-            orgs: [orgId],
-            createdAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        // Update user index
-        await db.doc(`userIndex/${uid}`).set({
-            uid: uid,
-            email: request.auth.token.email || '',
-            orgs: [orgId],
-            updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        // Set custom claims
-        await getAuth().setCustomUserClaims(uid, {
-            orgId: orgId,
-            role: 'owner',
-            accountType: 'owner',
-        });
-        return {
-            success: true,
-            orgId,
-            message: 'Tạo hồ sơ người dùng thành công.'
-        };
-    }
-    catch (error) {
-        console.error('createUserProfile error:', error);
-        // Re-throw HttpsError as-is, wrap other errors
-        if (error instanceof HttpsError) {
-            throw error;
-        }
-        throw new HttpsError('internal', 'Không thể tạo hồ sơ người dùng. Vui lòng thử lại.');
-    }
+    // Force redeployment by adding unique timestamp
+    console.log('createUserProfile deployment timestamp:', Date.now());
+    const uid = assertString(request.data?.uid, 'uid');
+    const displayName = assertString(request.data?.displayName, 'displayName', 128);
+    const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
+    // Log deployment version for debugging
+    console.log('createUserProfile version:', DEPLOYMENT_VERSION);
+    // Create default organization for new users
+    const orgId = `org-${uid.slice(0, 10)}`;
+    const orgName = organization || `${displayName} – Kho`;
+    // Create organization document
+    await db.doc(`organizations/${orgId}`).set({
+        orgId,
+        name: orgName,
+        ownerUid: uid,
+        createdAt: FieldValue.serverTimestamp(),
+        featureFlags: { lot: true, serial: true, hsCode: false },
+    }, { merge: true });
+    // Create user document in organization
+    await db.doc(`organizations/${orgId}/users/${uid}`).set({
+        email: request.auth.token.email || '',
+        displayName: displayName,
+        role: 'owner',
+        permissions: ['*'],
+        orgs: [orgId],
+        createdAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    // Update user index
+    await db.doc(`userIndex/${uid}`).set({
+        uid: uid,
+        email: request.auth.token.email || '',
+        orgs: [orgId],
+        updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    // Set custom claims
+    await getAuth().setCustomUserClaims(uid, {
+        orgId: orgId,
+        role: 'owner',
+        accountType: 'owner',
+    });
+    return {
+        success: true,
+        orgId,
+        message: 'Tạo hồ sơ người dùng thành công.'
+    };
 });
+try { }
+catch (error) {
+    console.error('createUserProfile error:', error);
+    // Re-throw HttpsError as-is, wrap other errors
+    if (error instanceof HttpsError) {
+        throw error;
+    }
+    throw new HttpsError('internal', 'Không thể tạo hồ sơ người dùng. Vui lòng thử lại.');
+}
+;
 export const issueSubAccountToken = onCall({
     cors: true,
     invoker: 'public',
@@ -211,8 +215,10 @@ export const issueSubAccountToken = onCall({
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
     const password = assertString(request.data?.password, 'password', 128);
-    // Log deployment version for debugging
-    console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
+    // Force redeployment by adding unique timestamp
+    console.log('issueSubAccountToken deployment timestamp:', Date.now());
+    // Force redeployment by adding unique timestamp
+    console.log('issueSubAccountToken deployment timestamp:', Date.now());
     // Distinguish "no such organization" from "wrong credentials" so the client
     // can render the correct user-facing message ("Mã tổ chức không hợp lệ" vs
     // "Tên đăng nhập hoặc mật khẩu không đúng"). This prevents users from
@@ -221,6 +227,8 @@ export const issueSubAccountToken = onCall({
     if (!orgSnap.exists) {
         throw new HttpsError('not-found', 'Mã tổ chức không hợp lệ.');
     }
+    // Log deployment version for debugging
+    console.log('issueSubAccountToken version:', DEPLOYMENT_VERSION);
     const snap = await db.doc(`organizations/${orgId}/subAccounts/${username}`).get();
     const secret = await db.doc(`subAccountSecrets/${orgId}_${username}`).get();
     const passwordHash = secret.get('passwordHash') || snap.get('passwordHash');

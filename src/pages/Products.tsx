@@ -380,6 +380,7 @@ function ProductDrawer({ orgId, userId, product, rows, onClose }: { orgId: strin
     try {
       const data = {
         orgId,
+        sku: form.sku, // Required by Firestore rules validation
         name: form.name,
         barcode: form.barcode,
         unit: form.unit,
@@ -414,9 +415,11 @@ function ProductDrawer({ orgId, userId, product, rows, onClose }: { orgId: strin
         });
       }
       onClose();
-    } catch (e) {
-      console.error(e);
-      alert('Lưu thất bại.');
+    } catch (e: any) {
+      console.error('Product save error:', e);
+      // Show more specific error message
+      const errorMsg = e?.message || e?.code || 'Unknown error';
+      alert(`Lưu thất bại: ${errorMsg}`);
     } finally {
       setBusy(false);
     }
