@@ -14,8 +14,8 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLang } from '../contexts/LangContext';
-import { useProducts } from '../lib/useProducts';
-import { Search, X, Check, Package, ShoppingBag, Tag, Plus, AlertTriangle, FileSpreadsheet } from 'lucide-react';
+import { useProducts, Product } from '../lib/useProducts';
+import { Search, X, Check, Package, ShoppingBag, Tag, Plus, AlertTriangle } from 'lucide-react';
 import { formatNumberVN, formatVND } from '../lib/format';
 
 export interface PickedItem {
@@ -79,14 +79,14 @@ export default function ProductPickerDrawer({
   // Categories list
   const categories = useMemo(() => {
     const set = new Set<string>();
-    products.forEach((p) => p.category && set.add(p.category));
+    products.forEach((p: Product) => p.category && set.add(p.category));
     return Array.from(set).sort();
   }, [products]);
 
   // Filtered list
   const filtered = useMemo(() => {
     const q = searchQ.toLowerCase().trim();
-    return products.filter((p) => {
+    return products.filter((p: Product) => {
       // Category filter
       if (activeCategories.size > 0 && !activeCategories.has(p.category ?? '__none__')) {
         return false;
@@ -123,8 +123,8 @@ export default function ProductPickerDrawer({
       // Shift-click: range select
       if (e?.shiftKey && lastSelectedRef.current) {
         const last = lastSelectedRef.current;
-        const lastIdx = filtered.findIndex((p) => p.sku === last);
-        const curIdx = filtered.findIndex((p) => p.sku === sku);
+        const lastIdx = filtered.findIndex((p: Product) => p.sku === last);
+        const curIdx = filtered.findIndex((p: Product) => p.sku === sku);
         if (lastIdx >= 0 && curIdx >= 0) {
           const [a, b] = lastIdx < curIdx ? [lastIdx, curIdx] : [curIdx, lastIdx];
           for (let i = a; i <= b; i++) next.add(filtered[i].sku);
@@ -145,14 +145,14 @@ export default function ProductPickerDrawer({
   };
 
   const selectAllVisible = () => {
-    const allVisible = filtered.map((p) => p.sku);
-    const allSelected = allVisible.every((s) => selected.has(s));
+    const allVisible = filtered.map((p: Product) => p.sku);
+    const allSelected = allVisible.every((s: string) => selected.has(s));
     setSelected((prev) => {
       const next = new Set(prev);
       if (allSelected) {
-        allVisible.forEach((s) => next.delete(s));
+        allVisible.forEach((s: string) => next.delete(s));
       } else {
-        allVisible.forEach((s) => {
+        allVisible.forEach((s: string) => {
           next.add(s);
           if (!qtyMap[s]) setQtyMap((m) => ({ ...m, [s]: 1 }));
         });
@@ -182,16 +182,16 @@ export default function ProductPickerDrawer({
 
   const handleConfirm = () => {
     const picked: PickedItem[] = Array.from(selected).map((sku) => {
-      const p = products.find((x) => x.sku === sku);
+      const p = products.find((x: Product) => x.sku === sku);
       const qty = qtyMap[sku] ?? 1;
       return {
-        sku,
-        name: p?.name ?? sku,
+        sku: String(sku),
+        name: String(p?.name ?? sku),
         unit: p?.unit,
         cost: p?.cost,
         price: p?.price,
         category: p?.category,
-        qty,
+        qty: Number(qty) || 1,
         available: getStock(sku),
       };
     });
@@ -223,9 +223,9 @@ export default function ProductPickerDrawer({
 
   if (!open) return null;
 
-  const allVisibleSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.sku));
-  const selectedTotal = Array.from(selected).reduce((s, sku) => {
-    const p = products.find((x) => x.sku === sku);
+  const allVisibleSelected = filtered.length > 0 && filtered.every((p: Product) => selected.has(p.sku));
+  const selectedTotal = Array.from(selected).reduce((s: number, sku: string) => {
+    const p = products.find((x: Product) => x.sku === sku);
     const q = qtyMap[sku] ?? 1;
     const unitPrice = mode === 'inbound' ? (p?.cost ?? 0) : (p?.price ?? 0);
     return s + q * unitPrice;
@@ -366,7 +366,7 @@ export default function ProductPickerDrawer({
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {filtered.map((p) => {
+              {filtered.map((p: Product) => {
                 const isSelected = selected.has(p.sku);
                 const stock = getStock(p.sku);
                 const stockTone = stock === undefined
@@ -459,7 +459,7 @@ export default function ProductPickerDrawer({
             <div className="bg-primary/5 border border-primary/20 rounded-md p-2.5 flex items-center justify-between text-sm">
               <span>
                 <b className="text-primary">{selected.size}</b> {lang === 'vi' ? 'sản phẩm · Tổng:' : 'items · Total:'}
-                <b className="ml-1 text-primary tabular">{formatVND(selectedTotal)}</b>
+                <b className="ml-1 text-primary tabular">{formatVND(Number(selectedTotal) || 0)}</b>
               </span>
               <button onClick={() => { setSelected(new Set()); setQtyMap({}); }} className="text-xs text-muted-foreground hover:text-foreground">
                 {lang === 'vi' ? 'Xoá hết' : 'Clear'}

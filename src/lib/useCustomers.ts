@@ -22,6 +22,7 @@ export interface Customer {
   source?: CustomerSource;
   birthday?: string;
   paymentTerms?: string;
+  creditLimit?: number;
   status: CustomerStatus;
   notes?: string;
   // Basic financial tracking
@@ -129,10 +130,6 @@ export function useCustomers(orgId: string | null) {
     if (!existingDoc.exists()) throw new Error('Customer not found');
 
     const existing = existingDoc.data() as Customer & { orgId?: string };
-    if (existing.ownerId && existing.ownerId !== userId) {
-      // Soft check; rule still allows if user has ORDER role
-      // throw new Error('Permission denied: You can only update your own customers');
-    }
 
     await updateDoc(docRef, {
       ...customerData,
