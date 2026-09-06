@@ -177,7 +177,8 @@ export const createUserProfile = onCall({
     throw new HttpsError('unauthenticated', 'Vui lòng đăng nhập.');
   }
 
-  // Force redeployment by adding unique timestamp
+  try {
+    // Force redeployment by adding unique timestamp
     console.log('createUserProfile deployment timestamp:', Date.now());
     
     const uid = assertString(request.data?.uid, 'uid');
@@ -249,12 +250,6 @@ export const issueSubAccountToken = onCall({
   const orgId = assertString(request.data?.orgId, 'orgId');
   const username = assertString(request.data?.username, 'username').toLowerCase();
   const password = assertString(request.data?.password, 'password', 128);
-
-  // Force redeployment by adding unique timestamp
-  console.log('issueSubAccountToken deployment timestamp:', Date.now());
-
-  // Force redeployment by adding unique timestamp
-  console.log('issueSubAccountToken deployment timestamp:', Date.now());
 
   // Distinguish "no such organization" from "wrong credentials" so the client
   // can render the correct user-facing message ("Mã tổ chức không hợp lệ" vs
