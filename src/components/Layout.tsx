@@ -15,6 +15,7 @@ import {
   Bell,
   Search,
   LogOut,
+  Loader2,
   Building2,
   ScanLine,
   Plus,
@@ -128,6 +129,7 @@ export default function Layout() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   // Close the user dropdown on outside click.
@@ -152,8 +154,19 @@ export default function Layout() {
   });
 
   const onLogout = async () => {
-    await logout();
-    nav('/login', { replace: true });
+    if (logoutBusy) return;
+
+    setLogoutBusy(true);
+    setUserMenuOpen(false);
+    setDrawerOpen(false);
+
+    try {
+      await logout();
+      nav('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      setLogoutBusy(false);
+    }
   };
 
   const currentOrg = memberships.find((m) => m.orgId === currentOrgId);
@@ -229,8 +242,15 @@ export default function Layout() {
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] text-muted-foreground truncate flex-1">{user?.email}</div>
-            <button onClick={onLogout} className="text-muted-foreground hover:text-danger" title={t('topbar.logout')}>
-              <LogOut className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={onLogout}
+              disabled={logoutBusy}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-danger disabled:opacity-50 disabled:cursor-not-allowed"
+              title={t('topbar.logout')}
+              aria-label={t('topbar.logout')}
+            >
+              {logoutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
             </button>
           </div>
         </div>
@@ -285,6 +305,28 @@ export default function Layout() {
                 </div>
               ))}
             </nav>
+
+            <div className="border-t border-sidebar-border p-3 space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium truncate">
+                    {user?.displayName?.trim() || user?.email || t('topbar.guest')}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    {currentOrg?.orgName ?? t('topbar.noOrg')} · {role ?? '—'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                disabled={logoutBusy}
+                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background text-sm font-medium text-danger hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {logoutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+                {t('topbar.logout')}
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -373,11 +415,13 @@ export default function Layout() {
                     {t('profile.editProfile')}
                   </button>
                   <button
+                    type="button"
                     role="menuitem"
-                    onClick={async () => { setUserMenuOpen(false); await logout(); nav('/login'); }}
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted inline-flex items-center gap-2 text-danger"
+                    onClick={onLogout}
+                    disabled={logoutBusy}
+                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted inline-flex items-center gap-2 text-danger disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <LogOut className="h-4 w-4" />
+                    {logoutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
                     {t('topbar.logout')}
                   </button>
                 </div>
