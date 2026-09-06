@@ -3,7 +3,7 @@ import { collection, query, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { normalizeVietnamese } from './useProductSearch';
 
-interface Product {
+export interface Product {
   id: string;
   sku: string;
   name: string;
@@ -43,7 +43,7 @@ export function useProducts(orgId: string | null) {
     // Check cache first
     if (cache.has(sku)) {
       const cached = cache.get(sku);
-      if (cached && Date.now() - cached._cachedAt < CACHE_TTL) {
+      if (cached && Date.now() - (cached._cachedAt ?? 0) < CACHE_TTL) {
         return cached;
       }
     }
@@ -56,9 +56,9 @@ export function useProducts(orgId: string | null) {
    * Client-side search using already-loaded products.
    * Strategy:
    *   1. Normalize query + each product's name to non-diacritic lowercase
-   *   2. Exact SKU/barcode match \u2192 relevance 3
-   *   3. Prefix on SKU/name \u2192 relevance 2
-   *   4. Substring on name/sku/barcode \u2192 relevance 1
+   *   2. Exact SKU/barcode match → relevance 3
+   *   3. Prefix on SKU/name → relevance 2
+   *   4. Substring on name/sku/barcode → relevance 1
    *   5. Sort desc by relevance, return top N
    * No Firestore round-trip = instant (<10ms).
    */
