@@ -11,11 +11,11 @@ import { onAuthStateChanged, type User } from '../lib/firebase';
 import { auth } from '../lib/firebase';
 import {
   getLastOrgId,
-  ensureOwnerOrganization,
   setLastOrgId,
   type OrgMembership,
   type Role,
 } from '../lib/auth';
+import { ensureSessionMemberships } from '../lib/sessionBootstrap';
 
 interface AuthState {
   user: User | null;
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const list = await ensureOwnerOrganization(u);
+        const list = await ensureSessionMemberships(u);
 
         // Firebase may emit another auth event while the Firestore membership
         // request is still in flight. Never commit stale organization data.
