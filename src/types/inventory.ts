@@ -134,6 +134,7 @@ export type LedgerTxnType =
   | 'REVERSAL';
 
 export interface StockLedgerEntry {
+  schemaVersion: 1;
   orgId: string;
   ledgerId: string;
   idempotencyKey: string;
@@ -142,13 +143,18 @@ export interface StockLedgerEntry {
   qty: number;              // Always positive integer
   fromLocationId: string | null;
   toLocationId: string | null;
+  // Ownership is independent of physical location. Consignment moves use 0.
   ownershipDelta: -1 | 0 | 1;
   unitCost?: number;
   referenceDocType?: string;
   referenceDocId?: string;
   reversalOfLedgerId?: string;
+  // A sales issue may atomically consume an existing reservation.
+  reservationId?: string;
+  reservedQtyReleased: number;
+  sourceLineCount: number;
   reason: string;
-  status: 'POSTED';        // Only POSTED entries are immutable; DRAFT would go in a different collection
+  status: 'POSTED';        // Only POSTED entries are immutable; drafts use another collection.
   createdBy: string;
   approvedBy?: string;
   createdAt: Date;
@@ -163,6 +169,7 @@ export interface StockLedgerEntry {
 
 /** Document ID: `{sku}__{locationId}` */
 export interface InventoryBalance {
+  schemaVersion: 1;
   orgId: string;
   sku: string;
   locationId: string;
@@ -171,12 +178,14 @@ export interface InventoryBalance {
   physicalQty: number;      // On-hand at this location
   reservedQty: number;      // Allocated to confirmed/picking orders
   availableQty: number;     // physicalQty - reservedQty (enforced >= 0)
-  inTransitQty: number;     // Outbound in-transit (virtual tracking)
+  inTransitQty: number;     // Mirrors physicalQty at the virtual IN_TRANSIT location.
   lastLedgerId: string;     // Coupled with stockLedger via getAfter()
+  lastReservationId?: string; // Present on reservation-only balance updates.
   lastSaleAt?: Date;
   locationEnteredAt: Date;
   lastMovementAt: Date;
   updatedAt: Date;
+  updatedBy: string;
 }
 
 /** Build the Firestore document ID for inventoryBalances */
@@ -195,6 +204,16 @@ export function buildIdempotencyKey(
   return `${txnType}_${orgId}_${sku}_${locationId}_${referenceId}`;
 }
 
+/** Stable reservation document ID for one order line and location. */
+export function buildReservationId(
+  orgId: string,
+  orderId: string,
+  sku: string,
+  locationId: string,
+): string {
+  return `RESERVE_${orgId}_${sku}_${locationId}_${orderId}`;
+}
+
 // ─── Stock Ledger Write Request ───────────────────────────────────────────
 
 export interface StockMovementRequest {
@@ -208,6 +227,9 @@ export interface StockMovementRequest {
   unitCost?: number;
   referenceDocType?: string;
   referenceDocId: string;
+  reversalOfLedgerId?: string;
+  reservationId?: string;
+  reservedQtyReleased?: number;
   reason: string;
   idempotencyKey: string;
   createdBy: string;
@@ -221,18 +243,44 @@ export interface StockMovementRequest {
 // ─── Idempotency Key ──────────────────────────────────────────────────────
 
 export interface IdempotencyKeyDoc {
+  schemaVersion: 1;
   orgId: string;
   key: string;
   action: string;
   docId: string;
+  requestFingerprint: string;
   createdBy: string;
   createdAt: Date;
+}
+
+// ─── Stock Reservations ────────────────────────────────────────────────────
+
+export type ReservationStatus = 'ACTIVE' | 'PARTIALLY_RELEASED' | 'RELEASED';
+
+export interface StockReservation {
+  schemaVersion: 1;
+  orgId: string;
+  reservationId: string;
+  orderId: string;
+  sku: string;
+  locationId: string;
+  qty: number;
+  releasedQty: number;
+  status: ReservationStatus;
+  createdBy: string;
+  createdAt: Date;
+  releasedBy?: string;
+  releasedAt?: Date;
+  lastReleaseLedgerId?: string;
 }
 
 // ─── Aggregate Counters ───────────────────────────────────────────────────
 
 export interface InventorySummaryAggregate {
+  schemaVersion: 1;
   orgId: string;
+  /** Unit-aware total; totalOwnedPairs is retained for backward compatibility. */
+  totalOwnedQty: number;
   totalOwnedPairs: number;
   mainAvailable: number;
   reserved: number;
@@ -240,7 +288,9 @@ export interface InventorySummaryAggregate {
   consignedAtStores: number;
   damagedQty: number;
   byCategory: Record<SkuCategory, number>;
+  lastLedgerId: string;
   updatedAt: Date;
+  updatedBy: string;
 }
 
 // ─── Store Management (Phase 2) ───────────────────────────────────────────

@@ -7,73 +7,208 @@ service cloud.firestore {
     function uid() { return request.auth.uid; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
-
-    function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128;
-    }
+    function isValidId(id) { return id is string && id.size() > 0 && id.size() <= 128; }
     function isValidSku(sku) {
       return sku is string && sku.size() > 0 && sku.size() <= 80
         && sku.matches('^[a-zA-Z0-9_\\-.@]+$');
     }
+    function userPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid()); }
+    function orgPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId); }
+    function locationPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/locations/$(id); }
+    function warehousePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/warehouses/$(id); }
+    function storePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stores/$(id); }
+    function ledgerPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stockLedger/$(id); }
+    function balancePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/inventoryBalances/$(id); }
+    function reservationPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stockReservations/$(id); }
+    function idempotencyPath(orgId, key) { return /databases/$(database)/documents/organizations/$(orgId)/idempotencyKeys/$(key); }
 
-    // ─── Organization member lookup ───────────────────────────────────────
-    function tokenRole(orgId) {
-      return isSignedIn()
-        && 'orgId' in request.auth.token
-        && request.auth.token.orgId == orgId
-        && 'role' in request.auth.token
-        ? request.auth.token.role : null;
-    }
+    // Membership documents are authoritative; stale custom claims cannot grant access.
     function isOwnerByUid(orgId) {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/organizations/$(orgId))
-        && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == uid();
+      return isSignedIn() && exists(orgPath(orgId)) && get(orgPath(orgId)).data.ownerUid == uid();
     }
     function memberRoleRaw(orgId) {
-      return tokenRole(orgId) != null ? tokenRole(orgId)
-        : exists(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid()))
-          ? get(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())).data.role
-          : isOwnerByUid(orgId) ? 'owner'
-          : null;
+      return isSignedIn() && exists(userPath(orgId)) ? get(userPath(orgId)).data.role
+        : isOwnerByUid(orgId) ? 'owner' : null;
     }
-    // Map legacy 6-role to 9-role (no privilege escalation)
+    function validRole(r) {
+      return r in ['owner', 'admin', 'thukho', 'ketoankho', 'nhanviensale', 'khach3pl',
+        'OWNER', 'ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'SALES_MANAGER',
+        'SALES_STAFF', 'STORE_MANAGER', 'ACCOUNTANT', 'AUDITOR'];
+    }
     function role(orgId) {
       let r = memberRoleRaw(orgId);
-      return r == 'owner' ? 'OWNER'
-        : r == 'admin' ? 'ADMIN'
-        : r == 'thukho' ? 'WAREHOUSE_MANAGER'
-        : r == 'ketoankho' ? 'ACCOUNTANT'
-        : r == 'nhanviensale' ? 'SALES_STAFF'
-        : r == 'khach3pl' ? 'STORE_MANAGER'
-        : r; // already OWNER, ADMIN, WAREHOUSE_MANAGER, etc.
+      return r == 'owner' ? 'OWNER' : r == 'admin' ? 'ADMIN'
+        : r == 'thukho' ? 'WAREHOUSE_MANAGER' : r == 'ketoankho' ? 'ACCOUNTANT'
+        : r == 'nhanviensale' ? 'SALES_STAFF' : r == 'khach3pl' ? 'STORE_MANAGER' : r;
     }
-
     function isMember(orgId) {
-      return isSignedIn() && isValidId(orgId) && memberRoleRaw(orgId) != null;
+      return isSignedIn() && isValidId(orgId) && memberRoleRaw(orgId) != null && validRole(memberRoleRaw(orgId));
     }
-    function isAdmin(orgId) {
-      return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN'];
-    }
-    function isOwner(orgId) {
-      return isMember(orgId) && role(orgId) == 'OWNER';
-    }
-    function isAuditor(orgId) {
-      return isMember(orgId) && role(orgId) == 'AUDITOR';
-    }
+    function isAdmin(orgId) { return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN']; }
+    function isOwner(orgId) { return isMember(orgId) && role(orgId) == 'OWNER'; }
+    function isAuditor(orgId) { return isMember(orgId) && role(orgId) == 'AUDITOR'; }
+    function isStoreManager(orgId) { return isMember(orgId) && role(orgId) == 'STORE_MANAGER'; }
     function canMutateStock(orgId) {
       return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF'];
+    }
+    function canApproveStock(orgId) {
+      return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'WAREHOUSE_MANAGER'];
     }
     function canReadCost(orgId) {
       return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER'];
     }
     function canManageOrders(orgId) {
-      return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'SALES_MANAGER', 'SALES_STAFF'];
+      return isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'WAREHOUSE_MANAGER', 'SALES_MANAGER', 'SALES_STAFF'];
     }
-    function isStoreManager(orgId) { return role(orgId) == 'STORE_MANAGER'; }
     function hasStoreAccess(orgId, storeId) {
-      return !isStoreManager(orgId)
-        || (storeId != null && storeId in
-            get(/databases/$(database)/documents/organizations/$(orgId)/users/$(uid())).data.storeIds);
+      return isStoreManager(orgId) && storeId is string && exists(userPath(orgId))
+        && 'storeIds' in get(userPath(orgId)).data && storeId in get(userPath(orgId)).data.storeIds;
+    }
+    function isVirtualLocation(id) { return id in ['IN_TRANSIT', 'QC', 'DAMAGED']; }
+    function hasLocationAccess(orgId, locationId) {
+      if (!isMember(orgId) || !isValidId(locationId)) return false;
+      if (isStoreManager(orgId)) {
+        if (isVirtualLocation(locationId)) return false;
+        if (exists(locationPath(orgId, locationId))) {
+          let d = get(locationPath(orgId, locationId)).data;
+          return 'storeId' in d && hasStoreAccess(orgId, d.storeId);
+        }
+        return exists(storePath(orgId, locationId)) && hasStoreAccess(orgId, locationId);
+      }
+      if (role(orgId) == 'WAREHOUSE_STAFF') {
+        return exists(userPath(orgId)) && 'warehouseAccess' in get(userPath(orgId)).data
+          && locationId in get(userPath(orgId)).data.warehouseAccess;
+      }
+      return true;
+    }
+    function canListRestrictedStock(orgId) {
+      return isMember(orgId) && !isStoreManager(orgId) && role(orgId) != 'WAREHOUSE_STAFF';
+    }
+
+    // ─── P1 validation helpers ─────────────────────────────────────────────
+    function isTxnType(t) {
+      return t in ['OPENING_BALANCE', 'PURCHASE_RECEIPT', 'SALES_ISSUE', 'TRANSFER_OUT',
+        'TRANSFER_IN', 'CONSIGNMENT_OUT', 'CONSIGNMENT_RETURN', 'CUSTOMER_RETURN',
+        'SUPPLIER_RETURN', 'STOCK_ADJUSTMENT', 'DAMAGE', 'INVENTORY_COUNT', 'REVERSAL'];
+    }
+    function isLocationType(t) { return t in ['MAIN', 'WHOLESALE', 'RETAIL_LIVE', 'QC', 'DAMAGED', 'STORE', 'IN_TRANSIT']; }
+    function balanceLocationType(orgId, id) {
+      if (isVirtualLocation(id)) return id;
+      if (exists(locationPath(orgId, id))) {
+        let d = get(locationPath(orgId, id)).data;
+        return d.orgId == orgId && d.isActive != false && isLocationType(d.type) ? d.type : null;
+      }
+      if (exists(warehousePath(orgId, id))) {
+        let d = get(warehousePath(orgId, id)).data;
+        return (!('orgId' in d) || d.orgId == orgId) && d.active != false
+          ? (d.type == 'transit' ? 'IN_TRANSIT' : 'MAIN') : null;
+      }
+      return null;
+    }
+    function validLocationRef(orgId, id) {
+      return id == null || isVirtualLocation(id) || balanceLocationType(orgId, id) != null;
+    }
+    function validProductRef(orgId, sku) {
+      return exists(/databases/$(database)/documents/organizations/$(orgId)/products/$(sku))
+        && (!('orgId' in get(/databases/$(database)/documents/organizations/$(orgId)/products/$(sku)).data)
+          || get(/databases/$(database)/documents/organizations/$(orgId)/products/$(sku)).data.orgId == orgId)
+        && (!('sku' in get(/databases/$(database)/documents/organizations/$(orgId)/products/$(sku)).data)
+          || get(/databases/$(database)/documents/organizations/$(orgId)/products/$(sku)).data.sku == sku);
+    }
+    function validLedgerBase(d, orgId, ledgerId) {
+      return d.schemaVersion == 1 && d.orgId == orgId && d.ledgerId == ledgerId
+        && d.status == 'POSTED' && isTxnType(d.txnType) && isValidSku(d.sku)
+        && d.qty is int && d.qty > 0 && d.ownershipDelta in [-1, 0, 1]
+        && (d.fromLocationId == null || isValidId(d.fromLocationId))
+        && (d.toLocationId == null || isValidId(d.toLocationId))
+        && (d.fromLocationId == null || d.toLocationId == null || d.fromLocationId != d.toLocationId)
+        && validLocationRef(orgId, d.fromLocationId) && validLocationRef(orgId, d.toLocationId)
+        && isValidId(d.idempotencyKey) && isValidId(d.referenceDocId)
+        && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 500
+        && d.sourceLineCount is int && d.sourceLineCount >= 1
+        && d.reservedQtyReleased is int && d.reservedQtyReleased >= 0 && d.reservedQtyReleased <= d.qty
+        && isValidId(d.createdBy) && d.createdAt == request.time
+        && (!('unitCost' in d) || (d.unitCost is number && d.unitCost >= 0))
+        && (!('referenceDocType' in d) || (d.referenceDocType is string && d.referenceDocType.size() <= 80))
+        && (!('reversalOfLedgerId' in d) || isValidId(d.reversalOfLedgerId))
+        && (!('reservationId' in d) || isValidId(d.reservationId))
+        && (!('countedBy' in d) || isValidId(d.countedBy))
+        && (!('verifiedBy' in d) || isValidId(d.verifiedBy))
+        && (!('effectiveDate' in d) || (d.effectiveDate is string && d.effectiveDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && validProductRef(orgId, d.sku);
+    }
+    function validLedgerActor(d, orgId) {
+      if (d.txnType in ['OPENING_BALANCE', 'STOCK_ADJUSTMENT', 'INVENTORY_COUNT', 'REVERSAL']) {
+        return canApproveStock(orgId) && 'approvedBy' in d && d.approvedBy == uid()
+          && d.createdBy != uid() && d.approvedAt == request.time;
+      }
+      return d.createdBy == uid() && !('approvedBy' in d);
+    }
+    function canPostTxn(orgId, t) {
+      let r = role(orgId);
+      return canMutateStock(orgId)
+        || (r in ['SALES_MANAGER', 'SALES_STAFF'] && t in ['SALES_ISSUE', 'CUSTOMER_RETURN'])
+        || (r == 'STORE_MANAGER' && t in ['CONSIGNMENT_OUT', 'CONSIGNMENT_RETURN', 'CUSTOMER_RETURN']);
+    }
+    function validMovementShape(d) {
+      let hasFrom = d.fromLocationId != null;
+      let hasTo = d.toLocationId != null;
+      return (d.txnType == 'OPENING_BALANCE' && !hasFrom && hasTo && d.ownershipDelta == 1)
+        || (d.txnType == 'PURCHASE_RECEIPT' && !hasFrom && hasTo && d.ownershipDelta == 1)
+        || (d.txnType == 'SALES_ISSUE' && hasFrom && !hasTo && d.ownershipDelta == -1)
+        || (d.txnType == 'TRANSFER_OUT' && hasFrom && hasTo && d.toLocationId == 'IN_TRANSIT' && d.ownershipDelta == 0)
+        || (d.txnType == 'TRANSFER_IN' && hasFrom && hasTo && d.fromLocationId == 'IN_TRANSIT' && d.ownershipDelta == 0)
+        || (d.txnType in ['CONSIGNMENT_OUT', 'CONSIGNMENT_RETURN'] && hasFrom && hasTo && d.ownershipDelta == 0)
+        || (d.txnType == 'CUSTOMER_RETURN' && !hasFrom && hasTo && d.ownershipDelta == 1)
+        || (d.txnType == 'SUPPLIER_RETURN' && hasFrom && !hasTo && d.ownershipDelta == -1)
+        || (d.txnType in ['STOCK_ADJUSTMENT', 'INVENTORY_COUNT'] && hasFrom != hasTo
+          && d.ownershipDelta == (hasTo ? 1 : -1))
+        || (d.txnType == 'DAMAGE' && hasFrom
+          && ((!hasTo && d.ownershipDelta == -1) || (hasTo && d.ownershipDelta == 0)));
+    }
+    function validIdempotencyLedgerLink(d, orgId, key) {
+      return !exists(idempotencyPath(orgId, key)) && existsAfter(idempotencyPath(orgId, key))
+        && getAfter(idempotencyPath(orgId, key)).data.schemaVersion == 1
+        && getAfter(idempotencyPath(orgId, key)).data.orgId == orgId
+        && getAfter(idempotencyPath(orgId, key)).data.key == key
+        && getAfter(idempotencyPath(orgId, key)).data.action == d.txnType
+        && getAfter(idempotencyPath(orgId, key)).data.docId == d.ledgerId
+        && getAfter(idempotencyPath(orgId, key)).data.createdBy == d.createdBy
+        && getAfter(idempotencyPath(orgId, key)).data.requestFingerprint is string
+        && getAfter(idempotencyPath(orgId, key)).data.requestFingerprint.size() > 0;
+    }
+    function validReservationRelease(d, orgId) {
+      if (!('reservationId' in d)) return d.reservedQtyReleased == 0;
+      if (d.txnType != 'SALES_ISSUE' || d.reservedQtyReleased <= 0
+        || !exists(reservationPath(orgId, d.reservationId)) || !existsAfter(reservationPath(orgId, d.reservationId))) return false;
+      let before = get(reservationPath(orgId, d.reservationId)).data;
+      let after = getAfter(reservationPath(orgId, d.reservationId)).data;
+      return before.orgId == orgId && before.sku == d.sku && before.locationId == d.fromLocationId
+        && before.status in ['ACTIVE', 'PARTIALLY_RELEASED']
+        && after.releasedQty == before.releasedQty + d.reservedQtyReleased
+        && after.releasedQty <= after.qty
+        && after.status == (after.releasedQty == after.qty ? 'RELEASED' : 'PARTIALLY_RELEASED')
+        && after.releasedBy == d.createdBy && after.lastReleaseLedgerId == d.ledgerId;
+    }
+    function validReversal(d, orgId, originalId) {
+      if (d.txnType != 'REVERSAL') return true;
+      if (!exists(ledgerPath(orgId, originalId))) return false;
+      let o = get(ledgerPath(orgId, originalId)).data;
+      return o.orgId == orgId && o.status == 'POSTED' && o.txnType != 'REVERSAL'
+        && o.reservedQtyReleased == 0 && d.reversalOfLedgerId == originalId
+        && d.referenceDocType == 'STOCK_LEDGER' && d.referenceDocId == originalId
+        && d.sku == o.sku && d.qty == o.qty && d.fromLocationId == o.toLocationId
+        && d.toLocationId == o.fromLocationId
+        && d.ownershipDelta == (o.ownershipDelta == 1 ? -1 : o.ownershipDelta == -1 ? 1 : 0)
+        && d.idempotencyKey == 'REVERSAL_' + originalId;
+    }
+    function validMovementLocationAccess(d, orgId) {
+      if (isStoreManager(orgId)) {
+        return (d.txnType == 'CONSIGNMENT_OUT' && hasLocationAccess(orgId, d.toLocationId))
+          || (d.txnType in ['CONSIGNMENT_RETURN', 'CUSTOMER_RETURN'] && hasLocationAccess(orgId, d.toLocationId));
+      }
+      return (d.fromLocationId == null || hasLocationAccess(orgId, d.fromLocationId))
+        && (d.toLocationId == null || hasLocationAccess(orgId, d.toLocationId));
     }
 
     // ─── Default deny ─────────────────────────────────────────────────────
