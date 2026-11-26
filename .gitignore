@@ -1,4 +1,3 @@
-```gitignore
 # Dependencies
 node_modules/
 
@@ -150,4 +149,9 @@ public/
 ehthumbs.db
 Thumbs.db
 Icon?
-```.claude/worktrees/
+.claude/worktrees/
+
+# Firebase credentials & user exports
+firebase-service-account.json
+firebase-users.json
+*service-account*.json

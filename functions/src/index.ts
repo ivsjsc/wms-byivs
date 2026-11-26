@@ -181,7 +181,15 @@ export const createUserProfile = onCall({
     // Force redeployment by adding unique timestamp
     console.log('createUserProfile deployment timestamp:', Date.now());
     
-    const uid = assertString(request.data?.uid, 'uid');
+    // Enforce caller identity — never trust client-supplied uid
+    const uid = request.auth.uid;
+    if (request.data?.uid !== undefined && request.data.uid !== uid) {
+      throw new HttpsError('permission-denied', 'Không được phép tạo hồ sơ cho người dùng khác.');
+    }
+    if (uid.startsWith('sub_') || request.auth.token.accountType === 'subAccount') {
+      throw new HttpsError('permission-denied', 'Tài khoản phụ không có quyền tạo tổ chức chủ sở hữu.');
+    }
+
     const displayName = assertString(request.data?.displayName, 'displayName', 128);
     const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
 
@@ -191,6 +199,12 @@ export const createUserProfile = onCall({
     // Create default organization for new users
     const orgId = `org-${uid.slice(0, 10)}`;
     const orgName = organization || `${displayName} – Kho`;
+
+    // Prevent hijacking an existing organization owned by another user
+    const existingOrg = await db.doc(`organizations/${orgId}`).get();
+    if (existingOrg.exists && existingOrg.get('ownerUid') !== uid) {
+      throw new HttpsError('permission-denied', 'Tổ chức đã tồn tại và thuộc về người dùng khác.');
+    }
 
     // Create organization document
     await db.doc(`organizations/${orgId}`).set({
