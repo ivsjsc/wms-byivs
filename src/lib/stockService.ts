@@ -132,8 +132,8 @@ function compact(value: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 }
 function assertDocumentId(value: string, label: string): void {
-  if (!value || value.length > 128 || !ID_PATTERN.test(value)) {
-    throw new StockServiceError('INVALID_REQUEST', `${label} must be a valid document ID (1-128 characters)`);
+  if (!value || value.length > 1024 || !ID_PATTERN.test(value)) {
+    throw new StockServiceError('INVALID_REQUEST', `${label} must be a valid document ID (1-1024 characters)`);
   }
 }
 function assertPositiveQty(qty: number, label = 'qty'): void {
@@ -142,8 +142,10 @@ function assertPositiveQty(qty: number, label = 'qty'): void {
   }
 }
 function parseLocation(id: string, data: Record<string, unknown>, path: string, normalized: boolean, orgId: string): ResolvedLocation {
-  if ((normalized ? data.orgId !== orgId : data.orgId !== undefined && data.orgId !== orgId) ||
-      (normalized ? data.isActive : data.active) === false) {
+  const inactive = normalized
+    ? data.isActive === false
+    : data.active === false || data.isActive === false;
+  if ((normalized ? data.orgId !== orgId : data.orgId !== undefined && data.orgId !== orgId) || inactive) {
     throw new StockServiceError('ORG_MISMATCH', `Location ${id} is not active in ${orgId}`);
   }
   const type = (normalized ? data.type : data.type === 'transit' ? 'IN_TRANSIT' : 'MAIN') as LocationType;
@@ -365,6 +367,9 @@ function groupMovements(requests: StockMovementRequest[]): MovementGroup[] {
   for (const group of result) {
     const reasons = [...new Set(group.requests.map((r) => r.reason.trim()))];
     group.reason = reasons.join('; ');
+    if (group.reason.length > 500) {
+      throw new StockServiceError('INVALID_REQUEST', 'Aggregated movement reason exceeds 500 characters');
+    }
     const costLines = group.requests.filter((r) => r.unitCost !== undefined);
     group.unitCost = costLines.length === group.requests.length
       ? costLines.reduce((sum, r) => sum + (r.unitCost ?? 0) * r.qty, 0) / group.qty
@@ -742,7 +747,7 @@ export async function postBatchStockMovements(
         locationEnteredAt: change.exists ? balanceByKey.get(inventoryBalanceId(change.sku, change.locationId))!.data.locationEnteredAt : now,
         lastMovementAt: now,
         updatedAt: now,
-        updatedBy: first.createdBy,
+        updatedBy: change.group.requests[0].approvedBy ?? first.createdBy,
       });
       if (change.exists) txn.update(ref, payload);
       else txn.set(ref, payload);

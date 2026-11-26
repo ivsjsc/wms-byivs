@@ -8,6 +8,7 @@ export default {
   moduleFileExtensions: ['js', 'ts', 'json'],
   transform: {},
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
+  testPathIgnorePatterns: ['/node_modules/', '/.claude/worktrees/'],
   verbose: true,
   testTimeout: 30000,
   clearMocks: true
