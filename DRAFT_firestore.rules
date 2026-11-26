@@ -568,6 +568,7 @@ service cloud.firestore {
           && (incoming().txnType == 'REVERSAL'
             ? validReversal(incoming(), orgId)
             : validMovementShape(incoming()))
+          && validProductRef(orgId, incoming().sku)
           && validMovementLocationTypes(incoming(), orgId)
           && validIdempotencyLedgerLink(incoming(), orgId, incoming().idempotencyKey)
           && validLedgerBalanceLink(incoming(), orgId);
