@@ -28,7 +28,10 @@ jobs:
       - name: Build web project
         run: npm run build
 
+      # Pull requests validate the production build but must never publish to the
+      # live Firebase channel. Hosting deploys only after the change reaches main.
       - name: Deploy to Firebase Hosting
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
