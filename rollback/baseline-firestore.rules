@@ -1,0 +1,308 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helpers ────────────────────────────────────────────────────
+    function isSignedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+    
+    function isValidSku(sku) {
+      return sku is string
+        && sku.size() > 0
+        && sku.size() <= 50
+        && sku.matches('^[a-zA-Z0-9_\\-.@]+$');
+    }
+    
+    function isValidInventoryId(id) {
+      return id is string && id.matches('^[^\\-]+-[^\\-]+-[^\\-]+$');
+    }
+
+    function userPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
+    }
+    function orgPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    function tokenRole(orgId) {
+      return isSignedIn()
+        && 'orgId' in request.auth.token
+        && request.auth.token.orgId == orgId
+        && 'role' in request.auth.token
+        ? request.auth.token.role : null;
+    }
+
+    function isOwnerByUid(orgId) {
+      return isSignedIn()
+        && exists(orgPath(orgId))
+        && get(orgPath(orgId)).data.ownerUid == uid();
+    }
+
+    function memberRole(orgId) {
+      return tokenRole(orgId) != null ? tokenRole(orgId)
+        : exists(userPath(orgId)) ? get(userPath(orgId)).data.role
+        : isOwnerByUid(orgId) ? 'owner'
+        : null;
+    }
+
+    function isMember(orgId) {
+      return isSignedIn() && isValidId(orgId) && memberRole(orgId) != null;
+    }
+    function isAdmin(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
+    }
+    function isOwner(orgId) {
+      return isMember(orgId) && memberRole(orgId) == 'owner';
+    }
+    function canManageStock(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
+    }
+    function canManageOrders(orgId) {
+      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale'];
+    }
+
+    function validOrg(d, orgId) { return d.orgId == orgId; }
+    
+    // ─── Data validation functions ───────────────────────────────────
+    function hasValidProductData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().sku is string 
+        && isValidSku(incoming().sku)
+        && incoming().name is string
+        && incoming().name.size() >= 2
+        && incoming().name.size() <= 200;
+    }
+    
+    function hasValidTransactionData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().type is string
+        && incoming().type in ['IN', 'OUT', 'ADJ', 'TRF', 'STOCKTAKE']
+        && incoming().items is list
+        && incoming().items.size() > 0;
+    }
+    
+    function hasValidInventoryData(orgId) {
+      return incoming().orgId == orgId
+        && incoming().quantity is number;
+    }
+
+    // ─── Default deny ───────────────────────────────────────────────
+    match /{document=**} { allow read, write: if false; }
+
+    // ─── userIndex (per-user index of org memberships) ──────────────
+    match /userIndex/{userId} {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn() && uid() == userId
+        && incoming().uid == uid() && incoming().orgs is list;
+      allow delete: if false;
+    }
+
+    // ─── subAccountSecrets (server-only) ────────────────────────────
+    match /subAccountSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
+    // ─── organizations ──────────────────────────────────────────────
+    match /organizations/{orgId} {
+      allow get: if isMember(orgId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(orgId)
+        && validOrg(incoming(), orgId)
+        && incoming().ownerUid == uid();
+
+      allow update: if isOwner(orgId)
+        && validOrg(incoming(), orgId)
+        && incoming().ownerUid == existing().ownerUid;
+      allow delete: if isOwner(orgId);
+
+      // ── Users (org membership) ──
+      match /users/{userId} {
+        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow create: if (isAdmin(orgId) && validOrg(incoming(), orgId))
+          || (uid() == userId && isOwnerByUid(orgId));
+        allow update: if (uid() == userId || isAdmin(orgId));
+        allow delete: if isAdmin(orgId);
+      }
+      match /users {
+        allow list: if isAdmin(orgId);
+      }
+
+      // ── User profiles (Enhanced) ──
+      match /userProfiles/{userId} {
+        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow create, update: if (isAdmin(orgId) || uid() == userId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── User preferences ──
+      match /users/{userId}/preferences/{preferenceId} {
+        allow read, create, update, delete: if isMember(orgId) && uid() == userId;
+      }
+
+      // ── subAccounts ──
+      match /subAccounts/{username} {
+        allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
+        allow create, update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
+      }
+      match /subAccounts {
+        allow list: if isAdmin(orgId);
+      }
+
+      // ── Notifications ──
+      match /notifications/{notificationId} {
+        allow read: if isMember(orgId) && resource.data.userId == uid();
+        allow create: if isMember(orgId) && incoming().userId == uid();
+        allow update: if isMember(orgId) && resource.data.userId == uid();
+        allow delete: if isMember(orgId) && (resource.data.userId == uid() || isAdmin(orgId));
+      }
+      match /notifications {
+        allow list: if isMember(orgId);
+      }
+
+      // ── Audit logs (immutable, append-only) ──
+      match /auditLogs/{logId} {
+        allow read: if isMember(orgId);
+        // Lenient create: any member can write audit log for themselves.
+        // The `immutable: true` marker is recommended but optional.
+        allow create: if isMember(orgId) && incoming().userId == uid();
+        allow update, delete: if false;
+      }
+      match /auditLogs {
+        allow list: if isMember(orgId);
+      }
+
+      // ── Products ──
+      match /products/{sku} {
+        allow read: if isMember(orgId);
+        allow create: if canManageStock(orgId) && hasValidProductData(orgId);
+        allow update: if canManageStock(orgId) && hasValidProductData(orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /{childColl}/{childId} {
+          allow read: if isMember(orgId);
+          allow create, update: if canManageStock(orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      // ── Warehouses ──
+      match /warehouses/{warehouseId} {
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId);
+      }
+
+      // ── Inventory ──
+      match /inventory/{inventoryId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageStock(orgId) && hasValidInventoryData(orgId) && isValidInventoryId(inventoryId);
+        allow update: if canManageStock(orgId) && hasValidInventoryData(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Transactions (Inbound / Outbound) ──
+      match /transactions/{txnId} {
+        allow read: if isMember(orgId);
+        allow create: if canManageStock(orgId) && hasValidTransactionData(orgId);
+        allow update: if canManageStock(orgId)
+          && (existing().status != 'LOCKED' || isAdmin(orgId))
+          && hasValidTransactionData(orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /{subColl}/{subId} {
+          allow read: if isMember(orgId);
+          allow create, update: if canManageStock(orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      // ── Orders ──
+      match /orders/{orderId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageOrders(orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /{subColl}/{subId} {
+          allow read: if isMember(orgId);
+          allow create, update: if canManageOrders(orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      // ── Transfers ──
+      match /transfers/{transferId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Stocktakes ──
+      match /stocktakes/{stocktakeId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Containers (Logistics) ──
+      match /containers/{containerId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Suppliers (master data) ──
+      match /suppliers/{supplierId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Customers (master data) ──
+      match /customers/{customerId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+
+        match /contacts/{contactId} {
+          allow read: if isMember(orgId);
+          allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
+          allow delete: if isAdmin(orgId);
+        }
+      }
+
+      // ── Carriers (master data) ──
+      match /carriers/{carrierId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Invoices (Purchase / Sales) ──
+      match /invoices/{invoiceId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId) || canManageOrders(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Batches ──
+      match /batches/{batchId} {
+        allow read: if isMember(orgId);
+        allow create, update: if canManageStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Settings ──
+      match /settings/{settingId} {
+        allow read: if isMember(orgId);
+        allow create, update, delete: if isAdmin(orgId);
+      }
+    }
+  }
+}

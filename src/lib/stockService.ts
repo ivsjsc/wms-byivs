@@ -31,6 +31,81 @@ import {
 } from '../types/inventory';
 // Leave headroom below Firestore's 500-document transaction limit.
 export const MAX_TXN_DOCS = 490;
+// Bound distinct movement groups per atomic transaction to stay within Firestore
+// Security Rules' 20 document access-call limit (get/exists/getAfter per batch/txn).
+export const MAX_MOVEMENTS_PER_TXN = 5;
+export const MAX_RULES_ACCESS_CALLS = 20;
+export const MAX_CONTENTION_RETRIES = 3;
+
+export interface ContentionRetryStats {
+  retries: number;
+  exhausted: number;
+}
+
+const contentionRetryStats: ContentionRetryStats = {
+  retries: 0,
+  exhausted: 0,
+};
+
+export function getContentionRetryStats(): Readonly<ContentionRetryStats> {
+  return { ...contentionRetryStats };
+}
+
+export function resetContentionRetryStats(): void {
+  contentionRetryStats.retries = 0;
+  contentionRetryStats.exhausted = 0;
+}
+
+export function estimateRulesAccessCalls(groups: { requests: StockMovementRequest[] }[]): number {
+  // Base shared reads per transaction: users/{uid} (+ owner fallback organizations/{orgId}).
+  let calls = 2;
+  for (const group of groups) {
+    const req = group.requests[0];
+    // getAfter(idempotencyKeys/{key}) + getAfter(stockLedger/{ledgerId})
+    calls += 2;
+    if (req.fromLocationId) calls += 1; // getAfter(balance_from)
+    if (req.toLocationId) calls += 1;   // getAfter(balance_to)
+    if (req.txnType === 'REVERSAL') calls += 1; // get(originalLedger)
+    if (req.reservationId) calls += 3; // get(res) + getAfter(res) + exists(ledger)
+    if (
+      req.txnType === 'CONSIGNMENT_OUT' ||
+      req.txnType === 'CONSIGNMENT_RETURN' ||
+      (req.txnType === 'DAMAGE' && req.toLocationId)
+    ) {
+      calls += 1; // balanceLocationType
+    }
+  }
+  return calls;
+}
+
+/**
+ * Post a large batch by splitting into atomic chunks that each stay within
+ * MAX_MOVEMENTS_PER_TXN (5) and MAX_RULES_ACCESS_CALLS (20).
+ * Note: each chunk is atomic; across chunks, idempotency keys ensure safe retry.
+ */
+export async function postChunkedStockMovements(
+  db: Firestore,
+  rawItems: StockMovementRequest[],
+): Promise<string[]> {
+  if (rawItems.length === 0) return [];
+  const results: string[] = [];
+  let chunk: StockMovementRequest[] = [];
+  for (const item of rawItems) {
+    const candidate = [...chunk, item];
+    const uniqueGroups = new Set(candidate.map((r) => `${r.txnType}|${r.sku}|${r.fromLocationId ?? ''}|${r.toLocationId ?? ''}|${r.reservationId ?? ''}`)).size;
+    const estCalls = estimateRulesAccessCalls(candidate.map((r) => ({ requests: [r] })));
+    if (chunk.length > 0 && (uniqueGroups > MAX_MOVEMENTS_PER_TXN || estCalls > MAX_RULES_ACCESS_CALLS)) {
+      results.push(...(await postBatchStockMovements(db, chunk)));
+      chunk = [item];
+    } else {
+      chunk = candidate;
+    }
+  }
+  if (chunk.length > 0) {
+    results.push(...(await postBatchStockMovements(db, chunk)));
+  }
+  return results;
+}
 const ID_PATTERN = /^[A-Za-z0-9_.@-]+$/;
 const SKU_PATTERN = /^[A-Za-z0-9_.@-]+$/;
 const LOCATION_TYPES: LocationType[] = ['MAIN', 'WHOLESALE', 'RETAIL_LIVE', 'QC', 'DAMAGED', 'STORE', 'IN_TRANSIT'];
@@ -61,6 +136,12 @@ const MOVEMENT_SHAPES: Record<LedgerTxnType, MovementShape> = {
   INVENTORY_COUNT: { from: 'either', to: 'either', ownership: null },
   REVERSAL: { from: 'either', to: 'either', ownership: null },
 };
+/**
+ * Aggregated movement group targeting a single ledger entry.
+ * Invariant: every request in `requests` shares the exact same `txnType`, `sku`,
+ * `fromLocationId`, `toLocationId`, `ownershipDelta`, `referenceDocId`, `createdBy`,
+ * `approvedBy`, and `reservationId` (guaranteed by `groupMovements` key and runtime guard).
+ */
 interface MovementGroup {
   key: string;
   requests: StockMovementRequest[];
@@ -101,7 +182,7 @@ interface BalanceChange {
 }
 export class StockServiceError extends Error {
   constructor(
-    public code: 'DUPLICATE_REQUEST' | 'IDEMPOTENCY_CONFLICT' | 'INSUFFICIENT_STOCK' | 'NEGATIVE_STOCK' | 'CORRUPT_BALANCE' | 'INVALID_QUANTITY' | 'INVALID_REQUEST' | 'ORG_MISMATCH' | 'TRANSACTION_LIMIT' | 'NOT_FOUND' | 'APPROVAL_REQUIRED' | 'RESERVATION_CONFLICT' | 'PERMISSION_DENIED',
+    public code: 'DUPLICATE_REQUEST' | 'IDEMPOTENCY_CONFLICT' | 'INSUFFICIENT_STOCK' | 'NEGATIVE_STOCK' | 'CORRUPT_BALANCE' | 'INVALID_QUANTITY' | 'INVALID_REQUEST' | 'ORG_MISMATCH' | 'TRANSACTION_LIMIT' | 'NOT_FOUND' | 'APPROVAL_REQUIRED' | 'RESERVATION_CONFLICT' | 'PERMISSION_DENIED' | 'CONTENTION_RETRY_EXHAUSTED',
     message: string,
   ) {
     super(message);
@@ -141,6 +222,17 @@ function assertPositiveQty(qty: number, label = 'qty'): void {
   if (!Number.isSafeInteger(qty) || qty <= 0) {
     throw new StockServiceError('INVALID_QUANTITY', `${label} must be a positive safe integer`);
   }
+}
+/**
+ * Guard that an integer delta or counter field is a safe integer and normalize
+ * IEEE-754 negative zero (-0) to +0 so Firebase SDK always serializes it as
+ * integerValue instead of doubleValue (-0.0).
+ */
+export function normalizeIntDelta(value: number, label = 'delta'): number {
+  if (!Number.isSafeInteger(value)) {
+    throw new StockServiceError('INVALID_QUANTITY', `${label} must be a safe integer`);
+  }
+  return value === 0 ? 0 : value;
 }
 function parseLocation(id: string, data: Record<string, unknown>, path: string, normalized: boolean, orgId: string): ResolvedLocation {
   const inactive = normalized
@@ -212,8 +304,8 @@ function validateMovement(request: StockMovementRequest): void {
   if (request.referenceDocType && request.referenceDocType.length > 80) {
     throw new StockServiceError('INVALID_REQUEST', 'referenceDocType must not exceed 80 characters');
   }
-  if (request.unitCost !== undefined && (!Number.isFinite(request.unitCost) || request.unitCost < 0)) {
-    throw new StockServiceError('INVALID_REQUEST', 'unitCost must be a finite non-negative number');
+  if (request.unitCost !== undefined && (!Number.isSafeInteger(request.unitCost) || request.unitCost < 0)) {
+    throw new StockServiceError('INVALID_QUANTITY', 'unitCost must be a non-negative safe integer (minor currency units)');
   }
   if (request.effectiveDate !== undefined &&
       (!/^\d{4}-\d{2}-\d{2}$/.test(request.effectiveDate) || Number.isNaN(Date.parse(request.effectiveDate)))) {
@@ -366,16 +458,26 @@ function groupMovements(requests: StockMovementRequest[]): MovementGroup[] {
   }
   const result = [...groups.values()];
   for (const group of result) {
+    const groupTxnType = group.requests[0].txnType;
+    if (!group.requests.every((r) => r.txnType === groupTxnType)) {
+      throw new StockServiceError('INVALID_REQUEST', 'Movement group contains mixed txnType values');
+    }
     const reasons = [...new Set(group.requests.map((r) => r.reason.trim()))];
     group.reason = reasons.join('; ');
     if (group.reason.length > 500) {
       throw new StockServiceError('INVALID_REQUEST', 'Aggregated movement reason exceeds 500 characters');
     }
     const costLines = group.requests.filter((r) => r.unitCost !== undefined);
-    group.unitCost = costLines.length === group.requests.length
-      ? costLines.reduce((sum, r) => sum + (r.unitCost ?? 0) * r.qty, 0) / group.qty
-      : undefined;
-    if (!Number.isSafeInteger(group.qty) || (group.unitCost !== undefined && !Number.isFinite(group.unitCost))) {
+    if (costLines.length === group.requests.length) {
+      const weightedTotal = costLines.reduce((sum, r) => sum + (r.unitCost ?? 0) * r.qty, 0);
+      if (!Number.isSafeInteger(weightedTotal)) {
+        throw new StockServiceError('INVALID_QUANTITY', 'Aggregated unitCost exceeds safe integer limits');
+      }
+      group.unitCost = normalizeIntDelta(Math.round(weightedTotal / group.qty), 'unitCost');
+    } else {
+      group.unitCost = undefined;
+    }
+    if (!Number.isSafeInteger(group.qty)) {
       throw new StockServiceError('INVALID_QUANTITY', 'Aggregated movement exceeds safe numeric limits');
     }
   }
@@ -483,6 +585,19 @@ export async function postBatchStockMovements(
   const reservationIds = new Set(groups
     .map((g) => g.requests[0].reservationId)
     .filter((id): id is string => Boolean(id)));
+  if (groups.length > MAX_MOVEMENTS_PER_TXN) {
+    throw new StockServiceError(
+      'TRANSACTION_LIMIT',
+      `Batch has ${groups.length} distinct movement groups, exceeding the safe limit of ${MAX_MOVEMENTS_PER_TXN} movements per transaction (Firestore Rules ${MAX_RULES_ACCESS_CALLS} access-call budget). Split into chunks of <=${MAX_MOVEMENTS_PER_TXN} movements or use postChunkedStockMovements().`,
+    );
+  }
+  const estimatedRulesCalls = estimateRulesAccessCalls(groups);
+  if (estimatedRulesCalls > MAX_RULES_ACCESS_CALLS) {
+    throw new StockServiceError(
+      'TRANSACTION_LIMIT',
+      `Batch requires ~${estimatedRulesCalls} Firestore Rules access calls, exceeding the safe limit ${MAX_RULES_ACCESS_CALLS}. Use postChunkedStockMovements() to split into smaller chunks.`,
+    );
+  }
   const estimatedDocs =
     aliases.length * 2 + skus.size + locations.size * 2 + balanceKeys.size * 2 +
     reservationIds.size * 2 + groups.length;
@@ -492,8 +607,15 @@ export async function postBatchStockMovements(
       `Estimated ${estimatedDocs} document operations exceed the safe limit ${MAX_TXN_DOCS}`,
     );
   }
-  const resultByKey = new Map<string, string>();
-  await runTransaction(db, async (txn) => {
+  let resultByKey = new Map<string, string>();
+  for (let attempt = 0; attempt <= MAX_CONTENTION_RETRIES; attempt++) {
+    let callbackCompleted = false;
+    try {
+      resultByKey = await runTransaction(db, async (txn) => {
+    // Reset completion flag and use a fresh per-attempt map so neither internal
+    // Firebase MVCC retries nor outer contention retries retain stale state.
+    callbackCompleted = false;
+    const txnResultByKey = new Map<string, string>();
     // All reads happen before any write so Firestore can retry safely on conflicts.
     const idemSnaps = await Promise.all(aliases.map((alias) =>
       txn.get(doc(db, idempotencyPath(first.orgId, alias.key))),
@@ -510,7 +632,7 @@ export async function postBatchStockMovements(
         throw new StockServiceError('IDEMPOTENCY_CONFLICT', `Idempotency record ${alias.key} has no result`);
       }
       idemByKey.set(alias.key, data);
-      resultByKey.set(alias.key, data.docId);
+      txnResultByKey.set(alias.key, data.docId);
     });
     const pendingGroups: MovementGroup[] = [];
     for (const group of groups) {
@@ -527,7 +649,10 @@ export async function postBatchStockMovements(
         pendingGroups.push(group);
       }
     }
-    if (pendingGroups.length === 0) return;
+    if (pendingGroups.length === 0) {
+      callbackCompleted = true;
+      return txnResultByKey;
+    }
     const productSnaps = await Promise.all([...skus].map((sku) =>
       txn.get(doc(db, `${orgPath(first.orgId)}/products/${sku}`)),
     ));
@@ -640,18 +765,20 @@ export async function postBatchStockMovements(
         const oldPhysical = current.exists ? current.data.physicalQty as number : 0;
         const oldReserved = current.exists ? current.data.reservedQty as number : 0;
         const oldAvailable = current.exists ? current.data.availableQty as number : 0;
-        const physicalDelta =
+        const physicalDelta = normalizeIntDelta(
           (request.toLocationId === locationId ? group.qty : 0) -
-          (request.fromLocationId === locationId ? group.qty : 0);
-        const reservedDelta = request.fromLocationId === locationId
-          ? -group.reservedQtyReleased
-          : 0;
-        const newPhysical = oldPhysical + physicalDelta;
-        const newReserved = oldReserved + reservedDelta;
-        const newAvailable = newPhysical - newReserved;
-        if (!Number.isSafeInteger(newPhysical) || !Number.isSafeInteger(newReserved)) {
-          throw new StockServiceError('INVALID_QUANTITY', `Movement exceeds safe numeric limits for ${key}`);
-        }
+          (request.fromLocationId === locationId ? group.qty : 0),
+          'physicalDelta',
+        );
+        const reservedDelta = normalizeIntDelta(
+          request.fromLocationId === locationId && group.reservedQtyReleased > 0
+            ? -group.reservedQtyReleased
+            : 0,
+          'reservedDelta',
+        );
+        const newPhysical = normalizeIntDelta(oldPhysical + physicalDelta, 'newPhysical');
+        const newReserved = normalizeIntDelta(oldReserved + reservedDelta, 'newReserved');
+        const newAvailable = normalizeIntDelta(newPhysical - newReserved, 'newAvailable');
         if (newPhysical < 0 || newReserved < 0) {
           throw new StockServiceError('NEGATIVE_STOCK', `Movement would make ${key} negative`);
         }
@@ -690,17 +817,17 @@ export async function postBatchStockMovements(
         idempotencyKey: group.primaryIdempotencyKey,
         txnType: request.txnType,
         sku: request.sku,
-        qty: group.qty,
+        qty: normalizeIntDelta(group.qty, 'qty'),
         fromLocationId: request.fromLocationId ?? null,
         toLocationId: request.toLocationId ?? null,
-        ownershipDelta: request.ownershipDelta ?? 0,
-        unitCost: group.unitCost,
+        ownershipDelta: normalizeIntDelta(request.ownershipDelta ?? 0, 'ownershipDelta'),
+        unitCost: group.unitCost !== undefined ? normalizeIntDelta(group.unitCost, 'unitCost') : undefined,
         referenceDocType: request.referenceDocType,
         referenceDocId: request.referenceDocId,
         reversalOfLedgerId: request.reversalOfLedgerId,
         reservationId: request.reservationId,
-        reservedQtyReleased: group.reservedQtyReleased,
-        sourceLineCount: group.requests.length,
+        reservedQtyReleased: normalizeIntDelta(group.reservedQtyReleased, 'reservedQtyReleased'),
+        sourceLineCount: normalizeIntDelta(group.requests.length, 'sourceLineCount'),
         reason: group.reason,
         status: 'POSTED',
         createdBy: request.createdBy,
@@ -726,42 +853,60 @@ export async function postBatchStockMovements(
         createdBy: group.requests[0].createdBy,
         createdAt: now,
       });
-      resultByKey.set(alias.key, group.ledgerId);
+      txnResultByKey.set(alias.key, group.ledgerId);
     }
     for (const change of changes.values()) {
       const ref = balanceRefs.get(inventoryBalanceId(change.sku, change.locationId))!;
-      const payload = compact({
-        schemaVersion: 1,
-        orgId: first.orgId,
-        sku: change.sku,
-        locationId: change.locationId,
-        locationType: change.locationType,
-        physicalQty: change.exists ? increment(change.physicalDelta) : change.newPhysical,
-        reservedQty: change.exists ? increment(change.reservedDelta) : change.newReserved,
-        availableQty: change.exists
-          ? increment(change.physicalDelta - change.reservedDelta)
-          : change.newAvailable,
-        inTransitQty: change.exists
-          ? increment(change.locationType === 'IN_TRANSIT' ? change.physicalDelta : 0)
-          : change.newInTransit,
-        lastLedgerId: change.group.ledgerId,
-        lastSaleAt: change.group.requests[0].txnType === 'SALES_ISSUE' &&
-          change.group.requests[0].fromLocationId === change.locationId
-          ? now
-          : change.oldLastSaleAt,
-        locationEnteredAt: change.exists ? balanceByKey.get(inventoryBalanceId(change.sku, change.locationId))!.data.locationEnteredAt : now,
-        lastMovementAt: now,
-        updatedAt: now,
-        updatedBy: change.group.requests[0].approvedBy ?? first.createdBy,
-      });
-      if (change.exists) txn.update(ref, payload);
-      else txn.set(ref, payload);
+      const isSalesIssueFrom =
+        change.group.requests[0].txnType === 'SALES_ISSUE' &&
+        change.group.requests[0].fromLocationId === change.locationId;
+      const updatedBy = change.group.requests[0].approvedBy ?? first.createdBy;
+      if (change.exists) {
+        const physicalDelta = normalizeIntDelta(change.physicalDelta, 'physicalDelta');
+        const reservedDelta = normalizeIntDelta(change.reservedDelta, 'reservedDelta');
+        const availableDelta = normalizeIntDelta(physicalDelta - reservedDelta, 'availableDelta');
+        const inTransitDelta = normalizeIntDelta(
+          change.locationType === 'IN_TRANSIT' ? physicalDelta : 0,
+          'inTransitDelta',
+        );
+        const payload = compact({
+          physicalQty: physicalDelta !== 0 ? increment(physicalDelta) : undefined,
+          reservedQty: reservedDelta !== 0 ? increment(reservedDelta) : undefined,
+          availableQty: availableDelta !== 0 ? increment(availableDelta) : undefined,
+          inTransitQty: inTransitDelta !== 0 ? increment(inTransitDelta) : undefined,
+          lastLedgerId: change.group.ledgerId,
+          lastSaleAt: isSalesIssueFrom ? now : undefined,
+          lastMovementAt: now,
+          updatedAt: now,
+          updatedBy,
+        });
+        txn.update(ref, payload);
+      } else {
+        const payload = compact({
+          schemaVersion: 1,
+          orgId: first.orgId,
+          sku: change.sku,
+          locationId: change.locationId,
+          locationType: change.locationType,
+          physicalQty: normalizeIntDelta(change.newPhysical, 'physicalQty'),
+          reservedQty: normalizeIntDelta(change.newReserved, 'reservedQty'),
+          availableQty: normalizeIntDelta(change.newAvailable, 'availableQty'),
+          inTransitQty: normalizeIntDelta(change.newInTransit, 'inTransitQty'),
+          lastLedgerId: change.group.ledgerId,
+          lastSaleAt: isSalesIssueFrom ? now : undefined,
+          locationEnteredAt: now,
+          lastMovementAt: now,
+          updatedAt: now,
+          updatedBy,
+        });
+        txn.set(ref, payload);
+      }
     }
     for (const [reservationId, releaseQty] of releaseByReservation) {
       if (releaseQty <= 0) continue;
       const reservation = reservationById.get(reservationId)!;
       const group = pendingGroups.find((g) => g.requests[0].reservationId === reservationId)!;
-      const releasedQty = (reservation.releasedQty ?? 0) + releaseQty;
+      const releasedQty = normalizeIntDelta((reservation.releasedQty ?? 0) + releaseQty, 'releasedQty');
       txn.update(doc(db, reservationPath(first.orgId, reservationId)), {
         releasedQty,
         status: releasedQty === reservation.qty ? 'RELEASED' : 'PARTIALLY_RELEASED',
@@ -770,7 +915,38 @@ export async function postBatchStockMovements(
         lastReleaseLedgerId: group.ledgerId,
       });
     }
-  });
+        callbackCompleted = true;
+        return txnResultByKey;
+      });
+      break;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      // INTERIM (see ADR-001): Firestore Emulator evaluates Security Rules against current state
+      // before MVCC ABORTED conflict checks. When a concurrent writer mutates a balance between
+      // txn.get() and commit(), Rules can reject the stale commit with permission-denied instead
+      // of aborted. Retry so the next attempt reads fresh balances and either commits or throws
+      // INSUFFICIENT_STOCK/NEGATIVE_STOCK; throw CONTENTION_RETRY_EXHAUSTED if retries run out.
+      if (callbackCompleted && code === 'permission-denied') {
+        if (attempt < MAX_CONTENTION_RETRIES) {
+          contentionRetryStats.retries += 1;
+          console.warn(
+            `[stockService] Contention retry ${attempt + 1}/${MAX_CONTENTION_RETRIES} (org=${first.orgId}, ref=${first.referenceDocId}, groups=${groups.length})`,
+          );
+          resultByKey.clear();
+          continue;
+        }
+        contentionRetryStats.exhausted += 1;
+        console.warn(
+          `[stockService] Contention retries exhausted (${MAX_CONTENTION_RETRIES}) (org=${first.orgId}, ref=${first.referenceDocId}, groups=${groups.length})`,
+        );
+        throw new StockServiceError(
+          'CONTENTION_RETRY_EXHAUSTED',
+          `Transaction contention retry limit (${MAX_CONTENTION_RETRIES}) exhausted for reference ${first.referenceDocId}`,
+        );
+      }
+      throw error;
+    }
+  }
   return items.map((item) => resultByKey.get(item.idempotencyKey)!);
 }
 /** Reserve available stock without creating a physical ledger movement. */
@@ -828,8 +1004,8 @@ export async function reserveStock(db: Firestore, orgId: string, sku: string, lo
       throw new StockServiceError('INSUFFICIENT_STOCK', `Available=${data.availableQty}, requested=${qty}`);
     }
     const now = serverTimestamp();
-    const newReserved = (data.reservedQty as number) + qty;
-    const newAvailable = (data.physicalQty as number) - newReserved;
+    const newReserved = normalizeIntDelta((data.reservedQty as number) + qty, 'reservedQty');
+    const newAvailable = normalizeIntDelta((data.physicalQty as number) - newReserved, 'availableQty');
     txn.update(balRef, {
       reservedQty: newReserved,
       availableQty: newAvailable,
@@ -844,7 +1020,7 @@ export async function reserveStock(db: Firestore, orgId: string, sku: string, lo
       orderId,
       sku,
       locationId,
-      qty,
+      qty: normalizeIntDelta(qty, 'qty'),
       releasedQty: 0,
       status: 'ACTIVE',
       createdBy,
@@ -910,16 +1086,17 @@ export async function releaseReservation(db: Firestore, orgId: string, sku: stri
       throw new StockServiceError('CORRUPT_BALANCE', 'Reserved quantity is lower than the reservation');
     }
     const now = serverTimestamp();
-    const newReserved = (data.reservedQty as number) - qty;
+    const newReserved = normalizeIntDelta((data.reservedQty as number) - qty, 'reservedQty');
+    const newAvailable = normalizeIntDelta((data.physicalQty as number) - newReserved, 'availableQty');
     txn.update(balRef, {
       reservedQty: newReserved,
-      availableQty: (data.physicalQty as number) - newReserved,
+      availableQty: newAvailable,
       lastReservationId: reservationId,
       updatedAt: now,
       updatedBy: createdBy,
     });
     txn.update(reservationRef, {
-      releasedQty: reservation.qty,
+      releasedQty: normalizeIntDelta(reservation.qty, 'releasedQty'),
       status: 'RELEASED',
       releasedBy: createdBy,
       releasedAt: now,

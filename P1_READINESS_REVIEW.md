@@ -18,7 +18,13 @@
 
 **Evidence:** `SYSTEM_AUDIT.md §2.3` confirmed that current `Inbound.tsx` and `Outbound.tsx` use sequential `getDoc + setDoc` without `runTransaction`, causing race conditions and negative stock. A single write-path via `stockService.ts` with `runTransaction` is mandatory.
 
-**Status:** ✅ VERIFIED — Architecture decision is correct. Implementation does not exist yet. Must be created in P1.
+**Emulator vs. Production Contention Assumption (INTERIM — Verify at P4 Staging):**
+- **Firestore Emulator behavior:** When a concurrent transaction commits a mutation to `inventoryBalances` between `txn.get()` and `commit()`, the local Emulator evaluates Security Rules against current server state before MVCC `ABORTED` conflict resolution, surfacing `permission-denied` to the losing writer instead of triggering the Firebase SDK's built-in `ABORTED` retry loop.
+- **Production Firestore assumption:** Production Firestore normally surfaces MVCC `ABORTED` (automatically retried by `runTransaction`), though stale projections evaluated by Rules under tight race conditions may still return `permission-denied`.
+- **Interim mitigation in `stockService.ts`:** Bounded outer contention retry (`MAX_CONTENTION_RETRIES = 3`) gated on `callbackCompleted && code === 'permission-denied'`, using a fresh per-attempt local `txnResultByKey` map (zero outer-scope mutable accumulators), structured retry warning logs + exported `getContentionRetryStats()` counters, and throwing typed `StockServiceError('CONTENTION_RETRY_EXHAUSTED', ...)` when retries are exhausted.
+- **P4 Staging Gate:** Mandatory verification on a real staging Firebase project under concurrent oversell load to measure real `ABORTED` vs. `permission-denied` ratios and decide whether the outer retry remains or is narrowed/removed before production go-live.
+
+**Status:** ✅ IMPLEMENTED (P1 Core) — Interim contention retry documented; P4 staging verification mandatory before production deploy.
 
 ### ADR-002: 4-Bucket `inventoryBalances` Document Key (`{sku}__{locationId}`) — VERIFIED
 
@@ -199,13 +205,55 @@ P1 implementation may begin when:
 
 ---
 
-## 10. Explicit Confirmation
+## 10. P1 Implementation & Verification Closure (Updated 2026-11-27)
 
-- ✅ Production was not modified during this review
-- ✅ Git history was not rewritten
-- ✅ P1 implementation has NOT started (this is a readiness review only)
-- ✅ No deployment occurred
+### 10.1 Core P1 Deliverables Implemented
+- **`src/types/inventory.ts`** — Canonical 9-role RBAC (`RoleV2` + legacy role normalization), append-only `StockLedgerEntry`, 4-bucket `InventoryBalance` (`{sku}__{locationId}`), `StockReservation`, and `IdempotencyKeyDoc`. Documented `unitCost` integer minor-currency-unit policy.
+- **`src/lib/stockService.ts`** — Single transactional write-path (`postStockMovement`, `postBatchStockMovements`, `reserveStock`, `releaseReservation`, `postReversal`, `getInventoryBalance`) with:
+  - All reads before writes inside `runTransaction`, pre-generated UUID ledger IDs, idempotency coalescing, safe document-count guard (`MAX_TXN_DOCS = 490`), Rules access-call batch bound (`MAX_MOVEMENTS_PER_TXN = 5` for the 20 access-call Rules budget), no-negative-stock enforcement, ownership separated from physical location, and legacy warehouse code resolution.
+  - **`normalizeIntDelta(value, label)` guardrail**: enforces `Number.isSafeInteger(value)` (throwing `StockServiceError('INVALID_QUANTITY', ...)` on `NaN`, `Infinity`, floats, and unsafe integers) and normalizes IEEE-754 `-0` → `+0` at every `increment()` call site and integer field on `stockLedger`, `inventoryBalances`, and `stockReservations`.
+  - **`unitCost` integer policy**: `unitCost` must be a non-negative safe integer (minor currency units, e.g. VND); aggregated lines round weighted averages with `Math.round(weightedTotal / group.qty)` and pass through `normalizeIntDelta`.
+  - **Uniform `txnType` group invariant**: documented on `MovementGroup` and enforced via runtime guard in `groupMovements`.
+  - **Skip zero-delta fields on existing balance updates (`txn.update`)**: omits `physicalQty`, `reservedQty`, `availableQty`, and `inTransitQty` when delta is `0` so `affectedKeys()` stays minimal.
+  - **Bounded contention retry (INTERIM, see ADR-001)**: retries up to `MAX_CONTENTION_RETRIES = 3` when `callbackCompleted && code === 'permission-denied'`, uses a fresh per-attempt local `txnResultByKey` map (eliminating outer-scope mutable accumulators), logs & counts retries (`getContentionRetryStats()` / `resetContentionRetryStats()`), and throws typed `StockServiceError('CONTENTION_RETRY_EXHAUSTED', ...)` when retries are exhausted.
+- **`DRAFT_firestore.rules`** — Authoritative org membership lookup, legacy role normalization, tenant/store/warehouse scoping, append-only `stockLedger` & `idempotencyKeys`, strict `is int` invariants (including `unitCost is int && unitCost >= 0`), bidirectional coupling (`stockLedger` → `idempotencyKeys` → `inventoryBalances` via `validIdempotencyLedgerLink` + `linkedLedgerIdempotency` + `linkedIdempotencyBalance`; and `inventoryBalances` → `stockLedger` via `linkedNewLedgerBalanceData` + `validNewLedgerBalance` / `validUpdatedLedgerBalance`), and read-only legacy `inventory`/`aggregates`. **Active `firestore.rules` remains completely untouched.**
+  - **Access-Call Budget (Firestore Rules 10 single-doc / 20 multi-doc limit):** Fixed per-txn overhead is `1` (`get(users/{uid})`, or `2` with owner fallback `get(organizations/{orgId})`). Per movement group: `3` unique calls for 1-sided existing-balance updates (`getAfter(idem)`, `getAfter(ledger)`, `getAfter(bal)`), `4` for 2-sided existing-balance transfers, `+2..3` for newly created balances (`get(product)` + `get(location)` [+ `get(warehouse)`]), `+3` for reservation release (`get(res)`, `getAfter(res)`, `exists(ledger)`), `+1` for reversal (`get(origLedger)`). Bounding `MAX_MOVEMENTS_PER_TXN = 5` keeps standard existing-balance batches (`1 + 5*3 = 16 <= 20`) safely within the 20-call budget; callers with >5 distinct movements chunk into ≤5-movement batches.
+- **Engineering Guardrails & Incident Log**: Added [`AGENTS.md`](AGENTS.md) and [`CHANGELOG.md`](CHANGELOG.md) documenting the negative-zero (`-0`) `increment()` float-coercion incident, bidirectional coupling, retry guardrails, and `unitCost` integer policy.
+
+### 10.2 Recorded Verification Evidence (Exact Commands & Real Exit Codes)
+
+| Check | Exact Command | Result | Exit Code |
+|:---|:---|:---|:---:|
+| Typecheck (`lint`) | `npm run lint` (`tsc --noEmit`) | 0 errors | `0` |
+| Production Build | `npm run build` (`vite build`) | Built cleanly (`2490 modules`) | `0` |
+| Focused Draft Rules Suite | `npx firebase emulators:exec --only firestore --project demo-wms-p1 "npx cross-env NODE_OPTIONS=--experimental-vm-modules jest tests/inventory.rules.test.js --runInBand"` | **20/20 passed** (11 baseline + 4 positive coupled-write + 2 float/`-0`/delta-mismatch + 2 bidirectional coupling negative tests + 1 non-integer `unitCost` test) | `0` |
+| Full Stock-Service Integration Suite | `npx firebase emulators:exec --only firestore --project demo-wms-p1 "node --import tsx --test tests/inventory.service.integration.js"` | **17/17 passed** (12 core + `normalizeIntDelta` + `-0` `SALES_ISSUE` + `unitCost` integer policy + `MAX_MOVEMENTS_PER_TXN` guard + `CONTENTION_RETRY_EXHAUSTED`/counter test; `afterEach` ledger↔balance & reservation↔balance reconciliation passed on every scenario) | `0` |
+
+### 10.3 Known Remaining Gaps (Non-Blocking for P1 Core Write-Path, Tracked for Next Phase)
+1. **`src/lib/useStockLedger.ts`** — `locationId` option is currently unused in query filtering; pagination uses one-shot `onSnapshot` listeners; `useInventorySummary` reads legacy `aggregates/inventory_summary` (read-only under P1 rules until Cloud Functions/aggregates pipeline is wired).
+2. **`tests/firestore.rules.test.js`** — Legacy Rules test suite still uses pre-modular API (`testEnv.firestoreWithAuth`) and needs migration to Firebase v12 modular API before re-enabling in CI.
+3. **UI Wiring** — `Inbound.tsx`, `Outbound.tsx`, `Stocktake.tsx`, and ledger/balance views still need UI integration onto `stockService.ts` in subsequent tasks.
+
+### 10.4 Roadmap — Phase 4 (P4) Pre-Go-Live Gate
+- **Staging Verification Gate (Mandatory before Production Go-Live):** Run the complete verification suite (`lint`, `build`, Rules tests, service integration tests, concurrency/oversell stress tests, and UAT) against a **real staging Firebase project** (not only the local Firestore Emulator) to verify real Firestore MVCC contention timing, Rules read/expression quotas, composite indexes, and production SDK serialization before deploying `DRAFT_firestore.rules` to `firestore.rules`.
+
+### 10.5 Explicit Safety Confirmation
+- ✅ Active `firestore.rules` was **NOT** modified (`git diff firestore.rules` is empty).
+- ✅ Production data, indexes, Functions, and Hosting were **NOT** modified or deployed.
+- ✅ Git history was **NOT** rewritten.
+- ✅ Temporary scratch diagnostics (`diag*.mjs`) were removed and `HANDOFF.md` archived/removed after evidence capture.
+
+### 10.6 `P1_CLOSE` — Formal Gate Verification (2026-11-27)
+- **A.1 Coupling 2 chiều:** Verified in `DRAFT_firestore.rules` — `stockLedger` create (`validIdempotencyLedgerLink` `getAfter(idempotencyKeys)`) → `idempotencyKeys` create (`linkedLedgerIdempotency` → `linkedIdempotencyBalance` `getAfter(inventoryBalances)` cho cả `fromLocationId` & `toLocationId`); chiều ngược `inventoryBalances` create/update (`validLinkedBalanceCreate`/`validLinkedBalanceUpdate` → `linkedNewLedgerBalanceData` `getAfter(stockLedger)` với `createdAt == request.time`).
+- **A.2 History:** Call site `validLedgerBalanceLink` bị gỡ khỏi `stockLedger` create ở commit `2d93e9e` và chuyển sang `linkedIdempotencyBalance` trong `linkedLedgerIdempotency` ở cùng commit `2d93e9e`.
+- **A.3 2 Negative Coupling Tests:** Chạy thật trong `tests/inventory.rules.test.js` (không skip/todo) — cả 2 pass (`20/20`, exit `0`).
+- **A.4 Access-Call Budget:** Đã bound `MAX_MOVEMENTS_PER_TXN = 5` (`MAX_RULES_ACCESS_CALLS = 20`) trong `src/lib/stockService.ts`; 1-sided existing-balance batch 5 groups = `1 + 5×3 = 16 ≤ 20`.
+- **A.5 Retry Hardening:** Typed `CONTENTION_RETRY_EXHAUSTED`, `console.warn` + `getContentionRetryStats()`, local `txnResultByKey` (zero outer-scope mutable accumulator), `reachedCommit` → `callbackCompleted`, ADR-001 emulator-vs-prod + P4 staging gate.
+- **A.6 Full Suite:** `lint` = `0`, `build` = `0`, `inventory.rules.test.js` = `20/20` (exit `0`), `inventory.service.integration.js` = `17/17` (exit `0`).
+- **A.7 Phạm vi `src/types/inventory.ts` & `firestore.rules`:** `src/types/inventory.ts` chỉ thêm 2 dòng JSDoc cho policy `unitCost` integer (0 thay đổi runtime/schema); `git diff firestore.rules` rỗng.
+- **A.8 `unitCost` & `txnType`:** `unitCost` chốt non-negative safe integer (`Math.round` khi gộp, `d.unitCost is int && d.unitCost >= 0` trong `DRAFT_firestore.rules`); `MovementGroup` document + runtime guard `txnType` đồng nhất.
+- **Gate Result:** **`P1_CLOSE = PASS`**.
 
 ---
 
-*P0.5 closure complete. Awaiting Owner approval to proceed to P1.*
+*P1 Core Inventory write-path, draft Rules, and permanent regression suite verified (`P1_CLOSE = PASS`: lint=0, build=0, rules=20/20, integration=17/17).*
