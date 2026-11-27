@@ -269,10 +269,10 @@ export default function SignUp() {
 
       setIsSuccess(true);
       
-      // Redirect to login after 3 seconds
+      // Redirect to login with a clean reload so AuthContext reflects updated orgName
       setTimeout(() => {
-        navigate('/login');
-      }, 3000);
+        window.location.replace('/login');
+      }, 1500);
 
     } catch (error: any) {
       console.error('Sign up error:', error);

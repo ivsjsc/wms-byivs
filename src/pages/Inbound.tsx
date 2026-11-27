@@ -12,6 +12,8 @@ import { useSuppliers } from '../lib/useSuppliers';
 import { createPurchaseInvoiceAndUpdateSupplierDebt } from '../lib/useInvoices';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
+import { normalizeIntDelta, postChunkedStockMovements } from '../lib/stockService';
+import type { StockMovementRequest } from '../types/inventory';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
 import SupplierAutocomplete from '../components/partners/SupplierAutocomplete';
@@ -155,28 +157,26 @@ export default function NhapKho() {
         date: txDate,
       });
 
-      // 2. Update inventory: add qty for each item — lot+expiry preserved per record
-      for (const it of items) {
-        if (!it.sku) continue;
-        const invId = it.lot ? `${it.sku}-${info.warehouse}-${it.lot}` : `${it.sku}-${info.warehouse}`;
-        const invRef = doc(db, 'organizations', currentOrgId, 'inventory', invId);
-        const invSnap = await getDoc(invRef);
-        const existing = invSnap.exists() ? (invSnap.data().qty ?? 0) : 0;
-        const payload: any = {
+      // 2. Post atomic PURCHASE_RECEIPT movements into P1 stockLedger + inventoryBalances
+      const movements: StockMovementRequest[] = items
+        .filter((it) => Boolean(it.sku?.trim()) && Number(it.qty) > 0)
+        .map((it) => ({
           orgId: currentOrgId,
-          sku: it.sku,
-          name: it.name,
-          warehouse: info.warehouse,
-          zone: invSnap.exists() ? invSnap.data().zone : 'A1',
-          qty: existing + it.qty,
-          reorderPoint: invSnap.exists() ? invSnap.data().reorderPoint : 10,
-          updatedAt: serverTimestamp(),
-          updatedBy: user?.uid,
-          lastInboundAt: serverTimestamp(),
-        };
-        if (it.lot) payload.lot = it.lot;
-        if (it.expiry) payload.expiry = it.expiry;
-        await setDoc(invRef, payload, { merge: true });
+          txnType: 'PURCHASE_RECEIPT',
+          sku: it.sku.trim(),
+          qty: normalizeIntDelta(Number(it.qty), 'qty'),
+          fromLocationId: null,
+          toLocationId: info.warehouse,
+          ownershipDelta: 1,
+          unitCost: normalizeIntDelta(Math.round(Number(it.cost) || 0), 'unitCost'),
+          referenceDocType: 'INBOUND',
+          referenceDocId: ref.id,
+          reason: `Inbound receipt ${info.invoice || ref.id} (${supplierObj?.code || info.supplier})`,
+          idempotencyKey: `INBOUND_${ref.id}_${it.sku.trim()}`,
+          createdBy: user?.uid ?? '',
+        }));
+      if (movements.length > 0) {
+        await postChunkedStockMovements(db, movements);
       }
 
       // 3. Create PURCHASE invoice + update supplier.totalPurchase + supplier.outstandingDebt

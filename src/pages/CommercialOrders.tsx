@@ -368,34 +368,34 @@ export default function CommercialOrders() {
                         </>
                       )}
                       {['SHIPPED', 'DELIVERED'].includes(o.status) && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => runAction(`Đã hoàn tất & ghi nhận AR đơn ${o.orderNo}`, async () => {
-                              await completeOrderAndPostAr(db, { orgId: currentOrgId!, orderId: o.orderId, actorUid: user!.uid });
-                            })}
-                            className="inline-flex items-center gap-1 rounded bg-primary px-2 py-1 text-xs text-primary-foreground"
-                          >
-                            Hoàn tất AR
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => runAction(`Đã thu tiền COD đơn ${o.orderNo}`, () => recordCashReceipt(db, {
-                              orgId: currentOrgId!,
-                              receiptId: `CASH-${o.orderId}-${Date.now().toString().slice(-4)}`,
-                              orderId: o.orderId,
-                              counterpartyId: o.customerId,
-                              method: o.channel === 'LIVESTREAM' ? 'COD' : 'BANK_TRANSFER',
-                              amount: Math.max(1, (o.totalAmount ?? 0) - (o.paidAmount ?? 0)),
-                              createdBy: user!.uid,
-                            }))}
-                            className="inline-flex items-center gap-1 rounded border border-emerald-400 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50"
-                          >
-                            <Banknote className="h-3 w-3" /> Thu tiền
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction(`Đã hoàn tất & ghi nhận AR đơn ${o.orderNo}`, async () => {
+                            await completeOrderAndPostAr(db, { orgId: currentOrgId!, orderId: o.orderId, actorUid: user!.uid });
+                          })}
+                          className="inline-flex items-center gap-1 rounded bg-primary px-2 py-1 text-xs text-primary-foreground"
+                        >
+                          Hoàn tất AR
+                        </button>
+                      )}
+                      {['SHIPPED', 'DELIVERED', 'COMPLETED'].includes(o.status) && o.paymentStatus !== 'PAID' && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction(`Đã thu tiền đơn ${o.orderNo}`, () => recordCashReceipt(db, {
+                            orgId: currentOrgId!,
+                            receiptId: `CASH-${o.orderId}-${Date.now().toString().slice(-4)}`,
+                            orderId: o.orderId,
+                            counterpartyId: o.customerId,
+                            method: o.channel === 'LIVESTREAM' ? 'COD' : 'BANK_TRANSFER',
+                            amount: Math.max(1, (o.totalAmount ?? 0) - (o.paidAmount ?? 0)),
+                            createdBy: user!.uid,
+                          }))}
+                          className="inline-flex items-center gap-1 rounded border border-emerald-400 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50"
+                        >
+                          <Banknote className="h-3 w-3" /> Thu tiền
+                        </button>
                       )}
                       {['SHIPPED', 'DELIVERED', 'COMPLETED'].includes(o.status) && o.items?.[0] && (
                         <button

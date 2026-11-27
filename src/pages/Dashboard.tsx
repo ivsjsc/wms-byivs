@@ -54,7 +54,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [p1Balances, setP1Balances] = useState<InventoryBalance[]>([]);
   const [p3Orders, setP3Orders] = useState<OrderV2[]>([]);
-  const [arEntries, setArEntries] = useState<{ amount: number }[]>([]);
+  const [arEntries, setArEntries] = useState<{ amount: number; sourceType?: string }[]>([]);
   const [cashReceipts, setCashReceipts] = useState<{ amount: number }[]>([]);
   const [kpiChannel, setKpiChannel] = useState<'ALL' | OrderChannel>('ALL');
   const [seeding, setSeeding] = useState(false);
@@ -137,7 +137,10 @@ export default function Dashboard() {
     // P2/P3 AR Ledger
     unsubs.push(onSnapshot(
       collection(db, 'organizations', currentOrgId, 'arLedger'),
-      (snap) => setArEntries(snap.docs.map((d) => ({ amount: Number(d.data().amount ?? 0) }))),
+      (snap) => setArEntries(snap.docs.map((d) => ({
+        amount: Number(d.data().amount ?? 0),
+        sourceType: typeof d.data().sourceType === 'string' ? d.data().sourceType : undefined,
+      }))),
       (e) => console.warn('arLedger snapshot', e),
     ));
 

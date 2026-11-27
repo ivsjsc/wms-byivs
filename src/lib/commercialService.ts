@@ -445,7 +445,7 @@ export async function processCustomerReturnToQc(
 export function computeDashboardKpis(params: {
   balances: InventoryBalance[];
   orders: OrderV2[];
-  arEntries: { amount: number }[];
+  arEntries: { amount: number; sourceType?: string }[];
   cashReceipts: { amount: number }[];
   slowMovingThresholdDays?: number;
   now?: Date;
@@ -502,6 +502,15 @@ export function computeDashboardKpis(params: {
     const fin = computeExactOrderFinancials(o.items);
     revenue += fin.totalAmount;
     cogs += fin.cogsTotal;
+  }
+
+  // Include confirmed consignment/reconciliation AR revenue when viewing all channels
+  if (!params.filterChannel) {
+    for (const ar of params.arEntries) {
+      if (ar.sourceType === 'CONSIGNMENT_SALE' || ar.sourceType === 'RECONCILIATION') {
+        revenue += ar.amount;
+      }
+    }
   }
 
   const totalAr = params.arEntries.reduce((s, e) => s + e.amount, 0);

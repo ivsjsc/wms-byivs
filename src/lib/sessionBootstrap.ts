@@ -22,7 +22,16 @@ export async function ensureSessionMemberships(
   const memberships = await ensureOwnerOrganization(u);
 
   // Existing owners/members and all successfully resolved sessions are done.
-  if (memberships.length > 0 || !u.email) return memberships;
+  if (memberships.length > 0 || !u.email) {
+    if (customOrgName?.trim() && memberships.length > 0) {
+      const orgId = `org-${u.uid.slice(0, 10)}`;
+      const own = memberships.find((m) => m.orgId === orgId && m.role === 'owner');
+      if (own && own.orgName !== customOrgName.trim()) {
+        await setDoc(doc(db, 'organizations', orgId), { name: customOrgName.trim() }, { merge: true });
+      }
+    }
+    return memberships;
+  }
 
   // Internal sub-accounts must never self-create an owner organization. Their
   // organization comes from the synthetic login identity/custom claims instead.
@@ -51,7 +60,11 @@ export async function ensureSessionMemberships(
     const data = orgSnap.data();
     const patch: Record<string, unknown> = {};
 
-    if (!data.name) patch.name = orgName;
+    if (customOrgName?.trim() && data.name !== customOrgName.trim()) {
+      patch.name = customOrgName.trim();
+    } else if (!data.name) {
+      patch.name = orgName;
+    }
     if (!data.createdAt) patch.createdAt = serverTimestamp();
     if (!data.featureFlags) {
       patch.featureFlags = { lot: true, serial: true, hsCode: false };
@@ -64,5 +77,41 @@ export async function ensureSessionMemberships(
 
   // Retry the canonical flow. It creates/repairs the owner membership document,
   // userIndex entry and active-organization persistence.
-  return await ensureOwnerOrganization(u);
+  const resolved = await ensureOwnerOrganization(u);
+
+  // Ensure a default MAIN warehouse/location exists for new Spark orgs so
+  // Inbound, Transfers, and Orders work out of the box.
+  try {
+    const locRef = doc(db, 'organizations', orgId, 'locations', 'wh-main');
+    const locSnap = await getDoc(locRef);
+    if (!locSnap.exists()) {
+      await setDoc(locRef, {
+        orgId,
+        locationId: 'wh-main',
+        code: 'WH-MAIN',
+        name: 'Kho chính',
+        type: 'MAIN',
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    const whRef = doc(db, 'organizations', orgId, 'warehouses', 'wh-main');
+    const whSnap = await getDoc(whRef);
+    if (!whSnap.exists()) {
+      await setDoc(whRef, {
+        orgId,
+        code: 'wh-main',
+        name: 'Kho chính',
+        type: 'MAIN',
+        active: true,
+        zones: ['A1'],
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (e) {
+    console.warn('Default wh-main bootstrap skipped:', e);
+  }
+
+  return resolved;
 }

@@ -162,6 +162,8 @@ export async function ensureOwnerOrganization(u: User): Promise<OrgMembership[]>
     }
 
     await setDoc(userRef, {
+      orgId,
+      uid: u.uid,
       email: u.email,
       displayName: u.displayName ?? '',
       role: 'owner',
@@ -226,6 +228,8 @@ export async function listMemberships(uid: string): Promise<OrgMembership[]> {
       const current = auth.currentUser;
       if (orgSnap.data().ownerUid === uid && current?.email) {
         await setDoc(userRef, {
+          orgId,
+          uid,
           email: current.email,
           displayName: current.displayName ?? '',
           role: 'owner',

@@ -2,100 +2,502 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ─── Helpers ────────────────────────────────────────────────────
+    // ─── Helpers ─────────────────────────────────────────────────────────
     function isSignedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
+    function isSubAccountIdentity() {
+      return isSignedIn() && (
+        uid().matches('^sub_.*')
+        || ('email' in request.auth.token && request.auth.token.email is string
+          && request.auth.token.email.matches('.*@sub\\.wms-byivs\\.app$'))
+      );
+    }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
-
-    function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128;
-    }
-    
+    function isValidId(id) { return id is string && id.size() > 0 && id.size() <= 1024; }
     function isValidSku(sku) {
-      return sku is string
-        && sku.size() > 0
-        && sku.size() <= 50
+      return sku is string && sku.size() > 0 && sku.size() <= 80
         && sku.matches('^[a-zA-Z0-9_\\-.@]+$');
     }
-    
-    function isValidInventoryId(id) {
-      return id is string && id.matches('^[^\\-]+-[^\\-]+-[^\\-]+$');
-    }
+    function userPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid()); }
+    function orgPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId); }
+    function locationPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/locations/$(id); }
+    function warehousePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/warehouses/$(id); }
+    function storePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stores/$(id); }
+    function ledgerPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stockLedger/$(id); }
+    function balancePath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/inventoryBalances/$(id); }
+    function reservationPath(orgId, id) { return /databases/$(database)/documents/organizations/$(orgId)/stockReservations/$(id); }
+    function idempotencyPath(orgId, key) { return /databases/$(database)/documents/organizations/$(orgId)/idempotencyKeys/$(key); }
 
-    function userPath(orgId) {
-      return /databases/$(database)/documents/organizations/$(orgId)/users/$(uid());
-    }
-    function orgPath(orgId) {
-      return /databases/$(database)/documents/organizations/$(orgId);
-    }
-
-    function tokenRole(orgId) {
-      return isSignedIn()
-        && 'orgId' in request.auth.token
-        && request.auth.token.orgId == orgId
-        && 'role' in request.auth.token
-        ? request.auth.token.role : null;
-    }
-
+    // Membership documents are authoritative; stale custom claims cannot grant access.
     function isOwnerByUid(orgId) {
-      return isSignedIn()
-        && exists(orgPath(orgId))
-        && get(orgPath(orgId)).data.ownerUid == uid();
+      let org = isSignedIn() ? get(orgPath(orgId)) : null;
+      return org != null && org.data.ownerUid == uid();
     }
-
-    function memberRole(orgId) {
-      return tokenRole(orgId) != null ? tokenRole(orgId)
-        : exists(userPath(orgId)) ? get(userPath(orgId)).data.role
-        : isOwnerByUid(orgId) ? 'owner'
-        : null;
+    function memberRoleRaw(orgId) {
+      let member = isSignedIn() ? get(userPath(orgId)) : null;
+      return member != null ? member.data.role
+        : isOwnerByUid(orgId) ? 'owner' : null;
     }
-
+    function validRole(r) {
+      return r in {
+        'owner': true, 'admin': true, 'thukho': true, 'ketoankho': true,
+        'nhanviensale': true, 'khach3pl': true, 'OWNER': true, 'ADMIN': true,
+        'WAREHOUSE_MANAGER': true, 'WAREHOUSE_STAFF': true, 'SALES_MANAGER': true,
+        'SALES_STAFF': true, 'STORE_MANAGER': true, 'ACCOUNTANT': true, 'AUDITOR': true
+      };
+    }
+    function normalizeRole(r) {
+      return r == 'owner' ? 'OWNER' : r == 'admin' ? 'ADMIN'
+        : r == 'thukho' ? 'WAREHOUSE_MANAGER' : r == 'ketoankho' ? 'ACCOUNTANT'
+        : r == 'nhanviensale' ? 'SALES_STAFF' : r == 'khach3pl' ? 'STORE_MANAGER' : r;
+    }
+    function role(orgId) { return normalizeRole(memberRoleRaw(orgId)); }
     function isMember(orgId) {
-      return isSignedIn() && isValidId(orgId) && memberRole(orgId) != null;
+      let r = memberRoleRaw(orgId);
+      return isSignedIn() && isValidId(orgId) && r != null && validRole(r);
     }
-    function isAdmin(orgId) {
-      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin'];
+    function isAdmin(orgId) { return role(orgId) in {'OWNER': true, 'ADMIN': true}; }
+    function isOwner(orgId) { return role(orgId) == 'OWNER'; }
+    function isAuditor(orgId) { return role(orgId) == 'AUDITOR'; }
+    function isStoreManager(orgId) { return role(orgId) == 'STORE_MANAGER'; }
+    function canMutateStock(orgId) {
+      return role(orgId) in {
+        'OWNER': true, 'ADMIN': true, 'WAREHOUSE_MANAGER': true, 'WAREHOUSE_STAFF': true
+      };
     }
-    function isOwner(orgId) {
-      return isMember(orgId) && memberRole(orgId) == 'owner';
-    }
-    function canManageStock(orgId) {
-      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho', 'ketoankho'];
+    function canReadCost(orgId) {
+      return role(orgId) in {'OWNER': true, 'ADMIN': true, 'ACCOUNTANT': true, 'SALES_MANAGER': true};
     }
     function canManageOrders(orgId) {
-      return isMember(orgId) && memberRole(orgId) in ['owner', 'admin', 'thukho', 'nhanviensale'];
+      return role(orgId) in {
+        'OWNER': true, 'ADMIN': true, 'WAREHOUSE_MANAGER': true,
+        'SALES_MANAGER': true, 'SALES_STAFF': true
+      };
+    }
+    function canReserveAtLocation(orgId, locationId) {
+      let r = role(orgId);
+      return r in {
+        'OWNER': true, 'ADMIN': true, 'WAREHOUSE_MANAGER': true,
+        'WAREHOUSE_STAFF': true, 'SALES_MANAGER': true, 'SALES_STAFF': true
+      }
+        && hasLocationAccessForRole(r, orgId, locationId);
+    }
+    function storeAccess(orgId, storeId) {
+      let member = get(userPath(orgId));
+      return storeId is string && member != null
+        && 'storeIds' in member.data && storeId in member.data.storeIds;
+    }
+    function hasStoreAccess(orgId, storeId) { return isStoreManager(orgId) && storeAccess(orgId, storeId); }
+    function isVirtualLocation(id) { return id in {'IN_TRANSIT': true, 'QC': true, 'DAMAGED': true}; }
+    function hasLocationAccess(orgId, locationId) {
+      return hasLocationAccessForRole(role(orgId), orgId, locationId);
+    }
+    function hasLocationAccessForRole(r, orgId, locationId) {
+      let member = r == 'WAREHOUSE_STAFF' && isValidId(orgId)
+        ? get(userPath(orgId)) : null;
+      let location = r == 'STORE_MANAGER' && isValidId(orgId) && isValidId(locationId)
+        ? get(locationPath(orgId, locationId)) : null;
+      return isSignedIn() && isValidId(orgId) && isValidId(locationId) && validRole(r)
+        && (r in {'OWNER': true, 'ADMIN': true, 'WAREHOUSE_MANAGER': true}
+          ? true
+          : isVirtualLocation(locationId)
+            ? r == 'WAREHOUSE_STAFF'
+            : r == 'STORE_MANAGER'
+              ? (location != null
+                ? 'storeId' in location.data && storeAccess(orgId, location.data.storeId)
+                : get(storePath(orgId, locationId)) != null && storeAccess(orgId, locationId))
+              : r == 'WAREHOUSE_STAFF'
+                ? member != null && 'warehouseAccess' in member.data
+                  && locationId in member.data.warehouseAccess
+                : true);
+    }
+    function canListRestrictedStock(orgId) {
+      let r = memberRoleRaw(orgId);
+      return isSignedIn() && isValidId(orgId) && r != null && validRole(r)
+        && !(normalizeRole(r) in {'STORE_MANAGER': true, 'WAREHOUSE_STAFF': true});
     }
 
-    function validOrg(d, orgId) { return d.orgId == orgId; }
-    
-    // ─── Data validation functions ───────────────────────────────────
-    function hasValidProductData(orgId) {
-      return incoming().orgId == orgId
-        && incoming().sku is string 
-        && isValidSku(incoming().sku)
-        && incoming().name is string
-        && incoming().name.size() >= 2
-        && incoming().name.size() <= 200;
+    // ─── P1 validation helpers ─────────────────────────────────────────────
+    function isLocationType(t) {
+      return t in {
+        'MAIN': true, 'WHOLESALE': true, 'RETAIL_LIVE': true, 'QC': true,
+        'DAMAGED': true, 'STORE': true, 'IN_TRANSIT': true
+      };
     }
-    
-    function hasValidTransactionData(orgId) {
-      return incoming().orgId == orgId
-        && incoming().type is string
-        && incoming().type in ['IN', 'OUT', 'ADJ', 'TRF', 'STOCKTAKE']
-        && incoming().items is list
-        && incoming().items.size() > 0;
+    function normalizedLocationType(orgId, d) {
+      return d.orgId == orgId && (!('isActive' in d) || d.isActive != false)
+        && isLocationType(d.type) ? d.type : null;
     }
-    
-    function hasValidInventoryData(orgId) {
-      return incoming().orgId == orgId
-        && incoming().quantity is number;
+    function legacyWarehouseType(orgId, d) {
+      return (!('orgId' in d) || d.orgId == orgId)
+        && (!('active' in d) || d.active != false)
+        && (!('isActive' in d) || d.isActive != false)
+        ? (d.type == 'transit' ? 'IN_TRANSIT' : 'MAIN') : null;
+    }
+    function balanceLocationType(orgId, id) {
+      let virtual = isValidId(id) && isVirtualLocation(id);
+      let location = isValidId(id) && !virtual ? get(locationPath(orgId, id)) : null;
+      let warehouse = isValidId(id) && !virtual && location == null
+        ? get(warehousePath(orgId, id)) : null;
+      return virtual ? id
+        : location != null ? normalizedLocationType(orgId, location.data)
+        : warehouse != null ? legacyWarehouseType(orgId, warehouse.data) : null;
+    }
+    function validLocationRef(orgId, id) {
+      return id == null || isVirtualLocation(id) || balanceLocationType(orgId, id) != null;
+    }
+    function validProductRef(orgId, sku) {
+      let p = /databases/$(database)/documents/organizations/$(orgId)/products/$(sku);
+      let product = isValidSku(sku) ? get(p) : null;
+      return product != null ? validProductData(orgId, sku, product.data) : false;
+    }
+    function validProductData(orgId, sku, d) {
+      return (!('orgId' in d) || d.orgId == orgId) && (!('sku' in d) || d.sku == sku);
+    }
+    function validLedgerBase(d, orgId, ledgerId) {
+      return d.schemaVersion == 1 && d.orgId == orgId && d.ledgerId == ledgerId
+        && d.status == 'POSTED' && isValidSku(d.sku)
+        && d.qty is int && d.qty > 0 && d.ownershipDelta in [-1, 0, 1]
+        && 'fromLocationId' in d && 'toLocationId' in d
+        && (d.fromLocationId == null || isValidId(d.fromLocationId))
+        && (d.toLocationId == null || isValidId(d.toLocationId))
+        && (d.fromLocationId == null || d.toLocationId == null || d.fromLocationId != d.toLocationId)
+        && isValidId(d.idempotencyKey) && isValidId(d.referenceDocId)
+        && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 500
+        && d.sourceLineCount is int && d.sourceLineCount >= 1
+        && d.reservedQtyReleased is int && d.reservedQtyReleased >= 0 && d.reservedQtyReleased <= d.qty
+        && isValidId(d.createdBy) && d.createdAt == request.time
+        && (!('unitCost' in d) || (d.unitCost is int && d.unitCost >= 0))
+        && (!('reversalOfLedgerId' in d) || isValidId(d.reversalOfLedgerId))
+        && (!('reservationId' in d) || isValidId(d.reservationId));
+    }
+    function validLedgerActor(d, orgId) {
+      let r = role(orgId);
+      let requiresApproval = d.txnType in {
+        'OPENING_BALANCE': true, 'STOCK_ADJUSTMENT': true,
+        'INVENTORY_COUNT': true, 'REVERSAL': true
+      };
+      return canPostRole(r, d.txnType)
+        && (requiresApproval
+          ? (r != 'WAREHOUSE_STAFF'
+            && 'approvedBy' in d && d.approvedBy == uid()
+            && d.createdBy != uid() && d.approvedAt == request.time)
+          : d.createdBy == uid() && !('approvedBy' in d) && !('approvedAt' in d))
+        && validMovementLocationAccessForRole(d, orgId, r);
+    }
+    function canPostRole(r, t) {
+      return r in {'OWNER': true, 'ADMIN': true, 'WAREHOUSE_MANAGER': true, 'WAREHOUSE_STAFF': true}
+        || (r in {'SALES_MANAGER': true, 'SALES_STAFF': true}
+          && t in {'SALES_ISSUE': true, 'CUSTOMER_RETURN': true})
+        || (r == 'STORE_MANAGER'
+          && t in {'CONSIGNMENT_OUT': true, 'CONSIGNMENT_RETURN': true, 'CUSTOMER_RETURN': true});
+    }
+    function validMovementShape(d) {
+      let hasFrom = d.fromLocationId != null;
+      let hasTo = d.toLocationId != null;
+      let inbound = d.txnType in {
+        'OPENING_BALANCE': true, 'PURCHASE_RECEIPT': true, 'CUSTOMER_RETURN': true
+      };
+      let outbound = d.txnType in {'SALES_ISSUE': true, 'SUPPLIER_RETURN': true};
+      let transfer = d.txnType in {
+        'TRANSFER_OUT': true, 'TRANSFER_IN': true,
+        'CONSIGNMENT_OUT': true, 'CONSIGNMENT_RETURN': true
+      };
+      return (inbound && !hasFrom && hasTo && d.ownershipDelta == 1)
+        || (outbound && hasFrom && !hasTo && d.ownershipDelta == -1)
+        || (transfer && hasFrom && hasTo && d.ownershipDelta == 0
+          && (d.txnType == 'TRANSFER_OUT' ? d.toLocationId == 'IN_TRANSIT'
+            : d.txnType == 'TRANSFER_IN' ? d.fromLocationId == 'IN_TRANSIT' : true))
+        || (d.txnType in {'STOCK_ADJUSTMENT': true, 'INVENTORY_COUNT': true}
+          && hasFrom != hasTo && d.ownershipDelta == (hasTo ? 1 : -1))
+        || (d.txnType == 'DAMAGE' && hasFrom
+          && ((!hasTo && d.ownershipDelta == -1) || (hasTo && d.ownershipDelta == 0)));
+    }
+    function validIdempotencyLedgerLink(d, orgId, key) {
+      let p = idempotencyPath(orgId, key);
+      let keyDoc = getAfter(p);
+      return keyDoc != null && keyDoc.data.key == key
+        && keyDoc.data.docId == d.ledgerId && keyDoc.data.createdAt == request.time
+        && keyDoc.data.action == d.txnType && keyDoc.data.createdBy == d.createdBy;
+    }
+    function validReservationRelease(d, orgId) {
+      let before = 'reservationId' in d ? get(reservationPath(orgId, d.reservationId)) : null;
+      let after = 'reservationId' in d ? getAfter(reservationPath(orgId, d.reservationId)) : null;
+      return !('reservationId' in d) ? d.reservedQtyReleased == 0
+        : (d.txnType == 'SALES_ISSUE' && d.reservedQtyReleased > 0
+          && before != null && after != null
+          ? validReservationReleaseValues(d, orgId, before.data, after.data)
+          : false);
+    }
+    function validReservationReleaseValues(d, orgId, before, after) {
+      return before.orgId == orgId && after.orgId == orgId
+        && before.reservationId == d.reservationId && after.reservationId == d.reservationId
+        && before.sku == d.sku && after.sku == d.sku
+        && before.locationId == d.fromLocationId && after.locationId == d.fromLocationId
+        && before.status in {'ACTIVE': true, 'PARTIALLY_RELEASED': true}
+        && before.qty is int && before.qty > 0
+        && before.releasedQty is int && before.releasedQty >= 0
+        && after.qty == before.qty
+        && after.releasedQty == before.releasedQty + d.reservedQtyReleased
+        && after.releasedQty <= after.qty
+        && after.status == (after.releasedQty == after.qty ? 'RELEASED' : 'PARTIALLY_RELEASED')
+        && after.releasedBy == d.createdBy && after.releasedAt == request.time
+        && after.lastReleaseLedgerId == d.ledgerId;
+    }
+    function validReversal(d, orgId) {
+      let original = d.txnType == 'REVERSAL' && 'reversalOfLedgerId' in d
+        && isValidId(d.reversalOfLedgerId)
+        ? get(ledgerPath(orgId, d.reversalOfLedgerId)) : null;
+      return d.txnType != 'REVERSAL' ? true
+        : original != null
+          ? validReversalValues(d, orgId, d.reversalOfLedgerId, original.data)
+          : false;
+    }
+    function validReversalValues(d, orgId, originalId, o) {
+      return o.orgId == orgId && o.status == 'POSTED' && o.txnType != 'REVERSAL'
+        && o.reservedQtyReleased == 0 && d.reversalOfLedgerId == originalId
+        && d.referenceDocType == 'STOCK_LEDGER' && d.referenceDocId == originalId
+        && d.sku == o.sku && d.qty == o.qty && d.fromLocationId == o.toLocationId
+        && d.toLocationId == o.fromLocationId
+        && d.ownershipDelta == (o.ownershipDelta == 1 ? -1 : o.ownershipDelta == -1 ? 1 : 0)
+        && d.idempotencyKey == 'REVERSAL_' + originalId;
+    }
+    function validMovementLocationAccessForRole(d, orgId, r) {
+      return r == 'WAREHOUSE_STAFF'
+        ? (d.fromLocationId == null || hasLocationAccessForRole(r, orgId, d.fromLocationId))
+          && (d.toLocationId == null || hasLocationAccessForRole(r, orgId, d.toLocationId))
+        : r == 'STORE_MANAGER'
+          ? ((d.txnType == 'CONSIGNMENT_OUT' && hasLocationAccessForRole(r, orgId, d.toLocationId))
+            || (d.txnType == 'CONSIGNMENT_RETURN' && hasLocationAccessForRole(r, orgId, d.fromLocationId))
+            || (d.txnType == 'CUSTOMER_RETURN' && hasLocationAccessForRole(r, orgId, d.toLocationId)))
+          : true;
+    }
+    function validMovementLocationTypes(d, orgId) {
+      return d.txnType == 'CONSIGNMENT_OUT'
+        ? balanceLocationType(orgId, d.toLocationId) == 'STORE'
+        : d.txnType == 'CONSIGNMENT_RETURN'
+          ? balanceLocationType(orgId, d.fromLocationId) == 'STORE'
+          : d.txnType == 'DAMAGE' && d.toLocationId != null
+            ? balanceLocationType(orgId, d.toLocationId) in {'DAMAGED': true, 'QC': true}
+            : true;
+    }
+    function ledgerTouchesBalance(d, locationId) {
+      return d.fromLocationId == locationId || d.toLocationId == locationId;
+    }
+    function validBalanceBase(d, orgId, balId) {
+      return d.schemaVersion == 1 && d.orgId == orgId
+        && balId == d.sku + '__' + d.locationId
+        && isLocationType(d.locationType)
+        && d.physicalQty is int && d.reservedQty is int
+        && d.physicalQty >= 0 && d.reservedQty >= 0 && d.reservedQty <= d.physicalQty
+        && d.availableQty == d.physicalQty - d.reservedQty
+        && d.inTransitQty == (d.locationType == 'IN_TRANSIT' ? d.physicalQty : 0);
+    }
+    function linkedNewLedgerBalanceData(d, orgId) {
+      let p = ledgerPath(orgId, d.lastLedgerId);
+      let ledger = getAfter(p);
+      return ledger != null && ledger.data.createdAt == request.time
+        && ledger.data.orgId == orgId && ledger.data.sku == d.sku
+        && ledgerTouchesBalance(ledger.data, d.locationId) ? ledger.data : null;
+    }
+    function validNewLedgerBalance(d, orgId, balId) {
+      let ledger = linkedNewLedgerBalanceData(d, orgId);
+      return ledger != null && validBalanceBase(d, orgId, balId)
+        && validProductRef(orgId, d.sku)
+        && d.locationType == balanceLocationType(orgId, d.locationId)
+        && d.physicalQty == (ledger.toLocationId == d.locationId ? ledger.qty : 0)
+          - (ledger.fromLocationId == d.locationId ? ledger.qty : 0)
+        && d.reservedQty == 0
+        && (ledger.fromLocationId != d.locationId || ledger.reservedQtyReleased == 0)
+        && d.lastLedgerId == ledger.ledgerId
+        && d.locationEnteredAt == request.time
+        && d.lastMovementAt == request.time && d.updatedAt == request.time
+        && d.updatedBy == ('approvedBy' in ledger ? ledger.approvedBy : ledger.createdBy)
+        && !('lastSaleAt' in d) && !('lastReservationId' in d);
+    }
+    function validUpdatedLedgerBalanceValues(after, before, ledger, orgId, locationId) {
+      let from = ledger.fromLocationId == locationId;
+      let to = ledger.toLocationId == locationId;
+      let released = from ? ledger.reservedQtyReleased : 0;
+      let writer = 'approvedBy' in ledger ? ledger.approvedBy : ledger.createdBy;
+      return validBalanceBase(after, orgId, ledger.sku + '__' + locationId)
+        && before.physicalQty is int && before.reservedQty is int
+        && after.physicalQty == before.physicalQty
+          + (to ? ledger.qty : 0) - (from ? ledger.qty : 0)
+        && after.reservedQty == before.reservedQty - released
+        && after.lastLedgerId == ledger.ledgerId
+        && after.lastMovementAt == request.time && after.updatedAt == request.time
+        && after.updatedBy == writer
+        && after.diff(before).affectedKeys().hasOnly([
+          'physicalQty', 'reservedQty', 'availableQty', 'inTransitQty',
+          'lastLedgerId', 'lastSaleAt', 'lastMovementAt', 'updatedAt', 'updatedBy'
+        ])
+        && (ledger.txnType == 'SALES_ISSUE' && from
+          ? after.lastSaleAt == request.time
+          : (!('lastSaleAt' in before) && !('lastSaleAt' in after)
+            || ('lastSaleAt' in before && 'lastSaleAt' in after
+              && after.lastSaleAt == before.lastSaleAt)));
+    }
+    function validUpdatedLedgerBalance(d, orgId, balId) {
+      let ledger = linkedNewLedgerBalanceData(d, orgId);
+      return d.orgId == orgId && balId == d.sku + '__' + d.locationId
+        && 'lastLedgerId' in d && isValidId(d.lastLedgerId)
+        && ledger != null
+        && validUpdatedLedgerBalanceValues(d, existing(), ledger, orgId, d.locationId);
+    }
+    function validReservationBase(d, orgId, reservationId) {
+      return d.schemaVersion == 1 && d.orgId == orgId && d.reservationId == reservationId
+        && isValidId(d.orderId) && isValidSku(d.sku) && isValidId(d.locationId)
+        && d.qty is int && d.qty > 0 && d.releasedQty is int
+        && d.releasedQty >= 0 && d.releasedQty <= d.qty
+        && d.status in {'ACTIVE': true, 'PARTIALLY_RELEASED': true, 'RELEASED': true}
+        && isValidId(d.createdBy) && d.createdAt is timestamp
+        && (!('releasedBy' in d) || isValidId(d.releasedBy))
+        && (!('releasedAt' in d) || d.releasedAt is timestamp)
+        && (!('lastReleaseLedgerId' in d) || isValidId(d.lastReleaseLedgerId))
+        && validProductRef(orgId, d.sku)
+        && balanceLocationType(orgId, d.locationId) in {
+          'MAIN': true, 'WHOLESALE': true, 'RETAIL_LIVE': true, 'STORE': true
+        };
+    }
+    function validReservationIdempotency(orgId, reservationId, action, actor) {
+      let key = action == 'RESERVE' ? reservationId : 'RELEASE_' + reservationId;
+      let p = idempotencyPath(orgId, key);
+      let keyDoc = getAfter(p);
+      return !exists(p) && keyDoc != null
+        && keyDoc.data.schemaVersion == 1 && keyDoc.data.orgId == orgId
+        && keyDoc.data.key == key && keyDoc.data.action == action
+        && keyDoc.data.docId == reservationId && keyDoc.data.createdBy == actor
+        && keyDoc.data.createdAt == request.time
+        && keyDoc.data.requestFingerprint is string && keyDoc.data.requestFingerprint.size() > 0;
+    }
+    function validReservationBalanceChange(d, orgId, reservationId, reservedDelta) {
+      let p = balancePath(orgId, d.sku + '__' + d.locationId);
+      let beforeDoc = get(p);
+      let afterDoc = getAfter(p);
+      let before = beforeDoc != null ? beforeDoc.data : null;
+      let after = afterDoc != null ? afterDoc.data : null;
+      return before != null && after != null && reservedDelta is int
+        && after.schemaVersion == 1 && after.orgId == orgId
+        && after.sku == d.sku && after.locationId == d.locationId
+        && after.locationType == before.locationType
+        && after.physicalQty == before.physicalQty
+        && after.reservedQty == before.reservedQty + reservedDelta
+        && after.reservedQty >= 0
+        && after.availableQty == after.physicalQty - after.reservedQty
+        && after.inTransitQty == (after.locationType == 'IN_TRANSIT' ? after.physicalQty : 0)
+        && after.lastReservationId == reservationId
+        && after.updatedAt == request.time && after.updatedBy == uid()
+        && after.diff(before).affectedKeys().hasOnly([
+          'reservedQty', 'availableQty', 'lastReservationId', 'updatedAt', 'updatedBy'
+        ]);
+    }
+    function validReservationCreate(d, orgId, reservationId) {
+      return d.createdBy == uid() && d.createdAt == request.time
+        && d.releasedQty == 0 && d.status == 'ACTIVE'
+        && canReserveAtLocation(orgId, d.locationId)
+        && validReservationBalanceChange(d, orgId, reservationId, d.qty)
+        && validReservationIdempotency(orgId, reservationId, 'RESERVE', d.createdBy);
+    }
+    function validReservationUpdate(d, orgId, reservationId) {
+      let before = existing();
+      let delta = d.releasedQty - before.releasedQty;
+      return d.schemaVersion == 1 && d.orgId == orgId && d.reservationId == reservationId
+        && d.orderId == before.orderId && d.sku == before.sku && d.locationId == before.locationId
+        && d.qty == before.qty && d.createdBy == before.createdBy && d.createdAt == before.createdAt
+        && d.qty is int && d.qty > 0 && d.releasedQty is int
+        && d.releasedQty >= 0 && d.releasedQty <= d.qty
+        && d.diff(before).affectedKeys().hasOnly([
+          'releasedQty', 'status', 'releasedBy', 'releasedAt', 'lastReleaseLedgerId'
+        ])
+        && delta is int && delta > 0 && d.releasedBy == uid() && d.releasedAt == request.time
+        && d.status == (d.releasedQty == d.qty ? 'RELEASED' : 'PARTIALLY_RELEASED')
+        && (!('lastReleaseLedgerId' in d) || isValidId(d.lastReleaseLedgerId))
+        && ('lastReleaseLedgerId' in d
+          ? validReservationLedgerReleaseLink(d, orgId, reservationId)
+          : validReservationBalanceChange(d, orgId, reservationId, -delta)
+            && validReservationIdempotency(orgId, reservationId, 'RELEASE', uid()));
+    }
+    function validReservationLedgerReleaseLink(d, orgId, reservationId) {
+      let p = ledgerPath(orgId, d.lastReleaseLedgerId);
+      let ledgerDoc = getAfter(p);
+      let ledger = ledgerDoc != null ? ledgerDoc.data : null;
+      return !exists(p) && ledger != null && ledger.createdAt == request.time
+        && ledger.schemaVersion == 1 && ledger.status == 'POSTED'
+        && ledger.txnType == 'SALES_ISSUE' && ledger.reservationId == reservationId
+        && ledger.reservedQtyReleased > 0
+        && validReservationReleaseValues(ledger, orgId, existing(), d);
+    }
+    function linkedChangedReservationBalance(d, orgId) {
+      let p = reservationPath(orgId, d.lastReservationId);
+      let reservationDoc = getAfter(p);
+      let reservation = reservationDoc != null ? reservationDoc.data : null;
+      return reservation != null && reservation.orgId == orgId
+        && reservation.sku == d.sku && reservation.locationId == d.locationId
+        && (reservation.createdAt == request.time
+          || ('releasedAt' in reservation && reservation.releasedAt == request.time));
+    }
+    function validLinkedReservationBalance(d, orgId, balId) {
+      return validBalanceBase(d, orgId, balId)
+        && d.locationType == existing().locationType
+        && d.diff(existing()).affectedKeys().hasOnly([
+          'reservedQty', 'availableQty', 'lastReservationId', 'updatedAt', 'updatedBy'
+        ])
+        && 'lastReservationId' in d && isValidId(d.lastReservationId)
+        && linkedChangedReservationBalance(d, orgId);
+    }
+    function validLinkedBalanceCreate(d, orgId, balId) {
+      return 'lastLedgerId' in d && isValidId(d.lastLedgerId)
+        && validNewLedgerBalance(d, orgId, balId);
+    }
+    function validLinkedBalanceUpdate(d, orgId, balId) {
+      return ('lastLedgerId' in d && validUpdatedLedgerBalance(d, orgId, balId))
+        || ('lastReservationId' in d && validLinkedReservationBalance(d, orgId, balId));
+    }
+    function validIdempotencyCreate(d, orgId, key) {
+      return d.schemaVersion == 1 && d.orgId == orgId && d.key == key
+        && d.action is string && isValidId(d.docId) && isValidId(d.createdBy)
+        && d.requestFingerprint is string && d.createdAt == request.time
+        && (d.action == 'RESERVE' ? d.key == d.docId
+          && linkedReservationIdempotency(d, orgId, false)
+          : d.action == 'RELEASE' ? d.key == 'RELEASE_' + d.docId
+            && linkedReservationIdempotency(d, orgId, true)
+          : linkedLedgerIdempotency(d, orgId));
+    }
+    function linkedIdempotencyBalance(ledger, orgId, locationId) {
+      let p = balancePath(orgId, ledger.sku + '__' + locationId);
+      let balance = getAfter(p);
+      return balance != null && balance.data.lastLedgerId == ledger.ledgerId
+        && balance.data.orgId == orgId && balance.data.sku == ledger.sku
+        && balance.data.locationId == locationId;
+    }
+    function linkedLedgerIdempotency(d, orgId) {
+      let p = ledgerPath(orgId, d.docId);
+      let ledger = getAfter(p);
+      return ledger != null && ledger.data.createdAt == request.time
+        && ledger.data.ledgerId == d.docId && ledger.data.orgId == orgId
+        && ledger.data.txnType == d.action && ledger.data.createdBy == d.createdBy
+        && (ledger.data.fromLocationId == null
+          || linkedIdempotencyBalance(ledger.data, orgId, ledger.data.fromLocationId))
+        && (ledger.data.toLocationId == null
+          || linkedIdempotencyBalance(ledger.data, orgId, ledger.data.toLocationId));
+    }
+    function linkedReservationIdempotency(d, orgId, release) {
+      let p = reservationPath(orgId, d.docId);
+      let reservationDoc = getAfter(p);
+      let reservation = reservationDoc != null ? reservationDoc.data : null;
+      return reservation != null && reservation.orgId == orgId
+        && reservation.reservationId == d.docId
+        && (release
+          ? reservation.releasedAt == request.time && reservation.releasedBy == d.createdBy
+          : reservation.createdAt == request.time && reservation.createdBy == d.createdBy);
     }
 
-    // ─── Default deny ───────────────────────────────────────────────
+    // ─── Default deny ─────────────────────────────────────────────────────
     match /{document=**} { allow read, write: if false; }
 
-    // ─── userIndex (per-user index of org memberships) ──────────────
+    // ─── userIndex ────────────────────────────────────────────────────────
     match /userIndex/{userId} {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn() && uid() == userId
@@ -103,205 +505,337 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ─── subAccountSecrets (server-only) ────────────────────────────
+    // ─── subAccountSecrets (server-side only) ─────────────────────────────
     match /subAccountSecrets/{secretId} {
       allow read, write: if false;
     }
 
-    // ─── organizations ──────────────────────────────────────────────
+    // ─── organizations ────────────────────────────────────────────────────
     match /organizations/{orgId} {
       allow get: if isMember(orgId);
       allow list: if false;
-
-      allow create: if isSignedIn() && isValidId(orgId)
-        && validOrg(incoming(), orgId)
-        && incoming().ownerUid == uid();
-
+      allow create: if isSignedIn() && !isSubAccountIdentity() && isValidId(orgId)
+        && incoming().orgId == orgId && incoming().ownerUid == uid();
       allow update: if isOwner(orgId)
-        && validOrg(incoming(), orgId)
+        && incoming().orgId == orgId
         && incoming().ownerUid == existing().ownerUid;
       allow delete: if isOwner(orgId);
 
-      // ── Users (org membership) ──
+      // ── Users (org membership) ──────────────────────────────────────────
       match /users/{userId} {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create: if (isAdmin(orgId) && validOrg(incoming(), orgId))
-          || (uid() == userId && isOwnerByUid(orgId));
-        allow update: if (uid() == userId || isAdmin(orgId));
-        allow delete: if isAdmin(orgId);
-      }
-      match /users {
         allow list: if isAdmin(orgId);
+        allow create: if (isAdmin(orgId) && incoming().orgId == orgId
+          && incoming().uid == userId && validRole(incoming().role)
+          && normalizeRole(incoming().role) != 'OWNER')
+          || (uid() == userId && isOwnerByUid(orgId) && !isSubAccountIdentity()
+            && incoming().orgId == orgId
+            && incoming().uid == userId && incoming().role == 'owner');
+        allow update: if (isAdmin(orgId) && incoming().orgId == orgId
+          && incoming().uid == userId && validRole(incoming().role)
+          && (normalizeRole(incoming().role) != 'OWNER' || isOwner(orgId)))
+          || (uid() == userId && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'name', 'email', 'phone', 'avatar', 'updatedAt', 'lastLoginAt'
+          ]));
+        allow delete: if isAdmin(orgId) && normalizeRole(existing().role) != 'OWNER';
       }
 
-      // ── User profiles (Enhanced) ──
-      match /userProfiles/{userId} {
-        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create, update: if (isAdmin(orgId) || uid() == userId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── User preferences ──
-      match /users/{userId}/preferences/{preferenceId} {
+      // ── User preferences ───────────────────────────────────────────────
+      match /users/{userId}/preferences/{prefId} {
         allow read, create, update, delete: if isMember(orgId) && uid() == userId;
       }
 
-      // ── subAccounts ──
-      match /subAccounts/{username} {
-        allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
-        allow create, update: if isAdmin(orgId);
-        allow delete: if isOwner(orgId);
-      }
-      match /subAccounts {
-        allow list: if isAdmin(orgId);
+      // ── User profiles ──────────────────────────────────────────────────
+      match /userProfiles/{userId} {
+        allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
+        allow create, update: if isAdmin(orgId) || (isMember(orgId) && uid() == userId);
+        allow delete: if isAdmin(orgId);
       }
 
-      // ── Notifications ──
+      // ── Sub-accounts ───────────────────────────────────────────────────
+      match /subAccounts/{username} {
+        allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
+        allow list: if isAdmin(orgId);
+        allow create, update: if isAdmin(orgId)
+          && (!('role' in incoming()) || (validRole(incoming().role) && normalizeRole(incoming().role) != 'OWNER'));
+        allow delete: if isOwner(orgId);
+      }
+
+      // ── Notifications ──────────────────────────────────────────────────
       match /notifications/{notificationId} {
         allow read: if isMember(orgId) && resource.data.userId == uid();
+        allow list: if isMember(orgId);
         allow create: if isMember(orgId) && incoming().userId == uid();
         allow update: if isMember(orgId) && resource.data.userId == uid();
         allow delete: if isMember(orgId) && (resource.data.userId == uid() || isAdmin(orgId));
       }
-      match /notifications {
-        allow list: if isMember(orgId);
-      }
 
-      // ── Audit logs (immutable, append-only) ──
+      // ── Audit Logs (append-only, immutable) ────────────────────────────
       match /auditLogs/{logId} {
         allow read: if isMember(orgId);
-        // Lenient create: any member can write audit log for themselves.
-        // The `immutable: true` marker is recommended but optional.
-        allow create: if isMember(orgId) && incoming().userId == uid();
+        allow list: if isMember(orgId);
+        allow create: if isMember(orgId) && !isAuditor(orgId)
+          && incoming().orgId == orgId
+          && incoming().actorUid == uid();
         allow update, delete: if false;
       }
-      match /auditLogs {
+
+      // ── Idempotency Keys (immutable) ───────────────────────────────────
+      match /idempotencyKeys/{key} {
+        allow read: if isMember(orgId);
         allow list: if isMember(orgId);
+        allow create: if validIdempotencyCreate(incoming(), orgId, key);
+        allow update, delete: if false;
       }
 
-      // ── Products ──
+      // ═══════════════════════════════════════════════════════════════════
+      // ── P1: STOCK LEDGER (Append-Only, Immutable) ─────────────────────
+      // ═══════════════════════════════════════════════════════════════════
+      match /stockLedger/{ledgerId} {
+        allow get: if isMember(orgId) && (
+          canListRestrictedStock(orgId)
+          || hasLocationAccess(orgId, existing().fromLocationId)
+          || hasLocationAccess(orgId, existing().toLocationId)
+        );
+        allow list: if canListRestrictedStock(orgId);
+        allow create: if validLedgerBase(incoming(), orgId, ledgerId)
+          && validLedgerActor(incoming(), orgId)
+          && (incoming().txnType == 'REVERSAL'
+            ? validReversal(incoming(), orgId)
+            : validMovementShape(incoming()))
+          && validMovementLocationTypes(incoming(), orgId)
+          && validReservationRelease(incoming(), orgId)
+          && validIdempotencyLedgerLink(incoming(), orgId, incoming().idempotencyKey);
+        allow update, delete: if false;
+      }
+
+      // ═══════════════════════════════════════════════════════════════════
+      // ── P1: INVENTORY BALANCES (4-Bucket, derived from coupled writes) ──
+      // ═══════════════════════════════════════════════════════════════════
+      match /inventoryBalances/{balId} {
+        allow get: if isMember(orgId) && (
+          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
+        );
+        allow list: if canListRestrictedStock(orgId);
+        allow create: if validLinkedBalanceCreate(incoming(), orgId, balId);
+        allow update: if validLinkedBalanceUpdate(incoming(), orgId, balId);
+        allow delete: if false;
+      }
+
+      // ── Stock Reservations ─────────────────────────────────────────────
+      match /stockReservations/{reservationId} {
+        allow get: if isMember(orgId) && (
+          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
+        );
+        allow list: if canListRestrictedStock(orgId);
+        allow create: if validReservationBase(incoming(), orgId, reservationId)
+          && validReservationCreate(incoming(), orgId, reservationId);
+        allow update: if canReserveAtLocation(orgId, existing().locationId)
+          && validReservationUpdate(incoming(), orgId, reservationId);
+        allow delete: if false;
+      }
+
+      // ── Aggregates (legacy read-only; not an inventory source of truth) ─
+      match /aggregates/{aggregateId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create, update, delete: if false;
+      }
+
+      // ── Products ───────────────────────────────────────────────────────
       match /products/{sku} {
         allow read: if isMember(orgId);
-        allow create: if canManageStock(orgId) && hasValidProductData(orgId);
-        allow update: if canManageStock(orgId) && hasValidProductData(orgId);
+        allow list: if isMember(orgId);
+        allow create: if canMutateStock(orgId) && isValidSku(sku)
+          && incoming().orgId == orgId
+          && (!('sku' in incoming()) || incoming().sku == sku)
+          && incoming().name is string && incoming().name.size() >= 2;
+        allow update: if canMutateStock(orgId) && isValidSku(sku)
+          && incoming().orgId == orgId
+          && (!('sku' in incoming()) || incoming().sku == sku);
         allow delete: if isAdmin(orgId);
-
-        match /{childColl}/{childId} {
-          allow read: if isMember(orgId);
-          allow create, update: if canManageStock(orgId);
-          allow delete: if isAdmin(orgId);
-        }
       }
 
-      // ── Warehouses ──
+      // ── Product Costs (restricted — no cost field on products) ─────────
+      match /productCosts/{sku} {
+        allow read: if canReadCost(orgId);
+        allow create, update: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT'];
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Locations (normalized warehouses) ──────────────────────────────
+      match /locations/{locationId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isAdmin(orgId) && incoming().orgId == orgId
+          && incoming().locationId == locationId && isLocationType(incoming().type)
+          && incoming().isActive is bool;
+        allow update: if isAdmin(orgId) && incoming().orgId == orgId
+          && incoming().locationId == locationId && isLocationType(incoming().type)
+          && incoming().isActive is bool;
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Warehouses (legacy — preserved, read-only via new rules) ───────
       match /warehouses/{warehouseId} {
         allow read: if isMember(orgId);
-        allow create, update, delete: if isAdmin(orgId);
-      }
-
-      // ── Inventory ──
-      match /inventory/{inventoryId} {
-        allow read: if isMember(orgId);
-        allow create: if canManageStock(orgId) && hasValidInventoryData(orgId) && isValidInventoryId(inventoryId);
-        allow update: if canManageStock(orgId) && hasValidInventoryData(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if isAdmin(orgId)
+          && (!('orgId' in incoming()) || incoming().orgId == orgId);
         allow delete: if isAdmin(orgId);
       }
 
-      // ── Transactions (Inbound / Outbound) ──
+      // ── Stores ─────────────────────────────────────────────────────────
+      match /stores/{storeId} {
+        allow read: if isMember(orgId) && hasStoreAccess(orgId, storeId);
+        allow list: if isAdmin(orgId) || role(orgId) in ['WAREHOUSE_MANAGER', 'SALES_MANAGER', 'ACCOUNTANT'];
+        allow create, update: if isAdmin(orgId);
+        allow delete: if isOwner(orgId);
+      }
+
+      // ── Inventory (legacy — preserved for history, no new writes expected) ──
+      match /inventory/{inventoryId} {
+        allow get: if isMember(orgId) && (
+          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().warehouseId)
+        );
+        allow list: if canListRestrictedStock(orgId);
+        allow create, update, delete: if false;
+      }
+
+      // ── Transactions (legacy — preserved for history) ──────────────────
+      // Allow create for backward compat. No delete. Update only for PENDING status.
       match /transactions/{txnId} {
         allow read: if isMember(orgId);
-        allow create: if canManageStock(orgId) && hasValidTransactionData(orgId);
-        allow update: if canManageStock(orgId)
-          && (existing().status != 'LOCKED' || isAdmin(orgId))
-          && hasValidTransactionData(orgId);
-        allow delete: if isAdmin(orgId);
-
-        match /{subColl}/{subId} {
-          allow read: if isMember(orgId);
-          allow create, update: if canManageStock(orgId);
-          allow delete: if isAdmin(orgId);
-        }
+        allow list: if isMember(orgId);
+        allow create: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow update: if canMutateStock(orgId)
+          && incoming().orgId == orgId
+          && existing().status != 'POSTED'
+          && existing().status != 'LOCKED';
+        allow delete: if false;  // HARDENED: no deletes on transaction history
       }
 
-      // ── Orders ──
+      // ── Orders ─────────────────────────────────────────────────────────
       match /orders/{orderId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageOrders(orgId);
-        allow delete: if isAdmin(orgId);
+        allow read: if isMember(orgId)
+          && (!isStoreManager(orgId) || hasStoreAccess(orgId, existing().storeId));
+        allow list: if isMember(orgId) && !isStoreManager(orgId);
+        allow create: if canManageOrders(orgId) && incoming().orgId == orgId;
+        allow update: if canManageOrders(orgId)
+          && incoming().orgId == orgId
+          && existing().status != 'COMPLETED'
+          && existing().status != 'CANCELLED';
+        allow delete: if false;  // Orders are never deleted — cancel instead
+      }
 
-        match /{subColl}/{subId} {
+      // ── Transfers ──────────────────────────────────────────────────────
+      match /transfers/{transferId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow update: if canMutateStock(orgId)
+          && incoming().orgId == orgId
+          && existing().status != 'RECEIVED'
+          && existing().status != 'CANCELLED';
+        allow delete: if false;
+      }
+
+      // ── Stocktakes ─────────────────────────────────────────────────────
+      match /stocktakes/{stocktakeId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow update: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Reconciliations (store stock counts) ───────────────────────────
+      match /reconciliations/{recId} {
+        allow read: if isMember(orgId) && (
+          !isStoreManager(orgId)
+          || hasStoreAccess(orgId, existing().storeId)
+        );
+        allow list: if isAdmin(orgId) || role(orgId) in ['WAREHOUSE_MANAGER', 'ACCOUNTANT'];
+        allow create: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow update: if canMutateStock(orgId) && incoming().orgId == orgId
+          && existing().status != 'LOCKED';
+        allow delete: if false;
+      }
+
+      // ── AR Ledger ──────────────────────────────────────────────────────
+      match /arLedger/{entryId} {
+        allow read: if isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER'];
+        allow list: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER'];
+        allow create: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT'] && incoming().orgId == orgId;
+        allow update: if false;  // AR ledger is append-only
+        allow delete: if false;
+      }
+
+      // ── Cash Receipts ──────────────────────────────────────────────────
+      match /cashReceipts/{receiptId} {
+        allow read: if isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER', 'SALES_STAFF'];
+        allow list: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER'];
+        allow create: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_STAFF'] && incoming().orgId == orgId;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // ── Suppliers ──────────────────────────────────────────────────────
+      match /suppliers/{supplierId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if canMutateStock(orgId) && incoming().orgId == orgId;
+        allow delete: if isAdmin(orgId);
+      }
+
+      // ── Customers ──────────────────────────────────────────────────────
+      match /customers/{customerId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if (canManageOrders(orgId) || canMutateStock(orgId)) && incoming().orgId == orgId;
+        allow delete: if isAdmin(orgId);
+        match /contacts/{contactId} {
           allow read: if isMember(orgId);
           allow create, update: if canManageOrders(orgId);
           allow delete: if isAdmin(orgId);
         }
       }
 
-      // ── Transfers ──
-      match /transfers/{transferId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── Stocktakes ──
-      match /stocktakes/{stocktakeId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── Containers (Logistics) ──
-      match /containers/{containerId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── Suppliers (master data) ──
-      match /suppliers/{supplierId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── Customers (master data) ──
-      match /customers/{customerId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-
-        match /contacts/{contactId} {
-          allow read: if isMember(orgId);
-          allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
-          allow delete: if isAdmin(orgId);
-        }
-      }
-
-      // ── Carriers (master data) ──
+      // ── Carriers ───────────────────────────────────────────────────────
       match /carriers/{carrierId} {
         allow read: if isMember(orgId);
-        allow create, update: if canManageOrders(orgId) || canManageStock(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if isAdmin(orgId) && incoming().orgId == orgId;
         allow delete: if isAdmin(orgId);
       }
 
-      // ── Invoices (Purchase / Sales) ──
+      // ── Invoices ───────────────────────────────────────────────────────
       match /invoices/{invoiceId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId) || canManageOrders(orgId);
-        allow delete: if isAdmin(orgId);
+        allow read: if isMember(orgId) && role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER', 'SALES_STAFF'];
+        allow list: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT', 'SALES_MANAGER'];
+        allow create: if (canManageOrders(orgId) || canMutateStock(orgId)) && incoming().orgId == orgId;
+        allow update: if role(orgId) in ['OWNER', 'ADMIN', 'ACCOUNTANT'] && incoming().orgId == orgId;
+        allow delete: if false;
       }
 
-      // ── Batches ──
-      match /batches/{batchId} {
-        allow read: if isMember(orgId);
-        allow create, update: if canManageStock(orgId);
-        allow delete: if isAdmin(orgId);
-      }
-
-      // ── Settings ──
+      // ── Settings ───────────────────────────────────────────────────────
       match /settings/{settingId} {
         allow read: if isMember(orgId);
         allow create, update, delete: if isAdmin(orgId);
+      }
+
+      // ── Containers / Batches / Misc legacy collections ─────────────────
+      match /containers/{containerId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if canMutateStock(orgId);
+        allow delete: if isAdmin(orgId);
+      }
+      match /batches/{batchId} {
+        allow read: if isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create, update: if canMutateStock(orgId);
+        allow delete: if isAdmin(orgId);
       }
     }
   }
