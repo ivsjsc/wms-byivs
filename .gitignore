@@ -155,3 +155,6 @@ Icon?
 firebase-service-account.json
 firebase-users.json
 *service-account*.json
+
+# Local Spark ADC Firestore backups
+.backups/
