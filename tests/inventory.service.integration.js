@@ -117,7 +117,11 @@ after(async () => {
 
 beforeEach(async () => {
   ORG = `org-p1-service-${++testSequence}`;
-  await testEnv.clearFirestore();
+  await testEnv?.cleanup();
+  testEnv = await initializeTestEnvironment({
+    projectId: 'wms-p1-service-test',
+    firestore: { rules },
+  });
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, 'organizations', ORG), {
