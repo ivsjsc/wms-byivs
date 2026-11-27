@@ -1,6 +1,7 @@
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
+  connectAuthEmulator,
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
@@ -13,6 +14,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore,
+  connectFirestoreEmulator,
   persistentLocalCache,
   persistentMultipleTabManager,
   type Firestore,
@@ -34,6 +36,10 @@ export const auth: Auth = getAuth(app);
 export const db: Firestore = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
+if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
 export const storage: FirebaseStorage = getStorage(app);
 export const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION ?? 'asia-southeast1';
 export const functions: Functions = getFunctions(app, functionsRegion);

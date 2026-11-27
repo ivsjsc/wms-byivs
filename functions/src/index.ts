@@ -189,6 +189,16 @@ export const createUserProfile = onCall({
     if (uid.startsWith('sub_') || request.auth.token.accountType === 'subAccount') {
       throw new HttpsError('permission-denied', 'Tài khoản phụ không có quyền tạo tổ chức chủ sở hữu.');
     }
+    // Block privilege escalation: client must never supply role/permissions, and existing non-owner staff cannot self-promote
+    if (request.data?.role !== undefined || request.data?.permissions !== undefined) {
+      throw new HttpsError('permission-denied', 'Không được phép tự chỉ định vai trò hoặc quyền hạn.');
+    }
+    const existingClaimRole = typeof request.auth.token.role === 'string'
+      ? request.auth.token.role.toLowerCase()
+      : null;
+    if (existingClaimRole && existingClaimRole !== 'owner') {
+      throw new HttpsError('permission-denied', 'Tài khoản nhân viên không có quyền nâng cấp lên chủ sở hữu.');
+    }
 
     const displayName = assertString(request.data?.displayName, 'displayName', 128);
     const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
