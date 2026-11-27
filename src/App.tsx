@@ -10,6 +10,7 @@ import Login from './pages/Login';
 import SignUp from './components/auth/SignUp';
 import ForgotPassword from './components/auth/ForgotPassword';
 import PWAInstall from './components/PWAInstall';
+import { isNativePlatform } from './lib/platform';
 
 // Lazy-load all protected routes for code splitting
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -67,6 +68,8 @@ function PageLoader() {
 
 // Service Worker Registration
 function registerServiceWorker() {
+  // The Android shell already ships the bundle locally; a SW there would only cache stale assets.
+  if (isNativePlatform()) return;
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js')
@@ -106,7 +109,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <NotificationProvider>
-          <PWAInstall />
+          {!isNativePlatform() && <PWAInstall />}
           <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />

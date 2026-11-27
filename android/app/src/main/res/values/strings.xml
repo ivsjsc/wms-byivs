@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">WMS by IVS</string>
+    <string name="title_activity_main">WMS by IVS</string>
+    <string name="package_name">vn.ivsjsc.wms</string>
+    <string name="custom_url_scheme">vn.ivsjsc.wms</string>
+</resources>

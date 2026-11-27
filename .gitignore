@@ -158,3 +158,23 @@ firebase-users.json
 
 # Local Spark ADC Firestore backups
 .backups/
+
+# Capacitor / Android native shell (android/ itself IS committed)
+android/app/build/
+android/build/
+android/.gradle/
+android/.idea/
+android/local.properties
+android/captures/
+android/app/release/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+# Firebase native config (contains API keys / OAuth client IDs — distribute out-of-band)
+android/app/google-services.json

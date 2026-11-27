@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { isNativePlatform } from './lib/platform';
+import { initNativeShell } from './lib/nativeShell';
 
 // Global error handler to catch and filter out extension-related errors
 window.addEventListener('error', (event) => {
@@ -53,7 +55,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 );
 
-if ('serviceWorker' in navigator) {
+if (isNativePlatform()) {
+  void initNativeShell();
+} else if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })

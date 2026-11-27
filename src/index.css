@@ -267,3 +267,46 @@ body {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* ------------------------------------------------------------------
+ * Safe-area insets (notch / status bar / gesture nav bar).
+ * - Web browsers: env() = 0 except on notched devices with viewport-fit=cover.
+ * - Capacitor Android (edge-to-edge): Capacitor 8 SystemBars injects
+ *   --safe-area-inset-* for older WebViews; newer WebViews resolve env().
+ * Unlayered rules → override Tailwind utilities (e.g. h-14) only where needed.
+ * ------------------------------------------------------------------ */
+:root {
+  --wms-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --wms-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --wms-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --wms-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+body {
+  padding-left: var(--wms-safe-left);
+  padding-right: var(--wms-safe-right);
+}
+
+/* Sticky top header: grow by the status-bar inset so icons never overlap content */
+header.topbar {
+  height: calc(3.5rem + var(--wms-safe-top));
+  padding-top: var(--wms-safe-top);
+}
+
+/* Desktop/tablet sidebar and mobile drawer */
+aside.sidebar,
+.fixed aside {
+  padding-top: var(--wms-safe-top);
+  padding-bottom: var(--wms-safe-bottom);
+}
+
+/* Mobile bottom bar above the Android gesture/3-button navigation bar */
+.bottombar {
+  padding-bottom: var(--wms-safe-bottom);
+}
+
+/* Native shell: full-screen pages without the app header (login, signup…) */
+.native-app #root > .min-h-screen:not(:has(header.topbar)) {
+  padding-top: var(--wms-safe-top);
+  padding-bottom: var(--wms-safe-bottom);
+}

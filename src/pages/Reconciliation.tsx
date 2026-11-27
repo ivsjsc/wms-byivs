@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { assertOnlineForLedgerWrite } from '../lib/networkGuard';
 import {
   calculateReconciliationLines,
   confirmAndLockReconciliation,
@@ -23,6 +24,8 @@ import {
   type ReconciliationLineInput,
 } from '../lib/distributionService';
 import { formatNumberVN, formatVND } from '../lib/format';
+import { exportCsvFile, printOrShareHtml } from '../lib/fileExport';
+import { isNativePlatform } from '../lib/platform';
 import type { Store } from '../types/inventory';
 
 const emptyLine = (): ReconciliationLineInput => ({
@@ -92,6 +95,8 @@ export default function Reconciliation() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const recId = `REC-${store.code}-${periodEnd.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`;
       const created = await createReconciliation(db, {
         orgId: currentOrgId,
@@ -119,6 +124,8 @@ export default function Reconciliation() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const res = await confirmAndLockReconciliation(db, {
         orgId: currentOrgId,
         recId: rec.recId,
@@ -133,22 +140,20 @@ export default function Reconciliation() {
     }
   };
 
-  const downloadCsv = (rec: ReconciliationDoc) => {
-    const csv = exportReconciliationCsv(rec);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${rec.recId}.csv`;
-    a.click();
+  // Web: browser download / print window. Android: write to cache + native share sheet.
+  const downloadCsv = async (rec: ReconciliationDoc) => {
+    try {
+      await exportCsvFile(`${rec.recId}.csv`, exportReconciliationCsv(rec), `Đối soát ${rec.recId}`);
+    } catch (err: any) {
+      setMsg({ type: 'err', text: `Xuất CSV thất bại: ${err?.message || err}` });
+    }
   };
 
-  const printHtml = (rec: ReconciliationDoc) => {
-    const html = exportReconciliationHtml(rec);
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-      w.print();
+  const printHtml = async (rec: ReconciliationDoc) => {
+    try {
+      await printOrShareHtml(`${rec.recId}.html`, exportReconciliationHtml(rec), `Biên bản đối soát ${rec.recId}`);
+    } catch (err: any) {
+      setMsg({ type: 'err', text: `Xuất biên bản thất bại: ${err?.message || err}` });
     }
   };
 
@@ -318,7 +323,7 @@ export default function Reconciliation() {
                         <Download className="h-3 w-3" /> CSV
                       </button>
                       <button type="button" onClick={() => printHtml(rec)} className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-muted">
-                        <Printer className="h-3 w-3" /> In
+                        <Printer className="h-3 w-3" /> {isNativePlatform() ? 'Chia sẻ' : 'In'}
                       </button>
                     </td>
                   </tr>

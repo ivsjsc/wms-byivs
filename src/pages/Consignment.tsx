@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { assertOnlineForLedgerWrite } from '../lib/networkGuard';
 import {
   confirmInTransitReceipt,
   dispatchConsignment,
@@ -92,6 +93,8 @@ export default function Consignment() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const id = `CSG-${Date.now()}`;
       const res = await dispatchConsignment(db, {
         orgId: currentOrgId,
@@ -124,6 +127,8 @@ export default function Consignment() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const saleId = `CSALE-${Date.now()}`;
       const res = await recordConsignmentSale(db, {
         orgId: currentOrgId,
@@ -148,6 +153,8 @@ export default function Consignment() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const id = `XFER-${Date.now()}`;
       await dispatchInTransitTransfer(db, {
         orgId: currentOrgId,
@@ -173,6 +180,8 @@ export default function Consignment() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const receivedItems = t.items.map((it) => {
         const key = `${t.transferId}__${it.sku}`;
         const raw = receiveInputs[key];
@@ -203,6 +212,8 @@ export default function Consignment() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const id = `RECALL-${Date.now()}`;
       const res = await processStoreRecallQC(db, {
         orgId: currentOrgId,

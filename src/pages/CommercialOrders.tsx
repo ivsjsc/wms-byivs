@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { assertOnlineForLedgerWrite } from '../lib/networkGuard';
 import {
   cancelReservedOrder,
   completeOrderAndPostAr,
@@ -100,6 +101,8 @@ export default function CommercialOrders() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       const orderId = `ORD-${channel.slice(0, 3)}-${Date.now()}`;
       const q = Number(qty);
       const p = Number(unitPrice);
@@ -133,6 +136,8 @@ export default function CommercialOrders() {
     setBusy(true);
     setMsg(null);
     try {
+      // Fail fast before any runTransaction when the device is offline.
+      await assertOnlineForLedgerWrite();
       await fn();
       setMsg({ type: 'ok', text: label });
     } catch (err: any) {

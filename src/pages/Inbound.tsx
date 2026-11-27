@@ -13,6 +13,7 @@ import { createPurchaseInvoiceAndUpdateSupplierDebt } from '../lib/useInvoices';
 import { readFileAsCSV, normalizeHeaders, ITEM_ALIASES, downloadTemplate } from '../lib/csvImport';
 import { writeAuditLog } from '../lib/auditLog';
 import { normalizeIntDelta, postChunkedStockMovements } from '../lib/stockService';
+import { isNetworkOnline, OFFLINE_LEDGER_MESSAGE } from '../lib/networkGuard';
 import type { StockMovementRequest } from '../types/inventory';
 import OcrImportDialog, { type OcrRow } from '../components/OcrImportDialog';
 import SkuAutocomplete from '../components/SkuAutocomplete';
@@ -136,6 +137,11 @@ export default function NhapKho() {
     }
     if (items.length === 0) {
       alert(`⚠ ${t('inbound.itemsRequired')}`);
+      return;
+    }
+    // Fail fast before creating the voucher / running ledger transactions when offline.
+    if (!(await isNetworkOnline())) {
+      alert(`⚠ ${OFFLINE_LEDGER_MESSAGE}`);
       return;
     }
     setBusy(true);
