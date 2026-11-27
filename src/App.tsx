@@ -23,6 +23,7 @@ const Stocktake = lazy(() => import('./pages/Stocktake'));
 const Orders = lazy(() => import('./pages/Orders'));
 const Logistic = lazy(() => import('./pages/Logistic'));
 const Reports = lazy(() => import('./pages/Reports'));
+const Privacy = lazy(() => import('./pages/Privacy'));
 const Debts = lazy(() => import('./pages/Debts'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Help = lazy(() => import('./pages/Help'));
@@ -115,6 +116,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route
               path="/"
               element={

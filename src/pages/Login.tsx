@@ -65,7 +65,7 @@ export default function Login() {
     const from = state?.from;
     const pathname = typeof from?.pathname === 'string' ? from.pathname : '/dashboard';
 
-    if (!pathname.startsWith('/') || ['/login', '/signup', '/forgot-password'].includes(pathname)) {
+    if (!pathname.startsWith('/') || ['/login', '/signup', '/forgot-password', '/privacy'].includes(pathname)) {
       return '/dashboard';
     }
 
@@ -367,7 +367,10 @@ export default function Login() {
         <p className="mt-4 text-center text-[11px] text-muted-foreground">
           {lang === 'vi'
             ? 'Phiên đăng nhập được quản lý an toàn bằng Firebase Authentication.'
-            : 'Authentication sessions are securely managed by Firebase Authentication.'}
+            : 'Authentication sessions are securely managed by Firebase Authentication.'}{' '}
+          <Link to="/privacy" className="text-primary hover:underline underline-offset-4">
+            {lang === 'vi' ? 'Chính sách quyền riêng tư' : 'Privacy Policy'}
+          </Link>
         </p>
       </div>
 
