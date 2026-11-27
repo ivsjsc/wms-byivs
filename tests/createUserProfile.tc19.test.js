@@ -124,4 +124,35 @@ const isEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
     expect(orgSnap.exists).toBe(true);
     expect(orgSnap.get('ownerUid')).toBe(callerUid);
   });
+
+  test('TC19f: Blocks regular user calling createUserProfile with role=OWNER (privilege escalation)', async () => {
+    // Case 1: Regular user explicitly supplies role='OWNER' in request payload
+    await expect(
+      createUserProfile.run({
+        auth: {
+          uid: 'regularuser111222333',
+          token: { email: 'regular@test.com' },
+        },
+        data: {
+          uid: 'regularuser111222333',
+          displayName: 'Escalator',
+          role: 'OWNER',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+
+    // Case 2: Existing non-owner staff (e.g. SALES_STAFF) attempts to self-promote via createUserProfile
+    await expect(
+      createUserProfile.run({
+        auth: {
+          uid: 'staffuser444555666',
+          token: { email: 'sales@test.com', role: 'SALES_STAFF', orgId: 'org-existing' },
+        },
+        data: {
+          uid: 'staffuser444555666',
+          displayName: 'Sales Escalator',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
 });

@@ -32,6 +32,9 @@ import {
   FileText,
   Wallet,
   ChevronDown,
+  Store,
+  ClipboardCheck,
+  Radio,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -66,6 +69,17 @@ const baseNavItems: { key: TranslationKey; path: string; icon: any; subItems?: {
     ],
   },
   { key: 'nav.orders', path: '/don-hang', icon: ShoppingCart },
+  {
+    key: 'nav.distribution',
+    path: '/cua-hang',
+    icon: Store,
+    subItems: [
+      { key: 'nav.stores', path: '/cua-hang', icon: Store },
+      { key: 'nav.consignment', path: '/ky-gui', icon: ArrowLeftRight },
+      { key: 'nav.reconciliation', path: '/doi-soat-tuan', icon: ClipboardCheck },
+      { key: 'nav.commercialOrders', path: '/don-hang-kenh', icon: Radio },
+    ],
+  },
   { key: 'nav.logistics', path: '/logistic', icon: Truck },
   { key: 'nav.reports', path: '/bao-cao', icon: BarChart3 },
   { key: 'nav.debts', path: '/cong-no', icon: Wallet },

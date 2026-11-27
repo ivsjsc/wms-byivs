@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { formatNumberVN, formatVND, formatDateVN } from '../lib/format';
 import { seedAllData } from '../lib/seedData';
+import { computeDashboardKpis } from '../lib/commercialService';
+import type { InventoryBalance, OrderChannel, OrderV2 } from '../types/inventory';
 
 interface Txn {
   id: string;
@@ -50,6 +52,11 @@ export default function Dashboard() {
   const [txns, setTxns] = useState<Txn[]>([]);
   const [inventory, setInventory] = useState<InventoryRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [p1Balances, setP1Balances] = useState<InventoryBalance[]>([]);
+  const [p3Orders, setP3Orders] = useState<OrderV2[]>([]);
+  const [arEntries, setArEntries] = useState<{ amount: number }[]>([]);
+  const [cashReceipts, setCashReceipts] = useState<{ amount: number }[]>([]);
+  const [kpiChannel, setKpiChannel] = useState<'ALL' | OrderChannel>('ALL');
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState('');
 
@@ -106,10 +113,39 @@ export default function Dashboard() {
       collection(db, 'organizations', currentOrgId, 'orders'),
       (snap) => {
         const list: OrderRow[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...(d.data() as any) }));
+        const v2List: OrderV2[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          list.push({ id: d.id, ...data });
+          if (data.channel && Array.isArray(data.items)) {
+            v2List.push({ ...data, orderId: d.id } as OrderV2);
+          }
+        });
         setOrders(list);
+        setP3Orders(v2List);
       },
       (e) => console.warn('orders snapshot', e),
+    ));
+
+    // P1 Inventory Balances (real-time 4-bucket KPIs)
+    unsubs.push(onSnapshot(
+      collection(db, 'organizations', currentOrgId, 'inventoryBalances'),
+      (snap) => setP1Balances(snap.docs.map((d) => d.data() as InventoryBalance)),
+      (e) => console.warn('inventoryBalances snapshot', e),
+    ));
+
+    // P2/P3 AR Ledger
+    unsubs.push(onSnapshot(
+      collection(db, 'organizations', currentOrgId, 'arLedger'),
+      (snap) => setArEntries(snap.docs.map((d) => ({ amount: Number(d.data().amount ?? 0) }))),
+      (e) => console.warn('arLedger snapshot', e),
+    ));
+
+    // P3 Cash Receipts
+    unsubs.push(onSnapshot(
+      collection(db, 'organizations', currentOrgId, 'cashReceipts'),
+      (snap) => setCashReceipts(snap.docs.map((d) => ({ amount: Number(d.data().amount ?? 0) }))),
+      (e) => console.warn('cashReceipts snapshot', e),
     ));
 
     return () => unsubs.forEach((u) => u());
@@ -158,7 +194,21 @@ export default function Dashboard() {
 
   const maxChart = Math.max(1, ...chartData.map((d) => Math.max(d.nhap, d.xuat)));
 
-  const isEmpty = txns.length === 0 && inventory.length === 0 && orders.length === 0;
+  const realKpi = useMemo(() => {
+    try {
+      return computeDashboardKpis({
+        balances: p1Balances,
+        orders: p3Orders,
+        arEntries,
+        cashReceipts,
+        filterChannel: kpiChannel === 'ALL' ? undefined : kpiChannel,
+      });
+    } catch {
+      return null;
+    }
+  }, [p1Balances, p3Orders, arEntries, cashReceipts, kpiChannel]);
+
+  const isEmpty = txns.length === 0 && inventory.length === 0 && orders.length === 0 && p1Balances.length === 0;
 
   return (
     <div className="page-container space-y-6">
@@ -167,7 +217,85 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold tracking-tight">{t('nav.dashboard')}</h1>
           <p className="text-sm text-muted-foreground">{t('dash.subtitle')}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {(['ALL', 'WHOLESALE', 'RETAIL', 'LIVESTREAM'] as const).map((ch) => (
+            <button
+              key={ch}
+              type="button"
+              onClick={() => setKpiChannel(ch)}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${kpiChannel === ch ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-foreground hover:bg-muted'}`}
+            >
+              {ch === 'ALL' ? 'Tất cả kênh' : ch}
+            </button>
+          ))}
+        </div>
       </header>
+
+      {/* P3 Real-Time Operations & Financial KPIs (Zero Fake Data — computeDashboardKpis) */}
+      {realKpi && (
+        <section className="rounded-xl border border-border bg-card p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">KPI Vận hành & Tài chính Thực (P1–P3 Real Ledger)</h2>
+            <span className="text-[11px] text-muted-foreground">
+              Tách biệt: Doanh thu ≠ Tiền thu ≠ Công nợ AR · COGS theo dòng gốc
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">IVS Sở hữu (Owned)</div>
+              <div className="text-lg font-bold tabular mt-0.5">{formatNumberVN(realKpi.totalOwnedQty)}</div>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">Khả dụng kho chính</div>
+              <div className="text-lg font-bold tabular text-emerald-600 mt-0.5">{formatNumberVN(realKpi.mainAvailable)}</div>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">Đang giữ (Reserved)</div>
+              <div className="text-lg font-bold tabular text-blue-600 mt-0.5">{formatNumberVN(realKpi.reserved)}</div>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">Đang đi đường (In-Transit)</div>
+              <div className="text-lg font-bold tabular text-amber-600 mt-0.5">{formatNumberVN(realKpi.inTransit)}</div>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">Ký gửi tại Store</div>
+              <div className="text-lg font-bold tabular text-primary mt-0.5">{formatNumberVN(realKpi.consignedAtStores)}</div>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <div className="text-[11px] text-muted-foreground">Hàng lỗi (Damaged)</div>
+              <div className="text-lg font-bold tabular text-red-600 mt-0.5">{formatNumberVN(realKpi.damagedQty)}</div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-[11px] text-muted-foreground">Doanh thu (Revenue)</div>
+              <div className="text-base font-bold tabular mt-0.5">{formatVND(realKpi.revenue)}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-[11px] text-muted-foreground">Tiền đã thu (Cash)</div>
+              <div className="text-base font-bold tabular text-emerald-600 mt-0.5">{formatVND(realKpi.cashCollected)}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-[11px] text-muted-foreground">Công nợ phải thu (AR)</div>
+              <div className="text-base font-bold tabular text-amber-600 mt-0.5">{formatVND(realKpi.arBalance)}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-[11px] text-muted-foreground">Giá vốn (Exact COGS)</div>
+              <div className="text-base font-bold tabular mt-0.5">{formatVND(realKpi.cogs)}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-[11px] text-muted-foreground">Lãi gộp (Gross Profit)</div>
+              <div className="text-base font-bold tabular text-primary mt-0.5">{formatVND(realKpi.grossProfit)}</div>
+            </div>
+          </div>
+          {realKpi.slowMovingSkus.length > 0 && (
+            <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-md px-3 py-2">
+              ⚠️ <strong>{realKpi.slowMovingSkus.length} SKU chậm luân chuyển (≥ 14 ngày):</strong>{' '}
+              {realKpi.slowMovingSkus.slice(0, 4).map((s) => `${s.sku} (${s.locationId}: ${s.physicalQty} đôi, ${s.daysWithoutSale}d)`).join(' · ')}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <KpiCard

@@ -31,10 +31,10 @@ import {
 } from '../types/inventory';
 // Leave headroom below Firestore's 500-document transaction limit.
 export const MAX_TXN_DOCS = 490;
-// Bound distinct movement groups per atomic transaction to stay within Firestore
-// Security Rules' 20 document access-call limit (get/exists/getAfter per batch/txn).
-export const MAX_MOVEMENTS_PER_TXN = 5;
-export const MAX_RULES_ACCESS_CALLS = 20;
+// Bound distinct movement groups per atomic transaction with hard headroom below
+// Firestore Security Rules' 20 document access-call limit (get/exists/getAfter per batch/txn).
+export const MAX_MOVEMENTS_PER_TXN = 4;
+export const MAX_RULES_ACCESS_CALLS = 18;
 export const MAX_CONTENTION_RETRIES = 3;
 
 export interface ContentionRetryStats {
@@ -56,31 +56,58 @@ export function resetContentionRetryStats(): void {
   contentionRetryStats.exhausted = 0;
 }
 
+/**
+ * Conservative worst-case estimator for Firestore Security Rules document access calls
+ * (`get`, `getAfter`, `exists`) across an entire atomic transaction.
+ *
+ * Accounts for EVERY Rules lookup including:
+ * - Role/member lookup: `get(users/{uid})` + owner fallback `get(organizations/{orgId})` (2)
+ * - Per unique SKU (worst-case new balance creation `validProductRef`): `get(products/{sku})` (+1/SKU)
+ * - Per unique non-virtual location (`balanceLocationType` / `hasLocationAccessForRole`):
+ *   `get(locations/{id})` + legacy fallback `get(warehouses/{id})` or `get(stores/{id})` (+2/loc)
+ * - Per movement group:
+ *   - `getAfter(idempotencyKeys/{key})` + `getAfter(stockLedger/{ledgerId})` (+2)
+ *   - `getAfter(inventoryBalances/{from})` (+1 if fromLocationId)
+ *   - `getAfter(inventoryBalances/{to})` (+1 if toLocationId)
+ *   - `get(stockLedger/{reversalOfLedgerId})` (+1 if REVERSAL)
+ *   - `get(res)` + `getAfter(res)` + `exists(ledger)` (+3 if reservationId)
+ */
 export function estimateRulesAccessCalls(groups: { requests: StockMovementRequest[] }[]): number {
-  // Base shared reads per transaction: users/{uid} (+ owner fallback organizations/{orgId}).
+  // Base shared role/member lookups: users/{uid} + owner fallback organizations/{orgId}.
   let calls = 2;
+  const uniqueSkus = new Set<string>();
+  const uniqueNonVirtualLocations = new Set<string>();
+  const virtualLocations = new Set(['IN_TRANSIT', 'QC', 'DAMAGED']);
+
   for (const group of groups) {
     const req = group.requests[0];
+    uniqueSkus.add(req.sku);
+    if (req.fromLocationId && !virtualLocations.has(req.fromLocationId)) {
+      uniqueNonVirtualLocations.add(req.fromLocationId);
+    }
+    if (req.toLocationId && !virtualLocations.has(req.toLocationId)) {
+      uniqueNonVirtualLocations.add(req.toLocationId);
+    }
     // getAfter(idempotencyKeys/{key}) + getAfter(stockLedger/{ledgerId})
     calls += 2;
     if (req.fromLocationId) calls += 1; // getAfter(balance_from)
     if (req.toLocationId) calls += 1;   // getAfter(balance_to)
     if (req.txnType === 'REVERSAL') calls += 1; // get(originalLedger)
     if (req.reservationId) calls += 3; // get(res) + getAfter(res) + exists(ledger)
-    if (
-      req.txnType === 'CONSIGNMENT_OUT' ||
-      req.txnType === 'CONSIGNMENT_RETURN' ||
-      (req.txnType === 'DAMAGE' && req.toLocationId)
-    ) {
-      calls += 1; // balanceLocationType
-    }
   }
+
+  // Worst-case new balance product validation: get(products/{sku}) per unique SKU
+  calls += uniqueSkus.size;
+  // Worst-case location type / store access lookup: get(locations/{id}) + fallback get(warehouses|stores/{id})
+  calls += uniqueNonVirtualLocations.size * 2;
+
   return calls;
 }
 
 /**
  * Post a large batch by splitting into atomic chunks that each stay within
- * MAX_MOVEMENTS_PER_TXN (5) and MAX_RULES_ACCESS_CALLS (20).
+ * MAX_MOVEMENTS_PER_TXN (4) and MAX_RULES_ACCESS_CALLS (18) — leaving >= 2 calls
+ * of headroom below Firestore's hard 20 access-call ceiling.
  * Note: each chunk is atomic; across chunks, idempotency keys ensure safe retry.
  */
 export async function postChunkedStockMovements(
@@ -92,9 +119,16 @@ export async function postChunkedStockMovements(
   let chunk: StockMovementRequest[] = [];
   for (const item of rawItems) {
     const candidate = [...chunk, item];
-    const uniqueGroups = new Set(candidate.map((r) => `${r.txnType}|${r.sku}|${r.fromLocationId ?? ''}|${r.toLocationId ?? ''}|${r.reservationId ?? ''}`)).size;
-    const estCalls = estimateRulesAccessCalls(candidate.map((r) => ({ requests: [r] })));
-    if (chunk.length > 0 && (uniqueGroups > MAX_MOVEMENTS_PER_TXN || estCalls > MAX_RULES_ACCESS_CALLS)) {
+    const byGroupKey = new Map<string, StockMovementRequest[]>();
+    for (const r of candidate) {
+      const k = `${r.txnType}|${r.sku}|${r.fromLocationId ?? ''}|${r.toLocationId ?? ''}|${r.reservationId ?? ''}`;
+      const list = byGroupKey.get(k);
+      if (list) list.push(r);
+      else byGroupKey.set(k, [r]);
+    }
+    const candidateGroups = [...byGroupKey.values()].map((requests) => ({ requests }));
+    const estCalls = estimateRulesAccessCalls(candidateGroups);
+    if (chunk.length > 0 && (candidateGroups.length > MAX_MOVEMENTS_PER_TXN || estCalls > MAX_RULES_ACCESS_CALLS)) {
       results.push(...(await postBatchStockMovements(db, chunk)));
       chunk = [item];
     } else {

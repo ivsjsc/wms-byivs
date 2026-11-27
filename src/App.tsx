@@ -51,6 +51,12 @@ const InboundReceipts = lazy(() => import('./pages/InboundReceipts'));
 const OutboundReceipts = lazy(() => import('./pages/OutboundReceipts'));
 const DebtSummary = lazy(() => import('./pages/DebtSummary'));
 
+// P2/P3 Distribution, Consignment, Weekly Reconciliation & Multi-Channel Commercial Orders
+const Stores = lazy(() => import('./pages/Stores'));
+const Consignment = lazy(() => import('./pages/Consignment'));
+const Reconciliation = lazy(() => import('./pages/Reconciliation'));
+const CommercialOrders = lazy(() => import('./pages/CommercialOrders'));
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center p-12">
@@ -123,6 +129,10 @@ export default function App() {
               <Route path="phieu-nhap-xuat" element={<Receipts />} />
               <Route path="kiem-ke" element={<Stocktake />} />
               <Route path="don-hang" element={<Orders />} />
+              <Route path="cua-hang" element={<Stores />} />
+              <Route path="ky-gui" element={<Consignment />} />
+              <Route path="doi-soat-tuan" element={<Reconciliation />} />
+              <Route path="don-hang-kenh" element={<CommercialOrders />} />
               <Route path="logistic" element={<Logistic />} />
               <Route path="bao-cao" element={<Reports />} />
               <Route path="cong-no" element={<Debts />} />
