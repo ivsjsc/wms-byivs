@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   assertFails,
@@ -16,12 +16,17 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import {
+  MAX_CONTENTION_RETRIES,
+  MAX_MOVEMENTS_PER_TXN,
   MAX_TXN_DOCS,
+  getContentionRetryStats,
+  normalizeIntDelta,
   postBatchStockMovements,
   postReversal,
   postStockMovement,
   releaseReservation,
   reserveStock,
+  resetContentionRetryStats,
 } from '../src/lib/stockService.ts';
 import {
   buildReservationId,
@@ -180,6 +185,106 @@ beforeEach(async () => {
   });
 });
 
+async function assertLedgerBalanceReconciliation() {
+  const db = dbFor(ADMIN);
+  const [ledgers, balances, reservations] = await Promise.all([
+    collectionDocs(db, 'stockLedger'),
+    collectionDocs(db, 'inventoryBalances'),
+    collectionDocs(db, 'stockReservations'),
+  ]);
+
+  const expectedPhysical = new Map([
+    [inventoryBalanceId(SKU, MAIN), 10],
+    [inventoryBalanceId(SECOND_SKU, MAIN), 5],
+  ]);
+  for (const entry of ledgers) {
+    assert.equal(entry.status, 'POSTED');
+    assert.ok(Number.isSafeInteger(entry.qty) && entry.qty > 0);
+    if (entry.toLocationId) {
+      const key = inventoryBalanceId(entry.sku, entry.toLocationId);
+      expectedPhysical.set(key, (expectedPhysical.get(key) ?? 0) + entry.qty);
+    }
+    if (entry.fromLocationId) {
+      const key = inventoryBalanceId(entry.sku, entry.fromLocationId);
+      expectedPhysical.set(key, (expectedPhysical.get(key) ?? 0) - entry.qty);
+    }
+  }
+
+  const expectedReserved = new Map();
+  for (const res of reservations) {
+    if (res.status === 'ACTIVE' || res.status === 'PARTIALLY_RELEASED') {
+      const key = inventoryBalanceId(res.sku, res.locationId);
+      const remaining = res.qty - (res.releasedQty ?? 0);
+      expectedReserved.set(key, (expectedReserved.get(key) ?? 0) + remaining);
+    }
+  }
+
+  const actualByKey = new Map();
+  for (const bal of balances) {
+    const key = inventoryBalanceId(bal.sku, bal.locationId);
+    actualByKey.set(key, bal);
+    for (const field of ['physicalQty', 'reservedQty', 'availableQty', 'inTransitQty']) {
+      assert.ok(
+        Number.isSafeInteger(bal[field]) && bal[field] >= 0 && !Object.is(bal[field], -0),
+        `${key}.${field} must be a non-negative safe integer (not -0), got ${bal[field]}`,
+      );
+    }
+    const expPhys = expectedPhysical.get(key) ?? 0;
+    const expRes = expectedReserved.get(key) ?? 0;
+    assert.equal(bal.physicalQty, expPhys, `Ledger↔balance physicalQty mismatch for ${key}`);
+    assert.equal(bal.reservedQty, expRes, `Reservation↔balance reservedQty mismatch for ${key}`);
+    assert.equal(bal.availableQty, expPhys - expRes, `availableQty invariant mismatch for ${key}`);
+    assert.equal(
+      bal.inTransitQty,
+      bal.locationType === 'IN_TRANSIT' ? expPhys : 0,
+      `inTransitQty invariant mismatch for ${key}`,
+    );
+  }
+  for (const [key, expPhys] of expectedPhysical.entries()) {
+    assert.ok(actualByKey.has(key), `Missing inventoryBalance document for ${key} (expected physicalQty=${expPhys})`);
+  }
+}
+
+afterEach(async () => {
+  await assertLedgerBalanceReconciliation();
+});
+
+describe('P1 stock service — normalizeIntDelta & negative-zero regression', { concurrency: false }, () => {
+  it('normalizes -0 to +0 and rejects NaN, Infinity, floats, and unsafe integers', () => {
+    const fromNegZero = normalizeIntDelta(-0, 'reservedDelta');
+    assert.equal(Object.is(fromNegZero, 0), true);
+    assert.equal(Object.is(fromNegZero, -0), false);
+    assert.equal(Object.is(normalizeIntDelta(0), 0), true);
+    assert.equal(normalizeIntDelta(42), 42);
+    assert.equal(normalizeIntDelta(-8), -8);
+
+    for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1.5, -0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.throws(() => normalizeIntDelta(invalid, 'testField'), hasCode('INVALID_QUANTITY'));
+    }
+  });
+
+  it('posts a SALES_ISSUE without reservation without triggering -0 float coercion', async () => {
+    const db = dbFor(ADMIN);
+    const ledgerId = await postStockMovement(db, movement({
+      txnType: 'SALES_ISSUE',
+      qty: 3,
+      fromLocationId: MAIN,
+      toLocationId: null,
+      ownershipDelta: -1,
+      referenceDocId: 'sale-no-res-1',
+      idempotencyKey: 'sale-no-res-key-1',
+    }));
+    assert.ok(ledgerId);
+    const current = await readBalance(db);
+    assert.equal(current.physicalQty, 7);
+    assert.equal(current.reservedQty, 0);
+    assert.equal(Object.is(current.reservedQty, 0), true);
+    assert.equal(current.availableQty, 7);
+    assert.equal(current.lastLedgerId, ledgerId);
+    assert.ok(current.lastSaleAt);
+  });
+});
+
 describe('P1 stock service — ledger and idempotency', { concurrency: false }, () => {
   it('posts a receipt through a legacy warehouse code and returns the same result on retry', async () => {
     const db = dbFor(ADMIN);
@@ -289,6 +394,77 @@ describe('P1 stock service — ledger and idempotency', { concurrency: false }, 
     );
     assert.equal((await collectionDocs(db, 'stockLedger')).length, 0);
   });
+
+  it('enforces integer unitCost policy (rejects floats and rounds weighted averages)', async () => {
+    const db = dbFor(ADMIN);
+    await assert.rejects(
+      postStockMovement(db, movement({ unitCost: 10.5, idempotencyKey: 'float-cost-key' })),
+      hasCode('INVALID_QUANTITY'),
+    );
+    await assert.rejects(
+      postStockMovement(db, movement({ unitCost: -1, idempotencyKey: 'neg-cost-key' })),
+      hasCode('INVALID_QUANTITY'),
+    );
+
+    const [ledgerId] = await postBatchStockMovements(db, [
+      movement({ qty: 1, unitCost: 10, reason: 'Cost A', idempotencyKey: 'round-cost-1' }),
+      movement({ qty: 1, unitCost: 11, reason: 'Cost B', idempotencyKey: 'round-cost-2' }),
+    ]);
+    const [entry] = await collectionDocs(db, 'stockLedger');
+    assert.equal(entry.ledgerId, ledgerId);
+    assert.equal(entry.unitCost, 11);
+    assert.equal(Number.isSafeInteger(entry.unitCost), true);
+  });
+
+  it('rejects batches exceeding MAX_MOVEMENTS_PER_TXN to respect Rules 20 access-call budget', async () => {
+    const db = dbFor(ADMIN);
+    const extraSkus = Array.from({ length: MAX_MOVEMENTS_PER_TXN + 1 }, (_, i) => `SKU-CHUNK-${i}`);
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const seedDb = context.firestore();
+      for (const sku of extraSkus) {
+        await setDoc(orgDoc(seedDb, 'products', sku), { orgId: ORG, sku, name: `Product ${sku}` });
+      }
+    });
+    const requests = extraSkus.map((sku, index) => movement({
+      sku,
+      qty: 1,
+      referenceDocId: 'over-chunk-limit',
+      idempotencyKey: `chunk-limit-key-${index}`,
+    }));
+    await assert.rejects(
+      postBatchStockMovements(db, requests),
+      hasCode('TRANSACTION_LIMIT'),
+    );
+    assert.equal((await collectionDocs(db, 'stockLedger')).length, 0);
+  });
+
+  it('throws CONTENTION_RETRY_EXHAUSTED and increments retry counters when commit permission-denied persists', async () => {
+    resetContentionRetryStats();
+    const SALES = 'uid-sales-staff';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const seedDb = context.firestore();
+      await setDoc(orgDoc(seedDb, 'users', SALES), {
+        uid: SALES,
+        orgId: ORG,
+        role: 'SALES_STAFF',
+      });
+    });
+
+    // SALES_STAFF can read locations/products/balances (so callbackCompleted=true),
+    // but PURCHASE_RECEIPT is rejected at commit by Rules -> exercises full retry loop.
+    await assert.rejects(
+      postStockMovement(dbFor(SALES), movement({
+        createdBy: SALES,
+        referenceDocId: 'retry-exhausted-ref',
+        idempotencyKey: 'retry-exhausted-key',
+      })),
+      hasCode('CONTENTION_RETRY_EXHAUSTED'),
+    );
+    const stats = getContentionRetryStats();
+    assert.equal(stats.retries, MAX_CONTENTION_RETRIES);
+    assert.equal(stats.exhausted, 1);
+    assert.equal((await collectionDocs(dbFor(ADMIN), 'stockLedger')).length, 0);
+  });
 });
 
 describe('P1 stock service — no-negative-stock and concurrency', { concurrency: false }, () => {
@@ -324,7 +500,10 @@ describe('P1 stock service — no-negative-stock and concurrency', { concurrency
         : { status: result.status, code: result.reason?.code, message: result.reason?.message })),
     );
     const failure = results.find((result) => result.status === 'rejected');
-    assert.ok(['INSUFFICIENT_STOCK', 'NEGATIVE_STOCK'].includes(failure.reason.code));
+    assert.ok(
+      ['INSUFFICIENT_STOCK', 'NEGATIVE_STOCK'].includes(failure.reason?.code),
+      `Expected INSUFFICIENT_STOCK or NEGATIVE_STOCK, got code=${failure.reason?.code} message=${failure.reason?.message}`,
+    );
     const current = await readBalance(db);
     assert.equal(current.physicalQty, 2);
     assert.equal(current.availableQty, 2);

@@ -161,6 +161,7 @@ service cloud.firestore {
         && d.sourceLineCount is int && d.sourceLineCount >= 1
         && d.reservedQtyReleased is int && d.reservedQtyReleased >= 0 && d.reservedQtyReleased <= d.qty
         && isValidId(d.createdBy) && d.createdAt == request.time
+        && (!('unitCost' in d) || (d.unitCost is int && d.unitCost >= 0))
         && (!('reversalOfLedgerId' in d) || isValidId(d.reversalOfLedgerId))
         && (!('reservationId' in d) || isValidId(d.reservationId));
     }
@@ -276,17 +277,6 @@ service cloud.firestore {
     }
     function ledgerTouchesBalance(d, locationId) {
       return d.fromLocationId == locationId || d.toLocationId == locationId;
-    }
-    function validLedgerBalanceLink(d, orgId) {
-      return (d.fromLocationId == null || linkedLedgerBalance(d, orgId, d.fromLocationId))
-        && (d.toLocationId == null || linkedLedgerBalance(d, orgId, d.toLocationId));
-    }
-    function linkedLedgerBalance(d, orgId, locationId) {
-      let p = balancePath(orgId, d.sku + '__' + locationId);
-      let afterDoc = getAfter(p);
-      let after = afterDoc != null ? afterDoc.data : null;
-      return after != null && after.lastLedgerId == d.ledgerId
-        && after.orgId == orgId && after.sku == d.sku && after.locationId == locationId;
     }
     function validBalanceBase(d, orgId, balId) {
       return d.schemaVersion == 1 && d.orgId == orgId

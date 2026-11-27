@@ -145,6 +145,7 @@ export interface StockLedgerEntry {
   toLocationId: string | null;
   // Ownership is independent of physical location. Consignment moves use 0.
   ownershipDelta: -1 | 0 | 1;
+  /** Non-negative safe integer in minor currency units (e.g. VND); aggregated lines use Math.round weighted average. */
   unitCost?: number;
   referenceDocType?: string;
   referenceDocId?: string;
@@ -224,6 +225,7 @@ export interface StockMovementRequest {
   fromLocationId?: string | null;
   toLocationId?: string | null;
   ownershipDelta?: -1 | 0 | 1;
+  /** Non-negative safe integer in minor currency units (e.g. VND). */
   unitCost?: number;
   referenceDocType?: string;
   referenceDocId: string;
