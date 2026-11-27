@@ -254,7 +254,7 @@ export default function Consignment() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap gap-2 border-b border-border pb-2">
         {[
           { key: 'consign_out', label: '1. Xuất ký gửi (0 AR)', icon: Send },
           { key: 'consign_sale', label: '2. Khai báo bán Store (AR)', icon: ShoppingBag },
@@ -265,9 +265,9 @@ export default function Consignment() {
             key={key}
             type="button"
             onClick={() => { setTab(key as TabKey); setMsg(null); }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors ${tab === key ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-foreground hover:bg-muted'}`}
+            className={`w-full md:w-auto inline-flex items-center justify-center md:justify-start gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors ${tab === key ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-foreground hover:bg-muted'}`}
           >
-            <Icon className="h-3.5 w-3.5" /> {label}
+            <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
           </button>
         ))}
       </div>
@@ -470,11 +470,11 @@ export default function Consignment() {
 
       {/* Live Balances & Recent Transfers */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4">
           <div className="text-sm font-semibold mb-3">Tồn kho Store / In-Transit / Damaged (P1 Balances)</div>
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto -mx-2 px-2">
             <table className="w-full text-xs">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-muted/50 text-muted-foreground whitespace-nowrap">
                 <tr>
                   <th className="text-left px-3 py-2">SKU</th>
                   <th className="text-left px-3 py-2">Vị trí</th>
@@ -485,10 +485,10 @@ export default function Consignment() {
               <tbody className="divide-y divide-border">
                 {balances.filter((b) => ['STORE', 'IN_TRANSIT', 'DAMAGED', 'QC'].includes(b.locationType) && b.physicalQty > 0).slice(0, 15).map((b) => (
                   <tr key={`${b.sku}__${b.locationId}`}>
-                    <td className="px-3 py-2 font-mono">{b.sku}</td>
-                    <td className="px-3 py-2 font-mono text-muted-foreground">{b.locationId}</td>
-                    <td className="px-3 py-2">{b.locationType}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular">{formatNumberVN(b.physicalQty)}</td>
+                    <td className="px-3 py-2 font-mono whitespace-nowrap">{b.sku}</td>
+                    <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">{b.locationId}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{b.locationType}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular whitespace-nowrap">{formatNumberVN(b.physicalQty)}</td>
                   </tr>
                 ))}
                 {balances.filter((b) => ['STORE', 'IN_TRANSIT', 'DAMAGED', 'QC'].includes(b.locationType) && b.physicalQty > 0).length === 0 && (
@@ -499,11 +499,11 @@ export default function Consignment() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4">
           <div className="text-sm font-semibold mb-3">Lịch sử Phiếu Ký gửi & Điều chuyển ({transfers.length})</div>
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto -mx-2 px-2">
             <table className="w-full text-xs">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-muted/50 text-muted-foreground whitespace-nowrap">
                 <tr>
                   <th className="text-left px-3 py-2">Mã phiếu</th>
                   <th className="text-left px-3 py-2">Loại</th>
@@ -514,10 +514,10 @@ export default function Consignment() {
               <tbody className="divide-y divide-border">
                 {transfers.slice(0, 15).map((t) => (
                   <tr key={t.transferId}>
-                    <td className="px-3 py-2 font-mono font-medium">{t.transferNo || t.transferId}</td>
-                    <td className="px-3 py-2">{t.type}</td>
-                    <td className="px-3 py-2 font-mono text-muted-foreground">{t.fromLocationId} → {t.toLocationId}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">{t.transferNo || t.transferId}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{t.type}</td>
+                    <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">{t.fromLocationId} → {t.toLocationId}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${t.status === 'RECEIVED' ? 'bg-emerald-100 text-emerald-800' : t.status === 'DISCREPANCY' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
                         {t.status}
                       </span>

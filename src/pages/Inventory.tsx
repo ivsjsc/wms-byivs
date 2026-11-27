@@ -184,12 +184,12 @@ export default function TonKho() {
 
   return (
     <div className="page-container space-y-4">
-      <header className="flex items-start justify-between">
-        <div>
+      <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">{t('inventory.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('inventory.subtitle')} <kbd className="hidden md:inline bg-muted px-1.5 py-0.5 rounded text-[10px]">Ctrl+K</kbd></p>
         </div>
-        <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm">
+        <button onClick={exportCSV} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-sm self-start sm:self-auto">
           <FileSpreadsheet className="h-4 w-4" /> CSV
         </button>
       </header>
@@ -207,7 +207,7 @@ export default function TonKho() {
       {/* Filters */}
       <div className="bg-card border border-border rounded-lg p-3 space-y-2">
         <div className="flex flex-col md:flex-row gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               value={filter}
@@ -216,13 +216,13 @@ export default function TonKho() {
               className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none"
             />
           </div>
-          <select value={warehouse} onChange={(e) => setWarehouse(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+          <select value={warehouse} onChange={(e) => setWarehouse(e.target.value)} className="w-full md:w-auto h-9 px-2 rounded-md border border-input bg-background text-sm">
             {warehouses.map((w) => <option key={w} value={w}>{w === 'all' ? t('inventory.allWarehouses') : w}</option>)}
           </select>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full md:w-auto h-9 px-2 rounded-md border border-input bg-background text-sm">
             {categories.map((c) => <option key={c} value={c}>{c === 'all' ? t('inventory.allCategories') : c}</option>)}
           </select>
-          <select value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+          <select value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value)} className="w-full md:w-auto h-9 px-2 rounded-md border border-input bg-background text-sm">
             <option value="all">{lang === 'vi' ? 'Tất cả HSD' : 'All Expiry'}</option>
             <option value="expired">{t('inventory.expired')}</option>
             <option value="30">{t('inventory.expiry30')}</option>
@@ -231,13 +231,13 @@ export default function TonKho() {
             <option value="none">{lang === 'vi' ? 'Không có HSD' : 'No expiry'}</option>
           </select>
         </div>
-        <div className="flex flex-wrap gap-2 items-center text-xs">
-          <span className="text-muted-foreground">{t('inventory.filterByDate')}:</span>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-8 px-2 rounded-md border border-input bg-background text-xs" />
-          <span className="text-muted-foreground">→</span>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-8 px-2 rounded-md border border-input bg-background text-xs" />
+        <div className="flex flex-col md:flex-row md:items-center gap-2 text-xs">
+          <span className="text-muted-foreground shrink-0">{t('inventory.filterByDate')}:</span>
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full md:w-auto h-8 px-2 rounded-md border border-input bg-background text-xs" />
+          <span className="hidden md:inline text-muted-foreground">→</span>
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full md:w-auto h-8 px-2 rounded-md border border-input bg-background text-xs" />
           {(dateFrom || dateTo) && (
-            <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="h-8 px-2 rounded-md border border-input text-xs hover:bg-muted">
+            <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="w-full md:w-auto h-8 px-2 rounded-md border border-input text-xs hover:bg-muted">
               {lang === 'vi' ? 'Xoá lọc' : 'Clear'}
             </button>
           )}

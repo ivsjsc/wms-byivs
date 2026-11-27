@@ -18,19 +18,14 @@ import {
   loginWithGoogle,
   loginWithUsername,
 } from '../lib/auth';
-import { isNativePlatform } from '../lib/platform';
-
-// signInWithPopup cannot complete inside the Capacitor Android WebView (no popup window,
-// and Google blocks OAuth in embedded WebViews). Hide it until native Google auth is set up.
-const googleLoginAvailable = !isNativePlatform();
 
 type LoginMode = 'choose' | 'username' | 'email';
 
 function getLoginError(error: unknown, fallback: string): string {
   const e = error as { code?: string; message?: string } | null;
 
-  if (e?.code === 'auth/popup-closed-by-user') {
-    return 'Bạn đã đóng cửa sổ đăng nhập Google.';
+  if (e?.code === 'auth/popup-closed-by-user' || /cancel|12501/i.test(e?.message ?? '')) {
+    return 'Bạn đã hủy đăng nhập Google.';
   }
   if (e?.code === 'auth/popup-blocked') {
     return 'Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép pop-up và thử lại.';
@@ -90,7 +85,6 @@ export default function Login() {
   };
 
   const onGoogle = async () => {
-    if (!googleLoginAvailable) return;
     setErr(null);
     setBusy(true);
     try {
@@ -196,23 +190,15 @@ export default function Login() {
 
           {mode === 'choose' && (
             <div className="space-y-3">
-              {googleLoginAvailable ? (
-                <button
-                  type="button"
-                  onClick={onGoogle}
-                  disabled={busy}
-                  className="w-full min-h-12 inline-flex items-center justify-center gap-2.5 border border-input bg-card rounded-lg text-sm font-semibold hover:bg-muted disabled:opacity-60 disabled:cursor-not-allowed transition-colors btn-touch"
-                >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleG />}
-                  {t('login.google')}
-                </button>
-              ) : (
-                <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  {lang === 'vi'
-                    ? 'Ứng dụng Android hiện hỗ trợ đăng nhập bằng Email hoặc Tài khoản nội bộ. Tài khoản Google: vui lòng dùng bản Web hoặc đặt mật khẩu qua "Quên mật khẩu".'
-                    : 'The Android app supports Email or internal-account sign-in. For Google accounts, use the web app or set a password via "Forgot password".'}
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={onGoogle}
+                disabled={busy}
+                className="w-full min-h-12 inline-flex items-center justify-center gap-2.5 border border-input bg-card rounded-lg text-sm font-semibold hover:bg-muted disabled:opacity-60 disabled:cursor-not-allowed transition-colors btn-touch"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleG />}
+                {t('login.google')}
+              </button>
 
               <button
                 type="button"

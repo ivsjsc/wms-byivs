@@ -178,7 +178,7 @@ export default function HangHoa() {
   return (
     <div className="page-container space-y-4">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">{t('product.title')}</h1>
           <p className="text-sm text-muted-foreground">
             {formatNumberVN(rows.length)} SKU
@@ -201,13 +201,13 @@ export default function HangHoa() {
       </header>
 
       <div className="flex flex-col md:flex-row gap-2 md:items-center bg-card border border-border rounded-lg p-3">
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('product.search')} className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/40 focus:border-primary outline-none" />
         </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="w-full md:w-auto h-9 px-2 rounded-md border border-input bg-background text-sm">
           {categories.map((c) => <option key={c} value={c}>{c === 'all' ? t('product.allGroups') : c}</option>)}
         </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 px-2 rounded-md border border-input bg-background text-sm">
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full md:w-auto h-9 px-2 rounded-md border border-input bg-background text-sm">
           <option value="all">{lang === 'vi' ? 'Tất cả trạng thái' : 'All statuses'}</option>
           <option value="ACTIVE">{statusLabel('ACTIVE', lang)}</option>
           <option value="LOW_STOCK">{statusLabel('LOW_STOCK', lang)}</option>

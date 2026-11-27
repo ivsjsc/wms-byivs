@@ -151,11 +151,11 @@ export default function CommercialOrders() {
 
   return (
     <div className="page-container space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold flex items-center gap-2">
-            <ShoppingCart className="h-5 w-5 text-primary" />
-            Đơn hàng Đa kênh (Sỉ / Lẻ / Livestream)
+            <ShoppingCart className="h-5 w-5 text-primary shrink-0" />
+            <span>Đơn hàng Đa kênh (Sỉ / Lẻ / Livestream)</span>
           </h1>
           <p className="text-sm text-muted-foreground">
             State machine P3: Giữ tồn nguyên tử (RESERVED) → Xuất bán 1 lần (SHIPPED) → Ghi nhận AR / Thu tiền COD / Trả hàng QC.
@@ -164,7 +164,7 @@ export default function CommercialOrders() {
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
+          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 w-full md:w-auto"
         >
           <Plus className="h-4 w-4" /> Tạo đơn đa kênh
         </button>
@@ -178,13 +178,13 @@ export default function CommercialOrders() {
       )}
 
       {/* Channel Filter */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap gap-2">
         {(['ALL', 'WHOLESALE', 'RETAIL', 'LIVESTREAM'] as const).map((c) => (
           <button
             key={c}
             type="button"
             onClick={() => setChannelFilter(c)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${channelFilter === c ? 'bg-primary text-primary-foreground' : 'bg-muted/60 hover:bg-muted'}`}
+            className={`w-full md:w-auto rounded-md px-3 py-1.5 text-xs font-medium ${channelFilter === c ? 'bg-primary text-primary-foreground' : 'bg-muted/60 hover:bg-muted'}`}
           >
             {c === 'ALL' ? `Tất cả (${orders.length})` : `${CHANNEL_LABELS[c]} (${orders.filter((o) => o.channel === c).length})`}
           </button>
@@ -287,9 +287,9 @@ export default function CommercialOrders() {
 
       {/* Orders Table */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-x-auto -mx-2 px-2">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
+            <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border whitespace-nowrap">
               <tr>
                 <th className="text-left px-4 py-3">Mã đơn</th>
                 <th className="text-left px-4 py-3">Kênh / Giá</th>
@@ -309,25 +309,25 @@ export default function CommercialOrders() {
               ) : (
                 filtered.map((o) => (
                   <tr key={o.orderId} className="hover:bg-muted/30">
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="font-mono text-xs font-semibold">{o.orderNo || o.orderId}</div>
                       <div className="text-[11px] text-muted-foreground">{o.items?.length ?? 0} SKU · {formatNumberVN(o.items?.reduce((s, i) => s + i.qty, 0) ?? 0)} đôi</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span className="inline-flex rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium">
                         {o.channel}
                       </span>
                       <div className="text-[11px] text-muted-foreground mt-0.5">Tier: {o.priceTier}</div>
                     </td>
-                    <td className="px-4 py-3 text-xs">
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">
                       <div className="font-medium">{o.customerId}</div>
                       <div className="font-mono text-muted-foreground">{o.warehouseId}</div>
                     </td>
-                    <td className="px-4 py-3 text-right tabular text-xs">
+                    <td className="px-4 py-3 text-right tabular text-xs whitespace-nowrap">
                       <div className="font-semibold">{formatVND(o.totalAmount ?? 0)}</div>
                       <div className="text-muted-foreground">COGS: {formatVND(o.cogsTotal ?? 0)}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${o.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : o.status === 'CANCELLED' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
                         {o.status}
                       </span>

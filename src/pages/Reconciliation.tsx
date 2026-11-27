@@ -159,11 +159,11 @@ export default function Reconciliation() {
 
   return (
     <div className="page-container space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold flex items-center gap-2">
-            <ClipboardCheck className="h-5 w-5 text-primary" />
-            Đối soát tuần Cửa hàng (Weekly Reconciliation)
+            <ClipboardCheck className="h-5 w-5 text-primary shrink-0" />
+            <span>Đối soát tuần Cửa hàng (Weekly Reconciliation)</span>
           </h1>
           <p className="text-sm text-muted-foreground">
             Công thức chuẩn: <code>Bán = Đầu kỳ + Nhập + Nhập khác − Tồn cuối thực tế − Xuất khác</code>. Khóa kỳ (LOCKED) bất biến.
@@ -172,7 +172,7 @@ export default function Reconciliation() {
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
+          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 w-full md:w-auto"
         >
           <Plus className="h-4 w-4" /> Tạo kỳ đối soát
         </button>
@@ -205,9 +205,9 @@ export default function Reconciliation() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto -mx-2 px-2">
             <table className="w-full text-xs">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-muted/50 text-muted-foreground whitespace-nowrap">
                 <tr>
                   <th className="px-2 py-2 text-left">SKU</th>
                   <th className="px-2 py-2 text-right">Đầu kỳ</th>
@@ -263,10 +263,10 @@ export default function Reconciliation() {
       )}
 
       {/* Approver selector for locking */}
-      <div className="flex flex-wrap items-center gap-2 text-xs bg-muted/40 border border-border rounded-lg px-3 py-2">
+      <div className="flex flex-col md:flex-row md:items-center gap-2 text-xs bg-muted/40 border border-border rounded-lg px-3 py-2">
         <span className="text-muted-foreground">UID Người duyệt khóa kỳ (Dual-control, khác người tạo):</span>
         <input
-          className="rounded border border-input bg-background px-2 py-1 font-mono text-xs w-56"
+          className="rounded border border-input bg-background px-2 py-1 font-mono text-xs w-full md:w-56"
           value={approverUid}
           onChange={(e) => setApproverUid(e.target.value)}
         />
@@ -274,9 +274,9 @@ export default function Reconciliation() {
 
       {/* Reconciliations Table */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-x-auto -mx-2 px-2">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
+            <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border whitespace-nowrap">
               <tr>
                 <th className="text-left px-4 py-3">Mã kỳ</th>
                 <th className="text-left px-4 py-3">Cửa hàng</th>
@@ -297,12 +297,12 @@ export default function Reconciliation() {
               ) : (
                 recs.map((rec) => (
                   <tr key={rec.recId} className="hover:bg-muted/30">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold">{rec.recId}</td>
-                    <td className="px-4 py-3 text-xs">{rec.storeId}</td>
-                    <td className="px-4 py-3 text-xs">{rec.periodStart} → {rec.periodEnd}</td>
-                    <td className="px-4 py-3 text-right tabular font-semibold">{formatNumberVN(rec.totalCalculatedSoldQty)}</td>
-                    <td className="px-4 py-3 text-right tabular font-medium text-amber-600">{formatVND(rec.totalArGenerated)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold whitespace-nowrap">{rec.recId}</td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">{rec.storeId}</td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">{rec.periodStart} → {rec.periodEnd}</td>
+                    <td className="px-4 py-3 text-right tabular font-semibold whitespace-nowrap">{formatNumberVN(rec.totalCalculatedSoldQty)}</td>
+                    <td className="px-4 py-3 text-right tabular font-medium text-amber-600 whitespace-nowrap">{formatVND(rec.totalArGenerated)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${rec.status === 'LOCKED' ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900' : rec.status === 'DISCREPANCY' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'}`}>
                         {rec.status === 'LOCKED' && <Lock className="h-3 w-3" />}
                         {rec.status}

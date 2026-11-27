@@ -14,11 +14,13 @@ import {
   auth,
   db,
   googleProvider,
+  GoogleAuthProvider,
   firebaseConfig,
   initializeApp,
   deleteApp,
   getAuth,
   signInWithPopup,
+  signInWithCredential,
   signOut as fbSignOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -26,6 +28,8 @@ import {
   functions,
   type User,
 } from './firebase';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { isNativePlatform } from './platform';
 
 export type Role = 'owner' | 'admin' | 'ketoankho' | 'thukho' | 'nhanviensale' | 'khach3pl';
 
@@ -82,8 +86,22 @@ function defaultOwnerOrgId(uid: string): string {
 
 // --------------- Google login ---------------
 export async function loginWithGoogle(): Promise<{ uid: string; email: string }> {
-  const cred = await signInWithPopup(auth, googleProvider);
-  const u = cred.user;
+  let u: User;
+
+  if (isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result.credential?.idToken;
+    if (!idToken) {
+      throw new Error('Không lấy được mã xác thực Google (idToken). Vui lòng thử lại.');
+    }
+    const credential = GoogleAuthProvider.credential(idToken);
+    const cred = await signInWithCredential(auth, credential);
+    u = cred.user;
+  } else {
+    const cred = await signInWithPopup(auth, googleProvider);
+    u = cred.user;
+  }
+
   if (!u.email) throw new Error('Tài khoản Google không có email.');
 
   await ensureOwnerOrganization(u);
@@ -433,6 +451,9 @@ export async function createSubAccount(input: {
 
 // --------------- Logout ---------------
 export async function logout(): Promise<void> {
+  if (isNativePlatform()) {
+    await FirebaseAuthentication.signOut().catch(() => {});
+  }
   await fbSignOut(auth);
 }
 

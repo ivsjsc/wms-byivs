@@ -186,7 +186,7 @@ export default function Layout() {
   const currentOrg = memberships.find((m) => m.orgId === currentOrgId);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
+    <div className="min-h-screen bg-background text-foreground flex overflow-x-hidden max-w-full">
       {/* Desktop Sidebar — 248px exact */}
       <aside className="sidebar sidebar-fixed hidden lg:flex flex-col fixed inset-y-0 left-0 border-r border-border bg-sidebar">
         <div className="h-14 px-4 flex items-center gap-2 border-b border-sidebar-border">
@@ -346,14 +346,14 @@ export default function Layout() {
       )}
 
       {/* Main */}
-      <main className="flex-1 flex flex-col lg:pl-[248px] min-h-screen">
+      <main className="flex-1 min-w-0 flex flex-col lg:pl-[248px] min-h-screen">
         {/* Topbar */}
-        <header className="topbar h-14 border-b border-border bg-card flex items-center px-3 md:px-4 gap-2 md:gap-3 sticky top-0 z-40">
+        <header className="topbar h-14 min-w-0 border-b border-border bg-card flex items-center px-3 md:px-4 gap-2 md:gap-3 sticky top-0 z-40">
           <button className="lg:hidden p-2 -ml-1 rounded-md hover:bg-muted" onClick={() => setDrawerOpen(true)} aria-label="Menu">
             <Menu className="h-5 w-5" />
           </button>
           {/* Search trigger — opens CommandPalette */}
-          <div className="flex-1 flex items-center max-w-2xl">
+          <div className="flex-1 min-w-0 flex items-center max-w-2xl">
             <button
               onClick={() => setSearchOpen(true)}
               className="hidden md:flex w-full items-center gap-2 bg-background border border-input rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:border-primary/50 hover:bg-muted/30 transition-colors cursor-pointer"
@@ -452,7 +452,7 @@ export default function Layout() {
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden pb-20 lg:pb-0">
+        <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden pb-20 lg:pb-0">
           <Outlet />
         </div>
 

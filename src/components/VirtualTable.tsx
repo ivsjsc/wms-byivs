@@ -52,9 +52,9 @@ export function VirtualTable<T>({
   const visible = useMemo(() => rows.slice(start, end), [rows, start, end]);
 
   return (
-    <div className={`bg-card border border-border rounded-lg overflow-hidden ${className ?? ''}`}>
+    <div className={`w-full min-w-0 bg-card border border-border rounded-lg overflow-hidden ${className ?? ''}`}>
       {/* Scrollable wrapper for mobile */}
-      <div className="overflow-x-auto">
+      <div className="w-full overflow-x-auto">
       {/* Header */}
       <div className="flex bg-muted/50 border-b border-border text-xs font-semibold text-foreground/80 sticky top-0 min-w-[600px]">
         {columns.map((c) => (

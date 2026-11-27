@@ -266,7 +266,7 @@ export default function NhapKho() {
         <p className="text-sm text-muted-foreground">3 steps: info → items → confirm</p>
       </header>
 
-      <ol className="flex items-center gap-2 text-sm">
+      <ol className="flex flex-wrap items-center gap-2 text-sm">
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <span className={`h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold ${i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
@@ -374,9 +374,9 @@ export default function NhapKho() {
       {/* STEP 1: Add Items */}
       {step === 1 && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
             <h2 className="font-semibold">Danh sách hàng nhập</h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button onClick={() => setShowOcr(true)} className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-sm font-medium">
                 <Camera className="h-4 w-4" /> Chụp ảnh
               </button>
@@ -395,10 +395,10 @@ export default function NhapKho() {
               </button>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full overflow-x-auto -mx-2 px-2">
+            <table className="w-full min-w-[780px] text-sm">
               <thead>
-                <tr className="text-left text-xs text-muted-foreground border-b border-border">
+                <tr className="text-left text-xs text-muted-foreground border-b border-border whitespace-nowrap">
                   <th className="py-2 pr-2">{t('inbound.tableSku')}</th>
                   <th className="py-2 pr-2">{t('inbound.tableName')}</th>
                   <th className="py-2 pr-2 w-20 text-right">{t('inbound.tableQty')}</th>
@@ -506,7 +506,7 @@ export default function NhapKho() {
                           onChange={(e) => updateItem(i, { expiry: e.target.value })} 
                         />
                       </td>
-                      <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2">
+                      <td className="py-1 pr-2 text-right tabular font-medium align-top pt-2 whitespace-nowrap">
                         {formatVND(it.qty * it.cost)}
                       </td>
                       <td className="py-1 align-top">
@@ -520,11 +520,11 @@ export default function NhapKho() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-border pt-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-border pt-3">
             <div className="text-sm text-muted-foreground">
               Đã thêm: <b className="text-foreground">{formatNumberVN(items.length)}</b> dòng
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className="text-sm">
                 Tổng: <b className="text-primary tabular">{formatVND(total)}</b>
               </span>

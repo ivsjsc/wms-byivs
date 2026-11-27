@@ -4,4 +4,5 @@
     <string name="title_activity_main">WMS by IVS</string>
     <string name="package_name">vn.ivsjsc.wms</string>
     <string name="custom_url_scheme">vn.ivsjsc.wms</string>
+    <string name="default_web_client_id" translatable="false">514946563927-eauv4nis3h0qsm7hlvb1k92qojkjjk1v.apps.googleusercontent.com</string>
 </resources>
