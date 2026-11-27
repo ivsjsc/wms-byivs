@@ -15,7 +15,10 @@ const SUB_ACCOUNT_EMAIL_SUFFIX = '@sub.wms-byivs.app';
  * create only the minimal, rule-valid owner-org shell first, then retry the normal
  * organization bootstrap so the existing auth flow remains the source of truth.
  */
-export async function ensureSessionMemberships(u: User): Promise<OrgMembership[]> {
+export async function ensureSessionMemberships(
+  u: User,
+  customOrgName?: string,
+): Promise<OrgMembership[]> {
   const memberships = await ensureOwnerOrganization(u);
 
   // Existing owners/members and all successfully resolved sessions are done.
@@ -26,7 +29,7 @@ export async function ensureSessionMemberships(u: User): Promise<OrgMembership[]
   if (u.email.endsWith(SUB_ACCOUNT_EMAIL_SUFFIX)) return memberships;
 
   const orgId = `org-${u.uid.slice(0, 10)}`;
-  const orgName = u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi';
+  const orgName = customOrgName?.trim() || (u.displayName ? `${u.displayName} – Kho` : 'Kho của tôi');
   const orgRef = doc(db, 'organizations', orgId);
 
   // This write is intentionally minimal and idempotent:

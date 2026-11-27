@@ -19,6 +19,7 @@ import {
 } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { auth, functions } from '../../lib/firebase';
+import { ensureSessionMemberships } from '../../lib/sessionBootstrap';
 
 interface SignUpForm {
   email: string;
@@ -241,16 +242,30 @@ export default function SignUp() {
         displayName: formData.displayName
       });
 
-      // Send email verification
-      await sendEmailVerification(userCredential.user);
-
-      // Create user profile via Cloud Function (secure)
-      const createUserProfile = httpsCallable(functions, 'createUserProfile');
-      await createUserProfile({
-        uid: userCredential.user.uid,
-        displayName: formData.displayName,
-        organization: formData.organization || null,
+      // Send email verification (best-effort)
+      await sendEmailVerification(userCredential.user).catch((err) => {
+        console.warn('sendEmailVerification skipped/failed:', err);
       });
+
+      // Spark Plan compatible onboarding: try Cloud Function if deployed, otherwise
+      // bootstrap organization + owner membership directly via Firestore Rules.
+      try {
+        const createUserProfile = httpsCallable(functions, 'createUserProfile');
+        await createUserProfile({
+          uid: userCredential.user.uid,
+          displayName: formData.displayName,
+          organization: formData.organization || null,
+        });
+      } catch (fnErr: any) {
+        const code = String(fnErr?.code || '');
+        if (code === 'permission-denied' || code === 'functions/permission-denied') {
+          throw fnErr;
+        }
+        await ensureSessionMemberships(
+          userCredential.user,
+          formData.organization.trim() || undefined,
+        );
+      }
 
       setIsSuccess(true);
       

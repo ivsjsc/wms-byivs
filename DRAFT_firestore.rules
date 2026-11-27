@@ -5,6 +5,13 @@ service cloud.firestore {
     // ─── Helpers ─────────────────────────────────────────────────────────
     function isSignedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
+    function isSubAccountIdentity() {
+      return isSignedIn() && (
+        uid().matches('^sub_.*')
+        || ('email' in request.auth.token && request.auth.token.email is string
+          && request.auth.token.email.matches('.*@sub\\.wms-byivs\\.app$'))
+      );
+    }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isValidId(id) { return id is string && id.size() > 0 && id.size() <= 1024; }
@@ -507,7 +514,7 @@ service cloud.firestore {
     match /organizations/{orgId} {
       allow get: if isMember(orgId);
       allow list: if false;
-      allow create: if isSignedIn() && isValidId(orgId)
+      allow create: if isSignedIn() && !isSubAccountIdentity() && isValidId(orgId)
         && incoming().orgId == orgId && incoming().ownerUid == uid();
       allow update: if isOwner(orgId)
         && incoming().orgId == orgId
@@ -519,16 +526,18 @@ service cloud.firestore {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
         allow list: if isAdmin(orgId);
         allow create: if (isAdmin(orgId) && incoming().orgId == orgId
-          && incoming().uid == userId && validRole(incoming().role) && incoming().role != 'OWNER')
-          || (uid() == userId && isOwnerByUid(orgId) && incoming().orgId == orgId
+          && incoming().uid == userId && validRole(incoming().role)
+          && normalizeRole(incoming().role) != 'OWNER')
+          || (uid() == userId && isOwnerByUid(orgId) && !isSubAccountIdentity()
+            && incoming().orgId == orgId
             && incoming().uid == userId && incoming().role == 'owner');
         allow update: if (isAdmin(orgId) && incoming().orgId == orgId
           && incoming().uid == userId && validRole(incoming().role)
-          && (incoming().role != 'OWNER' || isOwner(orgId)))
+          && (normalizeRole(incoming().role) != 'OWNER' || isOwner(orgId)))
           || (uid() == userId && incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'name', 'email', 'phone', 'avatar', 'updatedAt', 'lastLoginAt'
           ]));
-        allow delete: if isAdmin(orgId) && !(existing().role in ['owner', 'OWNER']);
+        allow delete: if isAdmin(orgId) && normalizeRole(existing().role) != 'OWNER';
       }
 
       // ── User preferences ───────────────────────────────────────────────
@@ -539,7 +548,7 @@ service cloud.firestore {
       // ── User profiles ──────────────────────────────────────────────────
       match /userProfiles/{userId} {
         allow read: if isMember(orgId) && (uid() == userId || isAdmin(orgId));
-        allow create, update: if isAdmin(orgId) || uid() == userId;
+        allow create, update: if isAdmin(orgId) || (isMember(orgId) && uid() == userId);
         allow delete: if isAdmin(orgId);
       }
 
@@ -548,7 +557,7 @@ service cloud.firestore {
         allow read: if isAdmin(orgId) || (isMember(orgId) && resource.data.uid == uid());
         allow list: if isAdmin(orgId);
         allow create, update: if isAdmin(orgId)
-          && (!('role' in incoming()) || (validRole(incoming().role) && incoming().role != 'OWNER'));
+          && (!('role' in incoming()) || (validRole(incoming().role) && normalizeRole(incoming().role) != 'OWNER'));
         allow delete: if isOwner(orgId);
       }
 
