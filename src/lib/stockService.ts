@@ -10,6 +10,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   query,
   runTransaction,
@@ -735,10 +736,14 @@ export async function postBatchStockMovements(
         sku: change.sku,
         locationId: change.locationId,
         locationType: change.locationType,
-        physicalQty: change.newPhysical,
-        reservedQty: change.newReserved,
-        availableQty: change.newAvailable,
-        inTransitQty: change.newInTransit,
+        physicalQty: change.exists ? increment(change.physicalDelta) : change.newPhysical,
+        reservedQty: change.exists ? increment(change.reservedDelta) : change.newReserved,
+        availableQty: change.exists
+          ? increment(change.physicalDelta - change.reservedDelta)
+          : change.newAvailable,
+        inTransitQty: change.exists
+          ? increment(change.locationType === 'IN_TRANSIT' ? change.physicalDelta : 0)
+          : change.newInTransit,
         lastLedgerId: change.group.ledgerId,
         lastSaleAt: change.group.requests[0].txnType === 'SALES_ISSUE' &&
           change.group.requests[0].fromLocationId === change.locationId

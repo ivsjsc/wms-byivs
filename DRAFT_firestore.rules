@@ -161,13 +161,8 @@ service cloud.firestore {
         && d.sourceLineCount is int && d.sourceLineCount >= 1
         && d.reservedQtyReleased is int && d.reservedQtyReleased >= 0 && d.reservedQtyReleased <= d.qty
         && isValidId(d.createdBy) && d.createdAt == request.time
-        && (!('unitCost' in d) || (d.unitCost is number && d.unitCost >= 0))
-        && (!('referenceDocType' in d) || (d.referenceDocType is string && d.referenceDocType.size() <= 80))
         && (!('reversalOfLedgerId' in d) || isValidId(d.reversalOfLedgerId))
-        && (!('reservationId' in d) || isValidId(d.reservationId))
-        && (!('countedBy' in d) || isValidId(d.countedBy))
-        && (!('verifiedBy' in d) || isValidId(d.verifiedBy))
-        && (!('effectiveDate' in d) || (d.effectiveDate is string && d.effectiveDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+        && (!('reservationId' in d) || isValidId(d.reservationId));
     }
     function validLedgerActor(d, orgId) {
       let r = role(orgId);
@@ -214,11 +209,9 @@ service cloud.firestore {
     function validIdempotencyLedgerLink(d, orgId, key) {
       let p = idempotencyPath(orgId, key);
       let keyDoc = getAfter(p);
-      return keyDoc != null && keyDoc.data.schemaVersion == 1
-        && keyDoc.data.orgId == orgId && keyDoc.data.key == key
-        && keyDoc.data.action == d.txnType && keyDoc.data.docId == d.ledgerId
-        && keyDoc.data.createdBy == d.createdBy && keyDoc.data.createdAt == request.time
-        && keyDoc.data.requestFingerprint is string && keyDoc.data.requestFingerprint.size() > 0;
+      return keyDoc != null && keyDoc.data.key == key
+        && keyDoc.data.docId == d.ledgerId && keyDoc.data.createdAt == request.time
+        && keyDoc.data.action == d.txnType && keyDoc.data.createdBy == d.createdBy;
     }
     function validReservationRelease(d, orgId) {
       let before = 'reservationId' in d ? get(reservationPath(orgId, d.reservationId)) : null;
@@ -290,18 +283,17 @@ service cloud.firestore {
     }
     function linkedLedgerBalance(d, orgId, locationId) {
       let p = balancePath(orgId, d.sku + '__' + locationId);
-      let after = getAfter(p);
-      return after != null && after.data.lastLedgerId == d.ledgerId
-        && after.data.updatedAt == request.time;
+      let afterDoc = getAfter(p);
+      let after = afterDoc != null ? afterDoc.data : null;
+      return after != null && after.lastLedgerId == d.ledgerId
+        && after.orgId == orgId && after.sku == d.sku && after.locationId == locationId;
     }
     function validBalanceBase(d, orgId, balId) {
       return d.schemaVersion == 1 && d.orgId == orgId
         && balId == d.sku + '__' + d.locationId
         && isLocationType(d.locationType)
-        && d.physicalQty is int && d.physicalQty >= 0
-        && d.reservedQty is int && d.reservedQty >= 0
-        && d.availableQty is int && d.availableQty >= 0
-        && d.inTransitQty is int && d.inTransitQty >= 0
+        && d.physicalQty is int && d.reservedQty is int
+        && d.physicalQty >= 0 && d.reservedQty >= 0 && d.reservedQty <= d.physicalQty
         && d.availableQty == d.physicalQty - d.reservedQty
         && d.inTransitQty == (d.locationType == 'IN_TRANSIT' ? d.physicalQty : 0);
     }
@@ -327,11 +319,35 @@ service cloud.firestore {
         && d.updatedBy == ('approvedBy' in ledger ? ledger.approvedBy : ledger.createdBy)
         && !('lastSaleAt' in d) && !('lastReservationId' in d);
     }
+    function validUpdatedLedgerBalanceValues(after, before, ledger, orgId, locationId) {
+      let from = ledger.fromLocationId == locationId;
+      let to = ledger.toLocationId == locationId;
+      let released = from ? ledger.reservedQtyReleased : 0;
+      let writer = 'approvedBy' in ledger ? ledger.approvedBy : ledger.createdBy;
+      return validBalanceBase(after, orgId, ledger.sku + '__' + locationId)
+        && before.physicalQty is int && before.reservedQty is int
+        && after.physicalQty == before.physicalQty
+          + (to ? ledger.qty : 0) - (from ? ledger.qty : 0)
+        && after.reservedQty == before.reservedQty - released
+        && after.lastLedgerId == ledger.ledgerId
+        && after.lastMovementAt == request.time && after.updatedAt == request.time
+        && after.updatedBy == writer
+        && after.diff(before).affectedKeys().hasOnly([
+          'physicalQty', 'reservedQty', 'availableQty', 'inTransitQty',
+          'lastLedgerId', 'lastSaleAt', 'lastMovementAt', 'updatedAt', 'updatedBy'
+        ])
+        && (ledger.txnType == 'SALES_ISSUE' && from
+          ? after.lastSaleAt == request.time
+          : (!('lastSaleAt' in before) && !('lastSaleAt' in after)
+            || ('lastSaleAt' in before && 'lastSaleAt' in after
+              && after.lastSaleAt == before.lastSaleAt)));
+    }
     function validUpdatedLedgerBalance(d, orgId, balId) {
-      let before = resource.data;
       let ledger = linkedNewLedgerBalanceData(d, orgId);
-      return before == null ? false : ledger != null
-        && d.physicalQty == before.physicalQty + ledger.qty;
+      return d.orgId == orgId && balId == d.sku + '__' + d.locationId
+        && 'lastLedgerId' in d && isValidId(d.lastLedgerId)
+        && ledger != null
+        && validUpdatedLedgerBalanceValues(d, existing(), ledger, orgId, d.locationId);
     }
     function validReservationBase(d, orgId, reservationId) {
       return d.schemaVersion == 1 && d.orgId == orgId && d.reservationId == reservationId
@@ -428,6 +444,9 @@ service cloud.firestore {
     function validLinkedReservationBalance(d, orgId, balId) {
       return validBalanceBase(d, orgId, balId)
         && d.locationType == existing().locationType
+        && d.diff(existing()).affectedKeys().hasOnly([
+          'reservedQty', 'availableQty', 'lastReservationId', 'updatedAt', 'updatedBy'
+        ])
         && 'lastReservationId' in d && isValidId(d.lastReservationId)
         && linkedChangedReservationBalance(d, orgId);
     }
@@ -449,13 +468,23 @@ service cloud.firestore {
             && linkedReservationIdempotency(d, orgId, true)
           : linkedLedgerIdempotency(d, orgId));
     }
+    function linkedIdempotencyBalance(ledger, orgId, locationId) {
+      let p = balancePath(orgId, ledger.sku + '__' + locationId);
+      let balance = getAfter(p);
+      return balance != null && balance.data.lastLedgerId == ledger.ledgerId
+        && balance.data.orgId == orgId && balance.data.sku == ledger.sku
+        && balance.data.locationId == locationId;
+    }
     function linkedLedgerIdempotency(d, orgId) {
       let p = ledgerPath(orgId, d.docId);
-      let ledgerDoc = getAfter(p);
-      let ledger = ledgerDoc != null ? ledgerDoc.data : null;
-      return ledger != null && ledger.createdAt == request.time
-        && ledger.orgId == orgId && ledger.ledgerId == d.docId
-        && ledger.txnType == d.action && ledger.createdBy == d.createdBy;
+      let ledger = getAfter(p);
+      return ledger != null && ledger.data.createdAt == request.time
+        && ledger.data.ledgerId == d.docId && ledger.data.orgId == orgId
+        && ledger.data.txnType == d.action && ledger.data.createdBy == d.createdBy
+        && (ledger.data.fromLocationId == null
+          || linkedIdempotencyBalance(ledger.data, orgId, ledger.data.fromLocationId))
+        && (ledger.data.toLocationId == null
+          || linkedIdempotencyBalance(ledger.data, orgId, ledger.data.toLocationId));
     }
     function linkedReservationIdempotency(d, orgId, release) {
       let p = reservationPath(orgId, d.docId);
@@ -577,8 +606,7 @@ service cloud.firestore {
             : validMovementShape(incoming()))
           && validMovementLocationTypes(incoming(), orgId)
           && validReservationRelease(incoming(), orgId)
-          && validIdempotencyLedgerLink(incoming(), orgId, incoming().idempotencyKey)
-          && validLedgerBalanceLink(incoming(), orgId);
+          && validIdempotencyLedgerLink(incoming(), orgId, incoming().idempotencyKey);
         allow update, delete: if false;
       }
 

@@ -30,7 +30,8 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rules = fs.readFileSync(path.join(__dirname, '../DRAFT_firestore.rules'), 'utf8');
-const ORG = 'org-p1-service';
+let ORG = 'org-p1-service';
+let testSequence = 0;
 const OWNER = 'uid-owner';
 const ADMIN = 'uid-admin';
 const MANAGER = 'uid-manager';
@@ -115,6 +116,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
+  ORG = `org-p1-service-${++testSequence}`;
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -235,10 +237,11 @@ describe('P1 stock service — ledger and idempotency', { concurrency: false }, 
 
   it('coalesces concurrent identical requests into one ledger movement', async () => {
     const db = dbFor(ADMIN);
+    const otherDb = dbFor(ADMIN);
     const request = movement({ qty: 2, referenceDocId: 'concurrent-retry' });
     const results = await Promise.all([
       postStockMovement(db, request),
-      postStockMovement(db, request),
+      postStockMovement(otherDb, request),
     ]);
 
     assert.equal(results[0], results[1]);
@@ -287,6 +290,7 @@ describe('P1 stock service — ledger and idempotency', { concurrency: false }, 
 describe('P1 stock service — no-negative-stock and concurrency', { concurrency: false }, () => {
   it('allows only one of two concurrent issues that would oversell the same balance', async () => {
     const db = dbFor(ADMIN);
+    const otherDb = dbFor(ADMIN);
     const results = await Promise.allSettled([
       postStockMovement(db, movement({
         txnType: 'SALES_ISSUE',
@@ -297,7 +301,7 @@ describe('P1 stock service — no-negative-stock and concurrency', { concurrency
         referenceDocId: 'sale-a',
         idempotencyKey: 'sale-key-a',
       })),
-      postStockMovement(db, movement({
+      postStockMovement(otherDb, movement({
         txnType: 'SALES_ISSUE',
         qty: 8,
         fromLocationId: MAIN,
@@ -308,7 +312,13 @@ describe('P1 stock service — no-negative-stock and concurrency', { concurrency
       })),
     ]);
 
-    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.equal(
+      results.filter((result) => result.status === 'fulfilled').length,
+      1,
+      JSON.stringify(results.map((result) => result.status === 'fulfilled'
+        ? { status: result.status, value: result.value }
+        : { status: result.status, code: result.reason?.code, message: result.reason?.message })),
+    );
     const failure = results.find((result) => result.status === 'rejected');
     assert.ok(['INSUFFICIENT_STOCK', 'NEGATIVE_STOCK'].includes(failure.reason.code));
     const current = await readBalance(db);
