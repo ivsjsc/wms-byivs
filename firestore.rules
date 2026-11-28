@@ -566,7 +566,8 @@ service cloud.firestore {
         allow read: if isMember(orgId) && resource.data.userId == uid();
         allow list: if isMember(orgId);
         allow create: if isMember(orgId) && incoming().userId == uid();
-        allow update: if isMember(orgId) && resource.data.userId == uid();
+        allow update: if isMember(orgId) && resource.data.userId == uid()
+          && (!('userId' in incoming()) || incoming().userId == resource.data.userId);
         allow delete: if isMember(orgId) && (resource.data.userId == uid() || isAdmin(orgId));
       }
 
@@ -593,7 +594,8 @@ service cloud.firestore {
       // ═══════════════════════════════════════════════════════════════════
       match /stockLedger/{ledgerId} {
         allow get: if isMember(orgId) && (
-          canListRestrictedStock(orgId)
+          resource == null
+          || canListRestrictedStock(orgId)
           || hasLocationAccess(orgId, existing().fromLocationId)
           || hasLocationAccess(orgId, existing().toLocationId)
         );
@@ -614,7 +616,7 @@ service cloud.firestore {
       // ═══════════════════════════════════════════════════════════════════
       match /inventoryBalances/{balId} {
         allow get: if isMember(orgId) && (
-          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
+          resource == null || canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
         );
         allow list: if canListRestrictedStock(orgId);
         allow create: if validLinkedBalanceCreate(incoming(), orgId, balId);
@@ -625,7 +627,7 @@ service cloud.firestore {
       // ── Stock Reservations ─────────────────────────────────────────────
       match /stockReservations/{reservationId} {
         allow get: if isMember(orgId) && (
-          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
+          resource == null || canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().locationId)
         );
         allow list: if canListRestrictedStock(orgId);
         allow create: if validReservationBase(incoming(), orgId, reservationId)
@@ -696,7 +698,7 @@ service cloud.firestore {
       // ── Inventory (legacy — preserved for history, no new writes expected) ──
       match /inventory/{inventoryId} {
         allow get: if isMember(orgId) && (
-          canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().warehouseId)
+          resource == null || canListRestrictedStock(orgId) || hasLocationAccess(orgId, existing().warehouseId)
         );
         allow list: if canListRestrictedStock(orgId);
         allow create, update, delete: if false;

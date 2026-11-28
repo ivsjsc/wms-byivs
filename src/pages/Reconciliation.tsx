@@ -54,7 +54,6 @@ export default function Reconciliation() {
   const [periodStart, setPeriodStart] = useState(weekAgo);
   const [periodEnd, setPeriodEnd] = useState(today);
   const [lines, setLines] = useState<ReconciliationLineInput[]>([emptyLine()]);
-  const [approverUid, setApproverUid] = useState('accountant-approver');
 
   useEffect(() => {
     if (!currentOrgId) return;
@@ -120,6 +119,10 @@ export default function Reconciliation() {
 
   const handleLock = async (rec: ReconciliationDoc) => {
     if (!currentOrgId || !user?.uid) return;
+    if (rec.createdBy === user.uid) {
+      setMsg({ type: 'err', text: 'Kiểm soát kép (Dual-control): Người duyệt khóa kỳ phải khác người tạo kỳ đối soát.' });
+      return;
+    }
     if (!confirm(`Khóa kỳ đối soát ${rec.recId}? Sau khi LOCKED không thể chỉnh sửa và sẽ tự động xuất bán + tạo AR.`)) return;
     setBusy(true);
     setMsg(null);
@@ -129,8 +132,8 @@ export default function Reconciliation() {
       const res = await confirmAndLockReconciliation(db, {
         orgId: currentOrgId,
         recId: rec.recId,
-        actorUid: user.uid,
-        approvedBy: approverUid.trim(),
+        actorUid: rec.createdBy,
+        approvedBy: user.uid,
       });
       setMsg({ type: 'ok', text: `Đã KHÓA KỲ (LOCKED) ${rec.recId}. Tạo AR: ${formatVND(res.totalArGenerated)} (${res.arEntryId ?? '0'}).` });
     } catch (err: any) {
@@ -262,14 +265,11 @@ export default function Reconciliation() {
         </form>
       )}
 
-      {/* Approver selector for locking */}
-      <div className="flex flex-col md:flex-row md:items-center gap-2 text-xs bg-muted/40 border border-border rounded-lg px-3 py-2">
-        <span className="text-muted-foreground">UID Người duyệt khóa kỳ (Dual-control, khác người tạo):</span>
-        <input
-          className="rounded border border-input bg-background px-2 py-1 font-mono text-xs w-full md:w-56"
-          value={approverUid}
-          onChange={(e) => setApproverUid(e.target.value)}
-        />
+      {/* Dual-control notice */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs bg-muted/40 border border-border rounded-lg px-3 py-2">
+        <span className="text-muted-foreground">
+          Kiểm soát kép (Dual-control): Tài khoản đang đăng nhập (<span className="font-mono font-medium text-foreground">{user?.email || user?.uid}</span>) sẽ là người duyệt khóa kỳ, phải khác người tạo kỳ đối soát.
+        </span>
       </div>
 
       {/* Reconciliations Table */}

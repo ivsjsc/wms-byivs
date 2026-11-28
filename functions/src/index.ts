@@ -23,6 +23,17 @@ function assertString(value: unknown, field: string, max = 128): string {
   return trimmed;
 }
 
+function assertDisplayText(value: unknown, field: string, max = 128): string {
+  if (typeof value !== 'string') {
+    throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > max || /[\x00-\x1F\x7F]/.test(trimmed)) {
+    throw new HttpsError('invalid-argument', `${field} không hợp lệ.`);
+  }
+  return trimmed;
+}
+
 function assertRole(value: unknown): Role {
   if (typeof value !== 'string' || !roles.includes(value as Role)) {
     throw new HttpsError('invalid-argument', 'Vai trò không hợp lệ.');
@@ -80,7 +91,10 @@ export const createSubAccount = onCall({
   try {
     const orgId = assertString(request.data?.orgId, 'orgId');
     const username = assertString(request.data?.username, 'username').toLowerCase();
-    const password = assertString(request.data?.password, 'password', 128);
+    if (typeof request.data?.password !== 'string') {
+      throw new HttpsError('invalid-argument', 'password không hợp lệ.');
+    }
+    const password = request.data.password;
     const role = assertRole(request.data?.role);
     const warehouseAccess = Array.isArray(request.data?.warehouseAccess)
       ? request.data.warehouseAccess.map((id: unknown) => assertString(id, 'warehouseAccess', 128))
@@ -200,8 +214,8 @@ export const createUserProfile = onCall({
       throw new HttpsError('permission-denied', 'Tài khoản nhân viên không có quyền nâng cấp lên chủ sở hữu.');
     }
 
-    const displayName = assertString(request.data?.displayName, 'displayName', 128);
-    const organization = request.data?.organization ? assertString(request.data.organization, 'organization', 128) : null;
+    const displayName = assertDisplayText(request.data?.displayName, 'displayName', 128);
+    const organization = request.data?.organization ? assertDisplayText(request.data.organization, 'organization', 128) : null;
 
     // Log deployment version for debugging
     console.log('createUserProfile version:', DEPLOYMENT_VERSION);
@@ -273,7 +287,10 @@ export const issueSubAccountToken = onCall({
 }, async (request) => {
   const orgId = assertString(request.data?.orgId, 'orgId');
   const username = assertString(request.data?.username, 'username').toLowerCase();
-  const password = assertString(request.data?.password, 'password', 128);
+  if (typeof request.data?.password !== 'string' || !request.data.password) {
+    throw new HttpsError('invalid-argument', 'password không hợp lệ.');
+  }
+  const password = request.data.password;
 
   // Distinguish "no such organization" from "wrong credentials" so the client
   // can render the correct user-facing message ("Mã tổ chức không hợp lệ" vs

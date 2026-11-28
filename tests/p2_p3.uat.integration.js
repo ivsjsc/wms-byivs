@@ -346,11 +346,11 @@ describe('P2 Distribution UAT (TC03, TC04, TC05, TC06, TC16)', { concurrency: fa
     const html = exportReconciliationHtml(rec);
     assert.ok(html.includes('BẢNG ĐỐI SOÁT KÝ GỬI'));
 
-    const locked = await confirmAndLockReconciliation(db, {
+    const locked = await confirmAndLockReconciliation(dbFor(OWNER), {
       orgId: ORG,
       recId: 'rec-w47',
       actorUid: ADMIN,
-      approvedBy: ACCOUNTANT,
+      approvedBy: OWNER,
     });
     assert.equal(locked.totalArGenerated, 5000000);
     assert.equal((await readBal(db, SKU_A, STORE_A_LOC)).physicalQty, 7);

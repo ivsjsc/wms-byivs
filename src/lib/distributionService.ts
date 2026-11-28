@@ -557,6 +557,27 @@ export async function createReconciliation(
     createdBy: string;
   },
 ): Promise<ReconciliationDoc> {
+  // BUG-004: Block duplicate active/locked reconciliations for the same store and exact period.
+  const existingSnap = await getDocs(
+    query(collection(db, 'organizations', params.orgId, 'reconciliations'), where('storeId', '==', params.storeId)),
+  );
+  for (const d of existingSnap.docs) {
+    const row = d.data() as ReconciliationDoc;
+    const statusStr = String(row.status);
+    if (
+      row.periodStart === params.periodStart &&
+      row.periodEnd === params.periodEnd &&
+      statusStr !== 'CANCELLED' &&
+      statusStr !== 'REJECTED' &&
+      (row.recId !== params.recId || row.status === 'LOCKED')
+    ) {
+      throw new StockServiceError(
+        'DUPLICATE_REQUEST',
+        `Reconciliation already exists for store ${params.storeId} (${params.periodStart}..${params.periodEnd})`,
+      );
+    }
+  }
+
   const calc = calculateReconciliationLines(params.lines);
   const now = serverTimestamp();
   const docData: ReconciliationDoc = {
@@ -597,6 +618,9 @@ export async function confirmAndLockReconciliation(
     throw new StockServiceError('NOT_FOUND', `Reconciliation ${params.recId} not found`);
   }
   const rec = snap.data() as ReconciliationDoc;
+  if (rec.createdBy === params.approvedBy) {
+    throw new StockServiceError('APPROVAL_REQUIRED', 'Reconciliation approver must differ from creator');
+  }
   if (rec.status === 'LOCKED') {
     throw new StockServiceError('INVALID_REQUEST', `Reconciliation ${params.recId} is already LOCKED`);
   }
@@ -615,7 +639,7 @@ export async function confirmAndLockReconciliation(
       referenceDocId: params.recId,
       reason: `Weekly reconciliation ${rec.periodStart}..${rec.periodEnd} (${rec.storeId})`,
       idempotencyKey: `REC_SOLD_${params.recId}_${l.sku}`,
-      createdBy: params.actorUid,
+      createdBy: params.approvedBy,
     }));
 
   const ledgerIds = movements.length > 0 ? await postChunkedStockMovements(db, movements) : [];

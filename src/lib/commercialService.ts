@@ -15,6 +15,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import {
@@ -344,7 +345,9 @@ export async function completeOrderAndPostAr(
   }
 
   const arEntryId = `AR_ORDER_${params.orderId}`;
-  await setDoc(orgDoc(db, params.orgId, 'arLedger', arEntryId), {
+  const now = serverTimestamp();
+  const batch = writeBatch(db);
+  batch.set(orgDoc(db, params.orgId, 'arLedger', arEntryId), {
     schemaVersion: 1,
     orgId: params.orgId,
     entryId: arEntryId,
@@ -355,13 +358,14 @@ export async function completeOrderAndPostAr(
     amount: normalizeIntDelta(order.totalAmount, 'totalAmount'),
     note: `Order ${order.orderNo} (${order.channel}) AR`,
     createdBy: params.actorUid,
-    createdAt: serverTimestamp(),
+    createdAt: now,
   });
 
-  await updateDoc(ref, {
+  batch.update(ref, {
     status: 'COMPLETED',
-    updatedAt: serverTimestamp(),
+    updatedAt: now,
   });
+  await batch.commit();
   return { arEntryId, amount: order.totalAmount };
 }
 
@@ -383,7 +387,47 @@ export async function recordCashReceipt(
     throw new StockServiceError('INVALID_QUANTITY', 'Cash receipt amount must be a positive integer');
   }
   const now = serverTimestamp();
-  await setDoc(orgDoc(db, params.orgId, 'cashReceipts', params.receiptId), {
+  const receiptRef = orgDoc(db, params.orgId, 'cashReceipts', params.receiptId);
+
+  if (params.orderId) {
+    const orderRef = orgDoc(db, params.orgId, 'orders', params.orderId);
+    const snap = await getDoc(orderRef);
+    if (snap.exists()) {
+      const order = snap.data() as OrderV2;
+      if (order.status === 'CANCELLED') {
+        throw new StockServiceError('INVALID_REQUEST', `Cannot record cash receipt for CANCELLED order ${params.orderId}`);
+      }
+      const currentPaid = order.paidAmount ?? 0;
+      const nextPaid = normalizeIntDelta(currentPaid + amount, 'paidAmount');
+      if (nextPaid > order.totalAmount) {
+        throw new StockServiceError(
+          'INVALID_QUANTITY',
+          `Payment ${amount} exceeds remaining balance (${order.totalAmount - currentPaid}) for order ${params.orderId}`,
+        );
+      }
+      const batch = writeBatch(db);
+      batch.set(receiptRef, {
+        schemaVersion: 1,
+        orgId: params.orgId,
+        receiptId: params.receiptId,
+        orderId: params.orderId,
+        counterpartyId: params.counterpartyId,
+        method: params.method,
+        amount,
+        note: params.note || '',
+        createdBy: params.createdBy,
+        createdAt: now,
+      });
+      if (order.status !== 'COMPLETED') {
+        const paymentStatus = nextPaid >= order.totalAmount ? 'PAID' : 'PARTIAL';
+        batch.update(orderRef, { paidAmount: nextPaid, paymentStatus, updatedAt: now });
+      }
+      await batch.commit();
+      return;
+    }
+  }
+
+  await setDoc(receiptRef, {
     schemaVersion: 1,
     orgId: params.orgId,
     receiptId: params.receiptId,
@@ -395,19 +439,6 @@ export async function recordCashReceipt(
     createdBy: params.createdBy,
     createdAt: now,
   });
-
-  if (params.orderId) {
-    const orderRef = orgDoc(db, params.orgId, 'orders', params.orderId);
-    const snap = await getDoc(orderRef);
-    if (snap.exists()) {
-      const order = snap.data() as OrderV2;
-      if (order.status !== 'COMPLETED' && order.status !== 'CANCELLED') {
-        const paidAmount = normalizeIntDelta((order.paidAmount ?? 0) + amount, 'paidAmount');
-        const paymentStatus = paidAmount >= order.totalAmount ? 'PAID' : 'PARTIAL';
-        await updateDoc(orderRef, { paidAmount, paymentStatus, updatedAt: now });
-      }
-    }
-  }
 }
 
 export async function processCustomerReturnToQc(
