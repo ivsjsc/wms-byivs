@@ -4,6 +4,14 @@
 
 ---
 
+## Kiểm tra một giao dịch kho
+
+Khi hai nhân viên cùng cập nhật tồn kho, hệ thống cần kiểm tra quyền thao tác và giữ số lượng nhất quán. Có thể đọc các bộ kiểm thử theo thứ tự sau.
+
+1. [Phân quyền theo tổ chức](tests/backend/authorization/rbac-tenant.qa.test.mjs) — ai được phép thao tác?
+2. [Xử lý đồng thời](tests/backend/concurrency/concurrency.qa.test.mjs) — điều gì xảy ra khi hai yêu cầu đến cùng lúc?
+3. [Toàn vẹn dữ liệu](tests/backend/data-integrity/integrity-recovery.qa.test.mjs) — sau giao dịch cần đối chiếu những gì?
+
 ## 🎯 Tổng quan & Phạm vi
 - **Một nền tảng, mọi mô hình kho**: kho thường, kho lạnh, kho ngoại quan, fulfillment center, 3PL
 - **Linh hoạt định danh hàng**: SKU số lượng, Lot/Date, Serial/IMEI, HS Code, CO/CQ (bật/tắt theo cấu hình `org`)
